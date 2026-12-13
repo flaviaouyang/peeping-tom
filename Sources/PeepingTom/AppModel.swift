@@ -18,16 +18,30 @@ final class AppModel {
     var searchText = ""
     /// The job whose details are open, if any.
     var selectedJob: Job?
+    /// Who reads in the scene; saved across launches.
+    var character: SceneCharacter {
+        didSet { defaults.set(character.rawValue, forKey: "character") }
+    }
+    /// What they hold; saved across launches.
+    var activity: SceneActivity {
+        didSet { defaults.set(activity.rawValue, forKey: "activity") }
+    }
 
     let calendar = Calendar.current
     private let loader: @Sendable () -> [Job]
+    private let defaults: UserDefaults
     private var ticker: Task<Void, Never>?
 
     /// Creates a model.
     ///
-    /// - Parameter loader: Reads the jobs; runs off the main thread.
-    init(loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }) {
+    /// - Parameters:
+    ///   - loader: Reads the jobs; runs off the main thread.
+    ///   - defaults: Where choices are saved; snapshots pass a throwaway suite.
+    init(loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard) {
         self.loader = loader
+        self.defaults = defaults
+        character = defaults.string(forKey: "character").flatMap(SceneCharacter.init) ?? .tom
+        activity = defaults.string(forKey: "activity").flatMap(SceneActivity.init) ?? .newspaper
     }
 
     /// Jobs left after the Apple and search filters.

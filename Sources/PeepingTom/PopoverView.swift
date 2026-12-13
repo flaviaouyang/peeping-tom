@@ -7,13 +7,15 @@ struct PopoverView: View {
     @Bindable var model: AppModel
     /// Shows this job's hover tip without a pointer, for snapshots.
     var pinnedTipJobID: String?
+    /// Holds the scene at one moment, for snapshots.
+    var sceneMoment: SceneMoment?
 
     var body: some View {
         Group {
             if let job = model.selectedJob {
                 JobDetailView(job: job, model: model)
             } else {
-                ScheduleView(model: model, pinnedTipJobID: pinnedTipJobID)
+                ScheduleView(model: model, pinnedTipJobID: pinnedTipJobID, sceneMoment: sceneMoment)
             }
         }
         .frame(width: 360, height: 540)
@@ -27,12 +29,15 @@ struct PopoverView: View {
 struct ScheduleView: View {
     @Bindable var model: AppModel
     var pinnedTipJobID: String?
+    var sceneMoment: SceneMoment?
     private let hoveredJobID = State<String?>(initialValue: nil)
 
     var body: some View {
         let groups = model.groups
         VStack(spacing: 0) {
             header(count: groups.count)
+            ReadingRoomView(character: model.character, activity: model.activity, moment: sceneMoment)
+                .padding(.horizontal, 12)
             SearchField(text: $model.searchText)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)

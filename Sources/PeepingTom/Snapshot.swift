@@ -20,9 +20,15 @@ enum Snapshot {
         calendar.timeZone = .current
         let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 8, minute: 52)) ?? Date()
         _ = NSApplication.shared
-        let model = AppModel(loader: { [] })
+        let model = AppModel(loader: { [] }, defaults: UserDefaults(suiteName: "snapshot") ?? .standard)
         model.show(DemoJobs.all, at: now)
-        try render(PopoverView(model: model), to: directory.appending(path: "schedule.png"))
+        try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
+            to: directory.appending(path: "schedule-peek.png"))
+        try render(
+            ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
+            size: CGSize(width: 334, height: 110))
         let cronJob = model.jobs.first { $0.source == .cron }
         try render(
             PopoverView(model: model, pinnedTipJobID: cronJob?.id), to: directory.appending(path: "cron-hover.png"))
@@ -37,9 +43,9 @@ enum Snapshot {
         try render(PopoverView(model: model), to: directory.appending(path: "idle-job.png"))
     }
 
-    private static func render(_ view: some View, to url: URL) throws {
+    private static func render(_ view: some View, to url: URL, size: CGSize = CGSize(width: 360, height: 540)) throws {
         let host = NSHostingView(rootView: view)
-        host.frame = NSRect(x: 0, y: 0, width: 360, height: 540)
+        host.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = host
         window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
