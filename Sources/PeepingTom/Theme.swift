@@ -93,19 +93,24 @@ enum Theme {
 
     /// Registers the bundled fonts for this process. Call once at launch.
     static func registerFonts() {
-        guard let folder = fontsFolder,
+        guard let folder = resourceFolder("Fonts"),
             let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         else { return }
         let fonts = urls.filter { $0.pathExtension == "ttf" }
         CTFontManagerRegisterFontURLs(fonts as CFArray, .process, true, nil)
     }
 
-    /// The app bundle's Resources/Fonts, or SwiftPM's resource bundle when run with `swift run`.
-    private static var fontsFolder: URL? {
-        if let inApp = Bundle.main.url(forResource: "Fonts", withExtension: nil) { return inApp }
-        let built = Bundle.main.bundleURL.appending(path: "PeepingTom_PeepingTom.bundle")
-        return Bundle(url: built)?.url(forResource: "Fonts", withExtension: nil)
-    }
+}
+
+/// A bundled resource folder: in the app's Resources, or in SwiftPM's resource bundle beside the executable when
+/// run with `swift run` or in snapshot mode. Not `Bundle.module`, which looks in the app's root and breaks signing.
+///
+/// - Parameter name: The folder's name, such as "Fonts".
+/// - Returns: Its URL, or `nil` if it isn't bundled.
+func resourceFolder(_ name: String) -> URL? {
+    if let inApp = Bundle.main.url(forResource: name, withExtension: nil) { return inApp }
+    let built = Bundle.main.bundleURL.appending(path: "PeepingTom_PeepingTom.bundle")
+    return Bundle(url: built)?.url(forResource: name, withExtension: nil)
 }
 
 extension Color {

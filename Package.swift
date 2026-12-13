@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.macOS(.v15)],
     targets: [
         .target(name: "PeepingTomCore"),
-        .executableTarget(name: "PeepingTom", dependencies: ["PeepingTomCore"], resources: [.copy("Fonts")]),
+        .executableTarget(
+            name: "PeepingTom", dependencies: ["PeepingTomCore"], resources: [.copy("Fonts"), .copy("SceneArt")]),
         .executableTarget(name: "ptom", dependencies: ["PeepingTomCore"]),
         .testTarget(name: "PeepingTomCoreTests", dependencies: ["PeepingTomCore"]),
     ]
