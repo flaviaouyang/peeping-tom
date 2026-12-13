@@ -104,6 +104,9 @@ public struct Job: Identifiable, Hashable, Sendable {
     public var isLoaded: Bool?
     /// Log file paths from `StandardOutPath` and `StandardErrorPath`.
     public var logPaths: [String]
+    /// What starts the job as its definition writes it: the crontab line, or launchd's start keys
+    /// such as "StartCalendarInterval · Minute = 15; RunAtLoad = true".
+    public var triggerSource: String?
 
     /// Creates a job.
     ///
@@ -118,6 +121,7 @@ public struct Job: Identifiable, Hashable, Sendable {
     ///   - isLoaded: Whether launchd has it loaded, if known.
     ///   - sessionTypes: Session types it is limited to, if any.
     ///   - logPaths: Output log paths.
+    ///   - triggerSource: What starts the job, as its definition writes it.
     public init(
         label: String,
         source: JobSource,
@@ -128,7 +132,8 @@ public struct Job: Identifiable, Hashable, Sendable {
         status: JobStatus? = nil,
         isLoaded: Bool? = nil,
         sessionTypes: [String]? = nil,
-        logPaths: [String] = []
+        logPaths: [String] = [],
+        triggerSource: String? = nil
     ) {
         self.label = label
         self.source = source
@@ -140,6 +145,7 @@ public struct Job: Identifiable, Hashable, Sendable {
         self.isLoaded = isLoaded
         self.sessionTypes = sessionTypes
         self.logPaths = logPaths
+        self.triggerSource = triggerSource
     }
 
     /// Whether the job won't run as defined: disabled, or known not to be loaded.

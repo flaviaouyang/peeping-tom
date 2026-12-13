@@ -17,6 +17,10 @@ import Testing
         #expect(jobs[0].command == ["/bin/sh", "-c", "/usr/local/bin/backup --quiet"])
         #expect(jobs[0].triggers == [.calendar(CalendarSchedule(minutes: [15], hours: [3]))])
         #expect(jobs[1].triggers == [.atLoad])
+        #expect(
+            jobs.map(\.triggerSource) == [
+                "15 3 * * * /usr/local/bin/backup --quiet", "@reboot /usr/local/bin/warm-cache",
+            ])
     }
 
     @Test func expandsListsRangesStepsAndNames() {
@@ -161,5 +165,50 @@ import Testing
             \t}
             """
         #expect(Launchctl.disabledOverrides(text) == ["com.example.off": true, "com.example.on": false])
+    }
+}
+
+@Suite struct TriggerSourceTests {
+    /// Round-trips through a real plist, as the catalog reads files, so numbers and booleans arrive as NSNumber.
+    private func source(_ plist: [String: Any]) throws -> String? {
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        let parsed = try #require(
+            try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        return LaunchdPlist.job(from: parsed, path: "/tmp/com.example.job.plist", source: .userAgent).triggerSource
+    }
+
+    @Test func calendarAndRunAtLoadReadAsWritten() throws {
+        let plist: [String: Any] = ["StartCalendarInterval": ["Minute": 15], "RunAtLoad": true]
+        #expect(try source(plist) == "StartCalendarInterval · Minute = 15; RunAtLoad = true")
+    }
+
+    @Test func eachCalendarEntryIsItsOwnClauseLargestFieldFirst() throws {
+        let plist: [String: Any] = [
+            "StartCalendarInterval": [["Hour": 2, "Minute": 30], ["Weekday": 1, "Hour": 9, "Minute": 1]]
+        ]
+        #expect(
+            try source(plist)
+                == "StartCalendarInterval · Hour = 2, Minute = 30; StartCalendarInterval · Weekday = 1, Hour = 9, Minute = 1"
+        )
+    }
+
+    @Test func integerOneStaysANumber() throws {
+        #expect(try source(["StartInterval": 1]) == "StartInterval = 1")
+    }
+
+    @Test func dictionariesAndListsAreSpelledOut() throws {
+        let plist: [String: Any] = [
+            "KeepAlive": ["SuccessfulExit": false, "PathState": ["/tmp/flag": true]],
+            "WatchPaths": ["/tmp/a", "/tmp/b"],
+            "MachServices": ["com.example.service": true],
+        ]
+        #expect(
+            try source(plist)
+                == "KeepAlive · PathState = {/tmp/flag = true}, SuccessfulExit = false; WatchPaths = /tmp/a, /tmp/b; "
+                + "MachServices · com.example.service = true")
+    }
+
+    @Test func noStartKeysMeansNoSource() throws {
+        #expect(try source(["Label": "com.example.job", "ProgramArguments": ["/bin/true"]]) == nil)
     }
 }

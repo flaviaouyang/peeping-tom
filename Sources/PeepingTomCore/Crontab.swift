@@ -29,7 +29,8 @@ public enum Crontab {
                 label: "crontab line \(index + 1)",
                 source: .cron,
                 command: ["/bin/sh", "-c", parsed.command],
-                triggers: [parsed.trigger]
+                triggers: [parsed.trigger],
+                triggerSource: line
             )
         }
     }

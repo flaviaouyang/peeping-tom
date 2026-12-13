@@ -4,6 +4,9 @@ import Foundation
 public enum LaunchdPlist {
     private static let calendarKeys = ["Minute", "Hour", "Day", "Weekday", "Month"]
     private static let onDemandKeys = ["MachServices", "Sockets", "LaunchEvents"]
+    private static let startKeys =
+        ["StartCalendarInterval", "StartInterval", "RunAtLoad", "KeepAlive", "WatchPaths", "QueueDirectories"]
+        + ["StartOnMount"] + onDemandKeys
 
     /// Reads and parses a plist file.
     ///
@@ -38,8 +41,42 @@ public enum LaunchdPlist {
             isDisabled: plist["Disabled"] as? Bool ?? false,
             sessionTypes: (plist["LimitLoadToSessionType"] as? [String])
                 ?? (plist["LimitLoadToSessionType"] as? String).map { [$0] },
-            logPaths: [outPath, errorPath == outPath ? nil : errorPath].compactMap { $0 }
+            logPaths: [outPath, errorPath == outPath ? nil : errorPath].compactMap { $0 },
+            triggerSource: triggerSource(from: plist)
         )
+    }
+
+    /// The keys that start the job, as written: "StartCalendarInterval · Minute = 15; RunAtLoad = true".
+    /// Each calendar entry and each dictionary-valued key gets its own "Key · field = value" clause.
+    static func triggerSource(from plist: [String: Any]) -> String? {
+        let clauses = startKeys.flatMap { key -> [String] in
+            switch plist[key] {
+            case nil: []
+            case let entries as [Any] where key == "StartCalendarInterval": entries.map { clause(key, $0) }
+            case let value?: [clause(key, value)]
+            }
+        }
+        return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
+    }
+
+    private static func clause(_ key: String, _ value: Any) -> String {
+        guard let fields = value as? [String: Any] else { return "\(key) = \(text(value))" }
+        let order = key == "StartCalendarInterval" ? calendarKeys.reversed() : fields.keys.sorted()
+        let parts = order.compactMap { name in fields[name].map { "\(name) = \(text($0))" } }
+        return "\(key) · \(parts.isEmpty ? "{}" : parts.joined(separator: ", "))"
+    }
+
+    /// A plist value in short form: booleans as true or false, arrays as a list, dictionaries by key.
+    private static func text(_ value: Any) -> String {
+        switch value {
+        // A plist integer 1 also casts to Bool, so tell booleans apart by their Core Foundation type.
+        case let number as NSNumber where CFGetTypeID(number) == CFBooleanGetTypeID():
+            number.boolValue ? "true" : "false"
+        case let items as [Any]: items.map(text).joined(separator: ", ")
+        case let fields as [String: Any]:
+            "{" + fields.keys.sorted().map { "\($0) = \(text(fields[$0]!))" }.joined(separator: ", ") + "}"
+        default: "\(value)"
+        }
     }
 
     private static func command(from plist: [String: Any]) -> [String] {
