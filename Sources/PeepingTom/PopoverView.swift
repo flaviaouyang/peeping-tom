@@ -203,8 +203,9 @@ struct ScheduleView: View {
     private static func reason(_ job: Job) -> String {
         let interval = job.intervalSeconds.map { [Trigger.interval(seconds: $0).summary] } ?? []
         let timed = job.describedCalendarSchedules.map(\.summary) + interval
-        let summary = (timed.isEmpty ? job.triggers.map(\.summary) : timed).joined(separator: "; ")
-        return summary.prefix(1).lowercased() + summary.dropFirst()
+        return (timed.isEmpty ? job.triggers.map(\.summary) : timed)
+            .map { $0.prefix(1).lowercased() + $0.dropFirst() }
+            .joined(separator: "; ")
     }
 
     /// "Sat 13 Dec", in the Gregorian calendar whatever the user's.
