@@ -6,7 +6,7 @@ import SwiftUI
 /// screen and for screenshots that show nothing from this Mac.
 @MainActor
 enum Snapshot {
-    /// Writes `schedule.png`, `cron-hover.png` and `detail.png` into `directory`.
+    /// Writes `schedule.png`, `cron-hover.png`, `running-job.png` and `idle-job.png` into `directory`.
     ///
     /// - Parameter directory: Output folder; created if missing.
     /// - Throws: If the folder or a file cannot be written.
@@ -26,8 +26,15 @@ enum Snapshot {
         let cronJob = model.jobs.first { $0.source == .cron }
         try render(
             PopoverView(model: model, pinnedTipJobID: cronJob?.id), to: directory.appending(path: "cron-hover.png"))
-        model.selectedJob = model.jobs.first { $0.label == "com.example.sync-notes" }
-        try render(PopoverView(model: model), to: directory.appending(path: "detail.png"))
+        let running = model.jobs.first { $0.label == "com.example.sync-notes" }
+        model.selectedJob = running
+        try render(PopoverView(model: model), to: directory.appending(path: "running-job.png"))
+        model.selectedJob = running.map { job in
+            var idle = job
+            idle.status = JobStatus(lastExitStatus: 0)
+            return idle
+        }
+        try render(PopoverView(model: model), to: directory.appending(path: "idle-job.png"))
     }
 
     private static func render(_ view: some View, to url: URL) throws {

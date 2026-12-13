@@ -52,8 +52,10 @@ struct SectionTitle: View {
 
 /// A one-point dotted rule in the line colour, between rows.
 struct DottedRule: View {
+    var color = Theme.line
+
     var body: some View {
-        Line().stroke(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [1, 1])).frame(height: 1)
+        Line().stroke(color, style: StrokeStyle(lineWidth: 1, dash: [1, 1])).frame(height: 1)
     }
 
     private struct Line: Shape {

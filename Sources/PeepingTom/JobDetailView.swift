@@ -2,124 +2,237 @@ import AppKit
 import PeepingTomCore
 import SwiftUI
 
-/// Everything known about one job. Read-only: the only actions reveal or open files.
+/// Everything known about one job: when it runs and its state first, then the technical record.
+/// Read-only: the only actions copy a process ID, reveal or open files, or open Activity Monitor.
 struct JobDetailView: View {
     let job: Job
     let model: AppModel
+    private let hoversTrigger = State(initialValue: false)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Button {
-                    model.selectedJob = nil
-                } label: {
-                    Label("Back", systemImage: "chevron.left")
-                }
-                .buttonStyle(.borderless)
-                .keyboardShortcut(.cancelAction)
-                Spacer()
-                StateTag(job: job)
-            }
-            .padding(12)
-            Divider()
+        VStack(spacing: 0) {
+            bar
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(job.displayName).font(.title3.weight(.semibold))
-                        Text(job.label).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                        Text(job.source.kind).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    identity
+                    overview
+                    if let pid = job.status?.pid {
+                        HStack {
+                            Text(lastRun).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
+                            Spacer()
+                            DestinationLink(title: "Activity Monitor", help: "Open Activity Monitor") {
+                                Self.open(Self.activityMonitor)
+                            }
+                            .accessibilityHint("Process \(pid)")
+                        }
+                        .padding(.top, 9)
                     }
-                    field("Starts") {
-                        ForEach(Array(job.triggers.enumerated()), id: \.offset) { _, trigger in
-                            Text(trigger.summary)
+                    trigger
+                    file("Command", Self.commandText(job)) { EmptyView() }
+                    definition
+                    ForEach(job.logPaths, id: \.self) { path in
+                        file("Log", Self.tilde(path)) {
+                            DestinationLink(title: "Console", help: "Open log in Console") { Self.openInConsole(path) }
+                                .disabled(!Self.isRegularFile(path))
                         }
                     }
-                    nextRuns
-                    status
-                    field("Runs") {
-                        Text(job.command.isEmpty ? "No program given" : job.command.joined(separator: " "))
-                            .font(.caption.monospaced())
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    definedIn
-                    logs
                 }
+                .padding(.horizontal, 12)
+            }
+            .scrollIndicators(.never)
+            PopoverFooter(isLoading: model.isLoading, trailing: Self.clock(model.now, model.calendar))
+        }
+    }
+
+    private var bar: some View {
+        HStack(spacing: 10) {
+            Button {
+                model.selectedJob = nil
+            } label: {
+                PixelIcon.back.view
+            }
+            .buttonStyle(IconButtonStyle())
+            .keyboardShortcut(.cancelAction)
+            .help("Back to the schedule")
+            .accessibilityLabel("Back")
+            Text("Job details").font(Theme.display(22, .semibold)).accessibilityAddTraits(.isHeader)
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink).frame(height: 1) }
+    }
+
+    private var identity: some View {
+        HStack(spacing: 10) {
+            BuildingIcon().frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(job.displayName).font(Theme.display(26, .semibold)).lineLimit(2)
+                Text(job.label).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted).textSelection(.enabled)
+                Text(job.source.kind).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+            }
+        }
+        .padding(.vertical, 14)
+    }
+
+    /// Next run and status side by side on the panel band.
+    private var overview: some View {
+        HStack(alignment: .top, spacing: 0) {
+            metric("Next run", next.metric) { Text(next.detail).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted) }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var nextRuns: some View {
-        let fires = job.nextFires(after: model.now, count: 5, in: model.calendar)
-        if !fires.isEmpty {
-            field("Next") {
-                ForEach(fires, id: \.self) { date in
-                    Text(
-                        "\(TimeText.clock(date, now: model.now, calendar: model.calendar))  \(TimeText.relative(date, now: model.now))"
-                    )
-                    .font(.callout.monospacedDigit())
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var status: some View {
-        if let status = job.status {
-            field("Now") {
-                if let pid = status.pid {
-                    Text("Running, process \(pid)")
+            Rectangle().fill(Theme.line).frame(width: 1)
+            metric("Status", status.metric) {
+                if let pid = job.status?.pid {
+                    Button {
+                        copy(pid)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("PID \(String(pid))")
+                                .overlay(alignment: .bottom) { DottedRule(color: Theme.ink).offset(y: 2) }
+                            LineIcon.copy.view
+                        }
+                        .font(Theme.mono(12))
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Copy process ID")
+                    .accessibilityLabel("Copy process ID \(pid)")
                 } else {
-                    Text("Loaded, not running")
-                }
-                if let exit = status.lastExitStatus {
-                    Text(exit == 0 ? "Last run exited cleanly" : "Last run exited with status \(exit)")
+                    Text(status.detail).font(Theme.mono(12))
+                        .foregroundStyle(job.lastRunFailed ? Theme.failed : Theme.inkMuted)
                 }
             }
-        } else if job.source != .cron {
-            field("Now") {
-                Text(job.isLoaded == false ? "Not loaded, so it won't run until launchd loads it" : "No status")
-                    .foregroundStyle(.secondary)
+            .padding(.leading, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Theme.panel)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .padding(.horizontal, -12)
+    }
+
+    private func metric<Detail: View>(_ caption: String, _ value: String, @ViewBuilder detail: () -> Detail)
+        -> some View
+    {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(caption).font(Theme.mono(12, .semibold))
+            Text(value).font(Theme.mono(21, .medium)).frame(minHeight: 30)
+            detail()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Every trigger in one sentence, the run after next, and the definition's own words on hover.
+    private var trigger: some View {
+        let fires = job.nextFires(after: model.now, count: 2, in: model.calendar)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(job.startSummary).font(Theme.mono(13)).lineSpacing(3)
+            if fires.count == 2 {
+                Text(
+                    "Following run at \(Self.clock(fires[1], model.calendar)) · "
+                        + TimeText.relativeExact(fires[1], now: model.now)
+                )
+                .font(Theme.mono(12))
+                .foregroundStyle(Theme.inkMuted)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+        .onHover { hoversTrigger.wrappedValue = $0 }
+        .overlay(alignment: .bottomLeading) {
+            if hoversTrigger.wrappedValue, let source = job.triggerSource {
+                Color.clear.frame(height: 0).overlay(alignment: .topLeading) { TriggerTip(text: source) }
+            }
+        }
+        .zIndex(1)
+        .padding(.vertical, 12)
     }
 
     @ViewBuilder
-    private var definedIn: some View {
+    private var definition: some View {
         if let path = job.path {
-            field("Defined in") {
-                Text(path).font(.caption.monospaced()).textSelection(.enabled)
-                Button("Reveal in Finder") {
+            file("Definition", Self.tilde(path)) {
+                DestinationLink(title: "Finder", help: "Reveal definition in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
                 }
-                .buttonStyle(.link)
             }
         } else {
-            field("Defined in") { Text("Your crontab (crontab -l)") }
+            file("Definition", "Your crontab (crontab -l)") { EmptyView() }
         }
     }
 
-    @ViewBuilder
-    private var logs: some View {
-        if !job.logPaths.isEmpty {
-            field("Logs") {
-                ForEach(job.logPaths, id: \.self) { path in
-                    HStack {
-                        Text(path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Button("Open in Console") { Self.openInConsole(path) }
-                            .buttonStyle(.link)
-                            .disabled(!Self.isRegularFile(path))
-                    }
-                }
+    private func file<Action: View>(_ title: String, _ text: String, @ViewBuilder action: () -> Action) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(Theme.mono(13, .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                action()
             }
+            Text(text).font(Theme.mono(12)).lineSpacing(2).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    private var next: (metric: String, detail: String) {
+        if let date = job.nextFire(after: model.now, in: model.calendar) {
+            let relative = TimeText.relativeExact(date, now: model.now)
+            return (Self.clock(date, model.calendar), relative.prefix(1).uppercased() + relative.dropFirst())
+        }
+        if let seconds = job.intervalSeconds {
+            return (TimeText.interval(seconds), "Counted from when it loaded")
+        }
+        return ("Not timed", job.triggers.first?.summary ?? "Never started on its own")
+    }
+
+    private var status: (metric: String, detail: String) {
+        if job.isDisabled { return ("Off", "Disabled, so it won't run") }
+        if job.isLoaded == false { return ("Not loaded", "Won't run until launchd loads it") }
+        if job.status?.isRunning == true { return ("Running", "") }
+        if job.source == .cron { return ("Scheduled", "Cron keeps no run state") }
+        return ("Idle", lastRun)
+    }
+
+    private var lastRun: String {
+        switch job.status?.lastExitStatus {
+        case nil: "Hasn't run yet"
+        case 0: "Last run OK"
+        case let code?: "Last run exit \(code)"
+        }
+    }
+
+    /// Copies the process ID after reading the job's state again, so a finished process is never copied.
+    private func copy(_ pid: Int) {
+        let job = job
+        Task {
+            let current = await Task.detached { JobCatalog().currentStatus(of: job) }.value
+            guard let live = current?.pid else {
+                model.reload()
+                return
+            }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(String(live), forType: .string)
+            if live != pid { model.reload() }
         }
     }
 
     private static let console = URL(filePath: "/System/Applications/Utilities/Console.app")
+    private static let activityMonitor = URL(filePath: "/System/Applications/Utilities/Activity Monitor.app")
+
+    private static func open(_ app: URL) {
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Opens a log in Console, never in the file's default app, so nothing is run.
+    private static func openInConsole(_ path: String) {
+        NSWorkspace.shared.open(
+            [URL(filePath: path)], withApplicationAt: console, configuration: NSWorkspace.OpenConfiguration())
+    }
 
     private static func isRegularFile(_ path: String) -> Bool {
         let resolved = URL(filePath: path).resolvingSymlinksInPath().path
@@ -127,17 +240,61 @@ struct JobDetailView: View {
         return type == .typeRegular
     }
 
-    /// Opens a log in Console, never in the file's default app, so nothing is run.
-    private static func openInConsole(_ path: String) {
-        NSWorkspace.shared.open(
-            [URL(filePath: path)], withApplicationAt: console, configuration: NSWorkspace.OpenConfiguration()
-        )
+    /// The command as the user would type it: a cron line's own text, paths in the home folder with `~`.
+    private static func commandText(_ job: Job) -> String {
+        guard !job.command.isEmpty else { return "No program given" }
+        if job.source == .cron, job.command.count == 3, job.command[0] == "/bin/sh" { return job.command[2] }
+        return job.command.map(tilde).joined(separator: " ")
     }
 
-    private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            content()
+    private static func tilde(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
+
+    private static func clock(_ date: Date, _ calendar: Calendar) -> String {
+        TimeText.clock(date, now: date, calendar: calendar)
+    }
+}
+
+/// A link that names where it goes, with an arrow: "Finder", "Console", "Activity Monitor".
+struct DestinationLink: View {
+    let title: String
+    let help: String
+    let action: () -> Void
+    private let isHovered = State(initialValue: false)
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title).underline(isHovered.wrappedValue)
+                LineIcon.arrow.view
+            }
+            .font(Theme.mono(12, .medium))
+            .foregroundStyle(Theme.ink)
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .onHover { isHovered.wrappedValue = $0 }
+        .help(help)
+    }
+}
+
+/// The building from the design's job icon: a block with an arched top, one four-pane window and a ground line.
+struct BuildingIcon: View {
+    var body: some View {
+        Canvas { context, size in
+            let unit = size.width / 20
+            func rect(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ color: Color) {
+                context.fill(
+                    Path(CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit)),
+                    with: .color(color))
+            }
+            let block = PathShape(data: "M4 18V5H6V3H16V5H18V18Z", viewBox: CGRect(x: 0, y: 0, width: 20, height: 20))
+            context.fill(block.path(in: CGRect(origin: .zero, size: size)), with: .color(Theme.ink))
+            rect(7, 7, 8, 9, Theme.ink)
+            rect(8, 8, 6, 7, Theme.ground)
+            rect(8, 11, 6, 1, Theme.ink)
+            rect(11, 8, 1, 7, Theme.ink)
+            rect(2, 18, 18, 1, Theme.ink)
+        }
+        .accessibilityHidden(true)
     }
 }
