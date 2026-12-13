@@ -15,10 +15,15 @@ final class AppModel {
     private(set) var isLoading = false
     /// Whether to include jobs Apple ships with macOS; saved across launches.
     var showsAppleJobs: Bool {
-        didSet { defaults.set(showsAppleJobs, forKey: "showsAppleJobs") }
+        didSet {
+            defaults.set(showsAppleJobs, forKey: "showsAppleJobs")
+            highlightedJobID = nil
+        }
     }
     /// Text that filters jobs by name, label or command.
-    var searchText = ""
+    var searchText = "" {
+        didSet { highlightedJobID = nil }
+    }
     /// The job whose details are open, if any.
     var selectedJob: Job?
     /// Who reads in the scene; saved across launches.
@@ -34,8 +39,10 @@ final class AppModel {
     var screen = Screen.schedule
     /// The row picked with the arrow keys, if any.
     var highlightedJobID: String?
-    /// Goes up by one whenever the search field should take focus.
-    private(set) var searchFocusRequest = 0
+    /// Whether the search field should take focus when it next appears or now; it clears this once focused.
+    var wantsSearchFocus = false
+    /// Whether the popover is open; the scene animates only then.
+    private(set) var isOpen = false
     /// Keyboard shortcuts; saved across launches.
     private(set) var shortcuts: ShortcutMap {
         didSet { defaults.set(try? JSONEncoder().encode(shortcuts), forKey: "shortcuts") }
@@ -98,13 +105,13 @@ final class AppModel {
         case .search:
             selectedJob = nil
             screen = .schedule
-            searchFocusRequest += 1
+            wantsSearchFocus = true
         case .refresh: reload()
         case .previous: moveHighlight(by: -1)
         case .next: moveHighlight(by: 1)
         case .open:
             guard selectedJob == nil, screen == .schedule, let id = highlightedJobID else { return }
-            selectedJob = jobs.first { $0.id == id }
+            selectedJob = groups.ordered.first { $0.id == id }
         case .settings:
             selectedJob = nil
             screen = .settings
@@ -135,8 +142,15 @@ final class AppModel {
     /// - Returns: Whether the press was used.
     func handle(_ combo: KeyCombo) -> Bool {
         if let action = recordingAction {
+            // Esc alone always cancels, so the keyboard can leave recording.
+            if combo == KeyCombo(.escape) {
+                recordingAction = nil
+                return true
+            }
+            var updated = shortcuts
             do {
-                try shortcuts.assign(combo, to: action)
+                try updated.assign(combo, to: action)
+                shortcuts = updated
                 recordingAction = nil
             } catch {
                 shortcutProblem = error.message(for: combo)
@@ -165,6 +179,7 @@ final class AppModel {
 
     /// Reloads jobs and keeps relative times fresh while the popover is open.
     func popoverDidOpen() {
+        isOpen = true
         now = Date()
         reload()
         ticker?.cancel()
@@ -178,6 +193,7 @@ final class AppModel {
 
     /// Stops refreshing.
     func popoverDidClose() {
+        isOpen = false
         ticker?.cancel()
         ticker = nil
     }

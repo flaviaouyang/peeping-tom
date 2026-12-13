@@ -31,8 +31,11 @@ struct SettingsView: View {
             PageBar(title: "Settings") { model.back() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ReadingRoomView(character: model.character, activity: model.activity, moment: sceneMoment)
-                        .padding(.vertical, 6)
+                    ReadingRoomView(
+                        character: model.character, activity: model.activity,
+                        moment: sceneMoment ?? (model.isOpen ? nil : SceneMoment())
+                    )
+                    .padding(.vertical, 6)
                     heading("Character").padding(.top, 3)
                     HStack(spacing: 5) {
                         ForEach(SceneCharacter.allCases) { character in

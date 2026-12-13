@@ -40,9 +40,12 @@ struct ScheduleView: View {
         let groups = model.groups
         VStack(spacing: 0) {
             header(count: groups.count)
-            ReadingRoomView(character: model.character, activity: model.activity, moment: sceneMoment)
-                .padding(.horizontal, 12)
-            SearchField(text: $model.searchText, focusRequest: model.searchFocusRequest)
+            ReadingRoomView(
+                character: model.character, activity: model.activity,
+                moment: sceneMoment ?? (model.isOpen ? nil : SceneMoment())
+            )
+            .padding(.horizontal, 12)
+            SearchField(text: $model.searchText, wantsFocus: $model.wantsSearchFocus)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             Rectangle().fill(Theme.line).frame(height: 1)
@@ -182,6 +185,7 @@ struct ScheduleView: View {
                     }
                     .buttonStyle(.plain)
                     .onHover { hoveredJobID.wrappedValue = $0 ? item.job.id : nil }
+                    .accessibilityAddTraits(item.job.id == model.highlightedJobID ? .isSelected : [])
                     .accessibilityHint("Shows the job's details")
                 }
                 .overlay(alignment: .bottomLeading) {
