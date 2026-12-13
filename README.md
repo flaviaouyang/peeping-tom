@@ -25,7 +25,10 @@ Needs macOS 15 or later and the Swift 6 toolchain (the Xcode Command Line Tools 
 swift run ptom                # command-line listing of the next 24 hours
 ./scripts/bundle.sh           # builds build/PeepingTom.app
 open build/PeepingTom.app
+.build/debug/PeepingTom --snapshot /tmp/peeping-tom   # renders the popover with invented jobs to PNG
 ```
+
+Click the menu bar icon to see what runs next, then every other job by how it starts (on an interval, always on, at login, on events, disabled). Click a job for its schedule, next runs, command, plist and logs. Apple's own jobs are hidden until you turn them on in the menu.
 
 ## Licence
 
