@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import PeepingTomCore
@@ -12,8 +13,10 @@ final class AppModel {
     private(set) var now = Date()
     /// Whether a load is in progress.
     private(set) var isLoading = false
-    /// Whether to include jobs Apple ships with macOS.
-    var showsAppleJobs = false
+    /// Whether to include jobs Apple ships with macOS; saved across launches.
+    var showsAppleJobs: Bool {
+        didSet { defaults.set(showsAppleJobs, forKey: "showsAppleJobs") }
+    }
     /// Text that filters jobs by name, label or command.
     var searchText = ""
     /// The job whose details are open, if any.
@@ -26,6 +29,28 @@ final class AppModel {
     var activity: SceneActivity {
         didSet { defaults.set(activity.rawValue, forKey: "activity") }
     }
+
+    /// The page the popover shows when no job is open.
+    var screen = Screen.schedule
+    /// The row picked with the arrow keys, if any.
+    var highlightedJobID: String?
+    /// Goes up by one whenever the search field should take focus.
+    private(set) var searchFocusRequest = 0
+    /// Keyboard shortcuts; saved across launches.
+    private(set) var shortcuts: ShortcutMap {
+        didSet { defaults.set(try? JSONEncoder().encode(shortcuts), forKey: "shortcuts") }
+    }
+    /// The action whose shortcut is being recorded, if any.
+    var recordingAction: ShortcutAction? {
+        didSet { shortcutProblem = nil }
+    }
+    /// Why the last recorded combination wasn't kept, if it wasn't.
+    private(set) var shortcutProblem: String?
+    /// Closes the popover; set by the app delegate.
+    var closePopover: () -> Void = {}
+
+    /// The popover's pages besides a job's details.
+    enum Screen { case schedule, settings, shortcuts }
 
     let calendar = Calendar.current
     private let loader: @Sendable () -> [Job]
@@ -40,6 +65,10 @@ final class AppModel {
     init(loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard) {
         self.loader = loader
         self.defaults = defaults
+        showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
+        shortcuts =
+            defaults.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode(ShortcutMap.self, from: $0) }
+            ?? .defaults
         character = defaults.string(forKey: "character").flatMap(SceneCharacter.init) ?? .tom
         activity = defaults.string(forKey: "activity").flatMap(SceneActivity.init) ?? .newspaper
     }
@@ -60,6 +89,79 @@ final class AppModel {
 
     /// Number of Apple's jobs, for the filter's label.
     var appleJobCount: Int { jobs.count { $0.source.isApple } }
+
+    /// Runs a keyboard action.
+    ///
+    /// - Parameter action: The action.
+    func perform(_ action: ShortcutAction) {
+        switch action {
+        case .search:
+            selectedJob = nil
+            screen = .schedule
+            searchFocusRequest += 1
+        case .refresh: reload()
+        case .previous: moveHighlight(by: -1)
+        case .next: moveHighlight(by: 1)
+        case .open:
+            guard selectedJob == nil, screen == .schedule, let id = highlightedJobID else { return }
+            selectedJob = jobs.first { $0.id == id }
+        case .settings:
+            selectedJob = nil
+            screen = .settings
+        case .back: back()
+        case .quit: NSApp.terminate(nil)
+        }
+    }
+
+    /// Goes back one page: from a job or Settings to the schedule, from shortcuts to Settings; from the schedule
+    /// it closes the popover.
+    func back() {
+        if recordingAction != nil {
+            recordingAction = nil
+        } else if selectedJob != nil {
+            selectedJob = nil
+        } else if screen == .shortcuts {
+            screen = .settings
+        } else if screen == .settings {
+            screen = .schedule
+        } else {
+            closePopover()
+        }
+    }
+
+    /// Handles a key press: records it when a shortcut is being recorded, otherwise runs its action.
+    ///
+    /// - Parameter combo: The pressed combination.
+    /// - Returns: Whether the press was used.
+    func handle(_ combo: KeyCombo) -> Bool {
+        if let action = recordingAction {
+            do {
+                try shortcuts.assign(combo, to: action)
+                recordingAction = nil
+            } catch {
+                shortcutProblem = error.message(for: combo)
+            }
+            return true
+        }
+        guard let action = shortcuts.action(for: combo) else { return false }
+        perform(action)
+        return true
+    }
+
+    /// Puts every shortcut back to its default.
+    func restoreDefaultShortcuts() {
+        recordingAction = nil
+        shortcuts = .defaults
+    }
+
+    private func moveHighlight(by step: Int) {
+        guard selectedJob == nil, screen == .schedule else { return }
+        let ordered = groups.ordered
+        guard !ordered.isEmpty else { return }
+        let current = highlightedJobID.flatMap { id in ordered.firstIndex { $0.id == id } }
+        let index = current.map { min(max($0 + step, 0), ordered.count - 1) } ?? (step > 0 ? 0 : ordered.count - 1)
+        highlightedJobID = ordered[index].id
+    }
 
     /// Reloads jobs and keeps relative times fresh while the popover is open.
     func popoverDidOpen() {
