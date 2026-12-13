@@ -16,7 +16,7 @@ public enum Crontab {
         "@hourly": "0 * * * *",
     ]
 
-    /// Parses every schedule line of a user crontab; comments, blank lines,
+    /// Parses every schedule line of a user crontab, following Vixie cron (macOS); comments, blank lines,
     /// environment settings and malformed lines are skipped.
     ///
     /// - Parameter text: Output of `crontab -l`.
@@ -43,6 +43,7 @@ public enum Crontab {
         guard let head = words.first else { return nil }
         if head.hasPrefix("@") {
             let command = words.dropFirst().joined(separator: " ")
+            guard !command.isEmpty else { return nil }
             if head == "@reboot" { return (.atLoad, command) }
             guard let expanded = shortcuts[head],
                 let schedule = schedule(fields: expanded.split(separator: " ").map(String.init))
@@ -66,7 +67,9 @@ public enum Crontab {
             hours: hours.wildcard ? nil : hours.values,
             days: days.wildcard ? nil : days.values,
             weekdays: weekdays.wildcard ? nil : weekdays.values,
-            months: months.wildcard ? nil : months.values
+            months: months.wildcard ? nil : months.values,
+            requiresDayAndWeekday: !days.wildcard && !weekdays.wildcard
+                && (fields[2].hasPrefix("*") || fields[4].hasPrefix("*"))
         )
     }
 
@@ -105,7 +108,7 @@ public enum Crontab {
     }
 
     private static func number(_ text: String, names: [String], nameOffset: Int) -> Int? {
-        if let value = Int(text) { return value }
+        if !text.isEmpty, text.allSatisfy(\.isASCII), text.allSatisfy(\.isNumber) { return Int(text) }
         return names.firstIndex(of: text).map { $0 + nameOffset }
     }
 }

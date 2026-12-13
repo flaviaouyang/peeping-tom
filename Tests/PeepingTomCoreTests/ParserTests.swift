@@ -34,6 +34,17 @@ import Testing
         #expect(Crontab.parse(line: "50/5 * * * * cmd")?.trigger == .calendar(CalendarSchedule(minutes: [50, 55])))
     }
 
+    @Test func starStepInDayFieldRequiresBothDayAndWeekday() {
+        guard case .calendar(let schedule) = Crontab.parse(line: "0 0 */2 * 1 cmd")?.trigger else {
+            Issue.record("expected a calendar trigger")
+            return
+        }
+        #expect(schedule.requiresDayAndWeekday)
+        #expect(
+            Crontab.parse(line: "0 0 1 * 1 cmd")?.trigger
+                == .calendar(CalendarSchedule(minutes: [0], hours: [0], days: [1], weekdays: [1])))
+    }
+
     @Test func shortcutsExpand() {
         #expect(
             Crontab.parse(line: "@weekly cmd")?.trigger
@@ -43,6 +54,7 @@ import Testing
 
     @Test(arguments: [
         "61 * * * * cmd", "* * * * *", "5-1 * * * * cmd", "*/0 * * * * cmd", "@sometimes cmd", "1-2-3 * * * * cmd",
+        "+5 * * * * cmd", "@daily",
     ])
     func rejectsMalformedLines(line: String) {
         #expect(Crontab.parse(line: line) == nil)
@@ -74,6 +86,12 @@ import Testing
         let plist: [String: Any] = ["Label": "a", "StartCalendarInterval": [["Weekday": 1, "Hour": 8], ["Day": 1]]]
         let job = LaunchdPlist.job(from: plist, path: "/x/a.plist", source: .userAgent)
         #expect(job.calendarSchedules == [CalendarSchedule(hours: [8], weekdays: [1]), CalendarSchedule(days: [1])])
+    }
+
+    @Test func badEntryInCalendarArrayKeepsTheRest() {
+        let plist: [String: Any] = ["Label": "a", "StartCalendarInterval": [["Hour": 3], "bogus"] as [Any]]
+        let job = LaunchdPlist.job(from: plist, path: "/x/a.plist", source: .userAgent)
+        #expect(job.calendarSchedules == [CalendarSchedule(hours: [3])])
     }
 
     @Test func programOverridesFirstArgument() {

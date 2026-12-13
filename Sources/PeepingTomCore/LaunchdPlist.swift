@@ -76,7 +76,7 @@ public enum LaunchdPlist {
         let entries: [[String: Any]] =
             switch value {
             case let single as [String: Any]: [single]
-            case let many as [[String: Any]]: many
+            case let many as [Any]: many.compactMap { $0 as? [String: Any] }
             default: []
             }
         return entries.map { entry in
