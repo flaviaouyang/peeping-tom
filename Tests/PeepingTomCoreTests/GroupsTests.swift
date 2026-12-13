@@ -151,7 +151,7 @@ import Testing
         let job = Job(
             label: "com.example.sync", source: .userAgent,
             triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad, .keepAlive])
-        #expect(job.startSummary == "Every hour at :15, when loaded (at login or boot) and kept running")
+        #expect(job.startSummary == "Every hour at :15, when loaded and kept running")
         #expect(Job(label: "com.example.idle", source: .userAgent).startSummary == "Never started on its own")
     }
 

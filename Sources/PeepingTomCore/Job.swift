@@ -31,7 +31,7 @@ public enum JobSource: String, CaseIterable, Sendable, Codable {
     /// What kind of job this source holds, in a few words.
     public var kind: String {
         switch self {
-        case .userAgent: "Your launch agent"
+        case .userAgent: "Launch agent for your account"
         case .globalAgent: "Launch agent for every user"
         case .globalDaemon: "Launch daemon, runs as root"
         case .systemAgent: "Apple's launch agent"

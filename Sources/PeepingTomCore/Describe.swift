@@ -103,10 +103,13 @@ extension Trigger {
 }
 
 extension Job {
-    /// Every trigger in one sentence: "Every hour at :15 and when loaded (at login or boot)".
+    /// Every trigger in one sentence: "Every hour at :15 and when loaded". After the first trigger, starting at
+    /// load is just "when loaded", since the job's kind already says whether that is login or boot.
     public var startSummary: String {
         let parts = triggers.enumerated().map { index, trigger in
-            index == 0 ? trigger.summary : trigger.summary.prefix(1).lowercased() + trigger.summary.dropFirst()
+            guard index > 0 else { return trigger.summary }
+            if trigger == .atLoad { return "when loaded" }
+            return trigger.summary.prefix(1).lowercased() + trigger.summary.dropFirst()
         }
         guard let last = parts.last else { return "Never started on its own" }
         return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
