@@ -109,34 +109,38 @@ extension Job {
             && word[..<equals].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
-    /// The words of the last step, split on unquoted spaces, with quotes removed; an
-    /// unquoted `;`, `&`, `&&` or `||` starts a new step (`>&` and `<&` redirect instead).
+    /// The words of the last non-empty step, split on unquoted spaces, with quotes removed;
+    /// an unquoted `;`, `&`, `&&` or `||` ends a step (`>&`, `<&` and `&>` redirect instead).
     private static func lastStepWords(_ text: String) -> [String] {
+        let characters = Array(text)
         var words: [String] = []
         var current = ""
         var quote: Character?
         var inWord = false
-        var previous: Character?
+        var stepEnded = false
         func endWord() {
-            if inWord { words.append(current) }
+            if inWord {
+                if stepEnded { words = [] }
+                stepEnded = false
+                words.append(current)
+            }
             current = ""
             inWord = false
         }
-        for character in text {
-            defer { previous = character }
+        for (index, character) in characters.enumerated() {
+            let previous = index > 0 ? characters[index - 1] : nil
+            let next = index + 1 < characters.count ? characters[index + 1] : nil
             if let open = quote {
                 if character == open { quote = nil } else { current.append(character) }
             } else if character == "\"" || character == "'" {
                 quote = character
                 inWord = true
             } else if character == ";" || (character == "|" && previous == "|")
-                || (character == "&" && previous != ">" && previous != "<")
+                || (character == "&" && previous != ">" && previous != "<" && next != ">")
             {
                 endWord()
-                words = []
-            } else if character == "|" {
-                endWord()
-            } else if character == " " || character == "\t" {
+                stepEnded = true
+            } else if character == "|" || character == " " || character == "\t" {
                 endWord()
             } else {
                 current.append(character)
