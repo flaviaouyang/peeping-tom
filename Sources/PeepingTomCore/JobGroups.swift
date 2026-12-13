@@ -64,6 +64,11 @@ public struct JobGroups: Sendable {
         interval.sort { ($0.intervalSeconds ?? 0, $0.label) < ($1.intervalSeconds ?? 0, $1.label) }
     }
 
+    /// Every job in the order the popover lists them: next up, later, then each other group.
+    public var ordered: [Job] {
+        (nextUp + later).map(\.job) + interval + alwaysOn + atLoad + onEvents + disabled
+    }
+
     /// Number of jobs across all groups.
     public var count: Int {
         nextUp.count + later.count + interval.count + alwaysOn.count + atLoad.count + onEvents.count + disabled.count

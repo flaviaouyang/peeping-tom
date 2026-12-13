@@ -32,6 +32,13 @@ import Testing
             groups.interval.map(\.label) == ["com.example.fetch", "com.example.slow", "com.example.never-but-polls"])
         #expect(groups.alwaysOn.map(\.label) == ["com.example.server"])
         #expect(groups.atLoad.map(\.label) == ["com.example.login"])
+        #expect(
+            groups.ordered.map(\.label) == [
+                "com.example.report", "com.example.new-year", "com.example.fetch", "com.example.slow",
+                "com.example.never-but-polls", "com.example.server", "com.example.login", "com.example.watch",
+                "com.example.never",
+                "com.example.off",
+            ])
         #expect(groups.onEvents.map(\.label) == ["com.example.watch", "com.example.never"])
         #expect(groups.disabled.map(\.label) == ["com.example.off"])
         #expect(groups.count == jobs.count)
