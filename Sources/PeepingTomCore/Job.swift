@@ -98,6 +98,8 @@ public struct Job: Identifiable, Hashable, Sendable {
     public var isDisabled: Bool
     /// Live state, when the job is loaded and visible to this user.
     public var status: JobStatus?
+    /// Session types from `LimitLoadToSessionType`; `nil` when the plist doesn't limit them.
+    public var sessionTypes: [String]?
     /// Whether launchd has the job loaded; `nil` when unknown (cron jobs, or launchctl gave no data).
     public var isLoaded: Bool?
     /// Log file paths from `StandardOutPath` and `StandardErrorPath`.
@@ -114,6 +116,7 @@ public struct Job: Identifiable, Hashable, Sendable {
     ///   - isDisabled: Whether the job is disabled.
     ///   - status: Live state, if loaded.
     ///   - isLoaded: Whether launchd has it loaded, if known.
+    ///   - sessionTypes: Session types it is limited to, if any.
     ///   - logPaths: Output log paths.
     public init(
         label: String,
@@ -124,6 +127,7 @@ public struct Job: Identifiable, Hashable, Sendable {
         isDisabled: Bool = false,
         status: JobStatus? = nil,
         isLoaded: Bool? = nil,
+        sessionTypes: [String]? = nil,
         logPaths: [String] = []
     ) {
         self.label = label
@@ -134,6 +138,7 @@ public struct Job: Identifiable, Hashable, Sendable {
         self.isDisabled = isDisabled
         self.status = status
         self.isLoaded = isLoaded
+        self.sessionTypes = sessionTypes
         self.logPaths = logPaths
     }
 

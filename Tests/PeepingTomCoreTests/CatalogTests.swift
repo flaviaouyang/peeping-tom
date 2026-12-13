@@ -11,6 +11,9 @@ import Testing
                 "Label": "com.example.daily", "StartCalendarInterval": ["Hour": 9, "Minute": 0],
             ],
             "com.example.off.plist": ["Label": "com.example.off", "RunAtLoad": true],
+            "com.example.window.plist": [
+                "Label": "com.example.window", "RunAtLoad": true, "LimitLoadToSessionType": "LoginWindow",
+            ],
         ]
         for (name, plist) in plists {
             let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
@@ -35,11 +38,12 @@ import Testing
             runner: { _, arguments in outputs[arguments.joined(separator: " ")] }
         )
         let jobs = catalog.load(sources: [.cron, .userAgent, .systemDaemon])
-        #expect(jobs.map(\.label) == ["com.example.daily", "com.example.off", "crontab line 1"])
+        #expect(jobs.map(\.label) == ["com.example.daily", "com.example.off", "com.example.window", "crontab line 1"])
         #expect(jobs[0].status == JobStatus(pid: 77, lastExitStatus: 0))
         #expect(jobs[1].isDisabled)
-        #expect(jobs.map(\.isLoaded) == [true, false, nil])
-        #expect(jobs[2].source == .cron)
+        #expect(jobs.map(\.isLoaded) == [true, false, nil, nil])
+        #expect(jobs[2].sessionTypes == ["LoginWindow"])
+        #expect(jobs[3].source == .cron)
     }
 
     @Test func loadStateIsUnknownWhenLaunchctlGivesNothing() throws {

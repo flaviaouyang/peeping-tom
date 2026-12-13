@@ -48,7 +48,9 @@ public struct JobCatalog: Sendable {
             for url in Self.plists(in: directory) {
                 guard var job = LaunchdPlist.job(at: url, source: source) else { continue }
                 job.status = status[job.label]
-                job.isLoaded = status.isEmpty ? nil : job.status != nil
+                // `launchctl list` covers only the GUI (Aqua) session; agents limited to other sessions are unknown.
+                let visible = source.isDaemon || job.sessionTypes.map { $0.contains("Aqua") } ?? true
+                job.isLoaded = status.isEmpty || !visible ? nil : job.status != nil
                 job.isDisabled = overrides[job.label] ?? job.isDisabled
                 jobs.append(job)
             }

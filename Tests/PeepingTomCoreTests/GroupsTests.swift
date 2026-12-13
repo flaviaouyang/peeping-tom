@@ -62,7 +62,9 @@ import Testing
 
     @Test(arguments: [
         ("FOO=\"a b\" /usr/bin/x-run", "x-run"), ("/usr/bin/a || /usr/bin/b", "b"), ("/usr/bin/env X=1 run", "run"),
-        ("cd /tmp && ./go.sh", "go.sh"), ("/usr/bin/env -i PATH=/bin run", "run"), ("echo \"a; b\"", "echo"),
+        ("cd /tmp && ./go.sh", "go.sh"), ("/usr/bin/env -i PATH=/bin run", "run"),
+        ("sleep 5 & /usr/bin/backup", "backup"),
+        ("/usr/bin/tidy >/dev/null 2>&1", "tidy"), ("echo \"a; b\"", "echo"),
         ("'/Applications/My App/tool' -q", "tool"),
     ])
     func programName(commandLine: String, expected: String) {

@@ -110,7 +110,7 @@ extension Job {
     }
 
     /// The words of the last step, split on unquoted spaces, with quotes removed; an
-    /// unquoted `;`, `&&` or `||` starts a new step.
+    /// unquoted `;`, `&`, `&&` or `||` starts a new step (`>&` and `<&` redirect instead).
     private static func lastStepWords(_ text: String) -> [String] {
         var words: [String] = []
         var current = ""
@@ -129,10 +129,12 @@ extension Job {
             } else if character == "\"" || character == "'" {
                 quote = character
                 inWord = true
-            } else if character == ";" || ((character == "&" || character == "|") && previous == character) {
+            } else if character == ";" || (character == "|" && previous == "|")
+                || (character == "&" && previous != ">" && previous != "<")
+            {
                 endWord()
                 words = []
-            } else if character == "&" || character == "|" {
+            } else if character == "|" {
                 endWord()
             } else if character == " " || character == "\t" {
                 endWord()

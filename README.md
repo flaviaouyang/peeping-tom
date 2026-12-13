@@ -10,7 +10,7 @@ Status: early work in progress.
 
 - Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (hidden by default).
 - Your crontab (`crontab -l`).
-- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`.
+- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so over SSH every agent shows as not loaded.
 
 Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval jobs (`StartInterval`) count from when launchd loaded them, which macOS doesn't report, so they show as "every N minutes" without a clock time.
 

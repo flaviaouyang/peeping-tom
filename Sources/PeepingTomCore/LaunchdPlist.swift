@@ -36,6 +36,8 @@ public enum LaunchdPlist {
             command: command(from: plist),
             triggers: triggers(from: plist),
             isDisabled: plist["Disabled"] as? Bool ?? false,
+            sessionTypes: (plist["LimitLoadToSessionType"] as? [String])
+                ?? (plist["LimitLoadToSessionType"] as? String).map { [$0] },
             logPaths: [outPath, errorPath == outPath ? nil : errorPath].compactMap { $0 }
         )
     }
