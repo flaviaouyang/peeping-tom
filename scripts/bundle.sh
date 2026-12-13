@@ -10,5 +10,8 @@ cp "$(swift build -c release --show-bin-path)/PeepingTom" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
 cp -R Sources/PeepingTom/Fonts Sources/PeepingTom/SceneArt "$app/Contents/Resources/"
-codesign --force --sign - "$app"
+# Ad-hoc signing names the app by its code hash, which changes with every build, so macOS would treat each
+# build as a new app and forget where its menu bar icon was dragged. An explicit requirement on the bundle
+# identifier keeps the app's identity the same across builds.
+codesign --force --sign - --requirements '=designated => identifier "io.github.flaviaouyang.peeping-tom"' "$app"
 echo "$app"
