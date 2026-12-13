@@ -154,8 +154,15 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
         #expect(CalendarSchedule(minutes: [0], months: [3]).summary == "Every hour, in March")
         #expect(CalendarSchedule(minutes: [0], hours: [9], months: [3]).summary == "Every day in March at 09:00")
         #expect(
+            CalendarSchedule(minutes: [30], hours: [9], weekdays: [1, 2, 3, 4, 5]).summary
+                == "Mondays to Fridays at 09:30"
+        )
+        #expect(
             CalendarSchedule(minutes: [0], hours: [0], days: Array(1...8)).summary
-                == "On days 1, 2, 3, 4, 5 and 3 others at 00:00"
+                == "On days 1 to 8 of the month at 00:00")
+        #expect(
+            CalendarSchedule(minutes: [0], hours: [0], days: Array(stride(from: 1, through: 15, by: 2))).summary
+                == "On days 1, 3, 5, 7, 9 and 3 others at 00:00"
         )
     }
 }

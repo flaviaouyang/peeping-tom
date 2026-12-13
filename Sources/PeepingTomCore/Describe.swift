@@ -32,14 +32,15 @@ extension CalendarSchedule {
     /// already say how often within the day.
     private func dayPhrase(saysEveryDay: Bool) -> String {
         let dayText = days.map { days in
-            switch days.count {
-            case 1: "on day \(days[0]) of the month"
-            case ...6: "on days \(list(days.map(String.init))) of the month"
-            default: "on days \(list(days.map(String.init)))"
+            let items = spans(days, String.init)
+            return switch (days.count, items.count) {
+            case (1, _): "on day \(days[0]) of the month"
+            case (_, ...6): "on days \(list(items)) of the month"
+            default: "on days \(list(items))"
             }
         }
-        let weekdayText = weekdays.map { list($0.map { Self.weekdayNames[$0] + "s" }) }
-        let monthText = months.map { "in \(list($0.map { Self.monthNames[$0 - 1] }))" }
+        let weekdayText = weekdays.map { list(spans($0) { Self.weekdayNames[$0] + "s" }) }
+        let monthText = months.map { "in \(list(spans($0) { Self.monthNames[$0 - 1] }))" }
         let when: String? =
             switch (dayText, weekdayText) {
             case (nil, nil): saysEveryDay ? "every day" : nil
@@ -48,6 +49,21 @@ extension CalendarSchedule {
             case (let day?, let weekday?): requiresDayAndWeekday ? "\(day), only on \(weekday)" : "\(day) or \(weekday)"
             }
         return [when, monthText].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// Names sorted values, writing a run of three or more as "first to last".
+    private func spans(_ values: [Int], _ name: (Int) -> String) -> [String] {
+        var runs: [ClosedRange<Int>] = []
+        for value in values {
+            if let last = runs.last, last.upperBound + 1 == value {
+                runs[runs.count - 1] = last.lowerBound...value
+            } else {
+                runs.append(value...value)
+            }
+        }
+        return runs.flatMap { run in
+            run.count >= 3 ? ["\(name(run.lowerBound)) to \(name(run.upperBound))"] : run.map(name)
+        }
     }
 
     private func list(_ items: [String]) -> String {

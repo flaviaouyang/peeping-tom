@@ -28,15 +28,15 @@ public enum JobSource: String, CaseIterable, Sendable, Codable {
     /// Whether Apple ships the job with macOS.
     public var isApple: Bool { self == .systemAgent || self == .systemDaemon }
 
-    /// Short human-readable name for the source.
-    public var title: String {
+    /// What kind of job this source holds, in a few words.
+    public var kind: String {
         switch self {
-        case .userAgent: "Your agents"
-        case .globalAgent: "Agents for all users"
-        case .globalDaemon: "Daemons"
-        case .systemAgent: "Apple agents"
-        case .systemDaemon: "Apple daemons"
-        case .cron: "Cron"
+        case .userAgent: "Your launch agent"
+        case .globalAgent: "Launch agent for every user"
+        case .globalDaemon: "Launch daemon, runs as root"
+        case .systemAgent: "Apple's launch agent"
+        case .systemDaemon: "Apple's launch daemon, runs as root"
+        case .cron: "Cron job"
         }
     }
 }
