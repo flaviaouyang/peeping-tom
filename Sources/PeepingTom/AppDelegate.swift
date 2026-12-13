@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = AppModel()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
+    private var lastClosed = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         popover.behavior = .transient
@@ -26,12 +27,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             popover.performClose(nil)
             return
         }
+        // A transient popover closes on the click that reaches this button; don't reopen it.
+        guard Date().timeIntervalSince(lastClosed) > 0.3 else { return }
         model.popoverDidOpen()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate()
         popover.contentViewController?.view.window?.makeKey()
     }
 
     func popoverDidClose(_ notification: Notification) {
+        lastClosed = Date()
         model.popoverDidClose()
     }
 }

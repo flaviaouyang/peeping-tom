@@ -49,11 +49,12 @@ final class AppModel {
 
     /// Reloads jobs and keeps relative times fresh while the popover is open.
     func popoverDidOpen() {
+        now = Date()
         reload()
         ticker?.cancel()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+                guard (try? await Task.sleep(for: .seconds(60))) != nil else { return }
                 self?.reload()
             }
         }

@@ -110,13 +110,27 @@ struct JobDetailView: View {
                     HStack {
                         Text(path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Button("Open") { NSWorkspace.shared.open(URL(filePath: path)) }
+                        Button("Open in Console") { Self.openInConsole(path) }
                             .buttonStyle(.link)
-                            .disabled(!FileManager.default.fileExists(atPath: path))
+                            .disabled(!Self.isRegularFile(path))
                     }
                 }
             }
         }
+    }
+
+    private static let console = URL(filePath: "/System/Applications/Utilities/Console.app")
+
+    private static func isRegularFile(_ path: String) -> Bool {
+        let type = try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType
+        return type == .typeRegular
+    }
+
+    /// Opens a log in Console, never in the file's default app, so nothing is run.
+    private static func openInConsole(_ path: String) {
+        NSWorkspace.shared.open(
+            [URL(filePath: path)], withApplicationAt: console, configuration: NSWorkspace.OpenConfiguration()
+        )
     }
 
     private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

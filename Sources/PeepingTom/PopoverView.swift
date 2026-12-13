@@ -37,7 +37,7 @@ struct PopoverView: View {
                             TimeText.interval(job.intervalSeconds ?? 0)
                         }
                         jobSection("Always on", groups.alwaysOn) { _ in "on" }
-                        jobSection("At login", groups.atLoad) { _ in "login" }
+                        jobSection("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
                         jobSection("On events", groups.onEvents) { _ in "event" }
                         jobSection("Disabled", groups.disabled) { _ in "off" }
                     }
