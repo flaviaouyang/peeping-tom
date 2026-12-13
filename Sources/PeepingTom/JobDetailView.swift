@@ -7,7 +7,18 @@ import SwiftUI
 struct JobDetailView: View {
     let job: Job
     let model: AppModel
-    private let hoversTrigger = State(initialValue: false)
+    /// Whether the definition's own words show under the trigger sentence.
+    private let showsSource: State<Bool>
+
+    /// - Parameters:
+    ///   - job: The job.
+    ///   - model: The app model.
+    ///   - showsSource: Whether the definition's own words start out shown.
+    init(job: Job, model: AppModel, showsSource: Bool = false) {
+        self.job = job
+        self.model = model
+        self.showsSource = State(initialValue: showsSource)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -109,11 +120,12 @@ struct JobDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Every trigger in one sentence, the run after next, and the definition's own words on hover.
+    /// Every trigger in one sentence, the run after next, and the definition's own words on request.
     private var trigger: some View {
         let fires = job.nextFires(after: model.now, count: 2, in: model.calendar)
         return VStack(alignment: .leading, spacing: 0) {
             Text(job.startSummary).font(Theme.mono(13)).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
             // An interval's runs can't be placed in time, so the following calendar run would mislead.
             if fires.count == 2, job.intervalSeconds == nil {
                 Text(
@@ -123,17 +135,40 @@ struct JobDetailView: View {
                 .font(Theme.mono(12))
                 .foregroundStyle(Theme.inkMuted)
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-        .onHover { hoversTrigger.wrappedValue = $0 }
-        .overlay(alignment: .bottomLeading) {
-            if hoversTrigger.wrappedValue, let source = job.triggerSource {
-                Color.clear.frame(height: 0).overlay(alignment: .topLeading) { TriggerTip(text: source) }
+            if let source = job.triggerSource {
+                sourceToggle(source)
             }
         }
-        .zIndex(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 12)
+    }
+
+    /// The crontab line or launchd keys, behind a link so they never crowd the plain-English sentence.
+    private func sourceToggle(_ source: String) -> some View {
+        let isShown = showsSource.wrappedValue
+        return VStack(alignment: .leading, spacing: 6) {
+            Button {
+                showsSource.wrappedValue.toggle()
+            } label: {
+                Text(isShown ? "Hide as written" : "Show as written \u{203A}")
+                    .font(Theme.mono(12, .medium))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help(job.source == .cron ? "The crontab line" : "The launchd keys that start it")
+            if isShown {
+                Text(source)
+                    .font(Theme.mono(12))
+                    .lineSpacing(2)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.panel, in: .rect(cornerRadius: Theme.controlRadius))
+            }
+        }
+        .padding(.top, 8)
     }
 
     @ViewBuilder

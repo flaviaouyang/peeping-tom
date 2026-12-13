@@ -5,18 +5,18 @@ import SwiftUI
 /// The popover: the schedule, or one job's details.
 struct PopoverView: View {
     @Bindable var model: AppModel
-    /// Shows this job's hover tip without a pointer, for snapshots.
-    var pinnedTipJobID: String?
+    /// Opens job details with the definition's own words shown, for snapshots.
+    var showsSource = false
     /// Holds the scene at one moment, for snapshots.
     var sceneMoment: SceneMoment?
 
     var body: some View {
         Group {
             if let job = model.selectedJob {
-                JobDetailView(job: job, model: model)
+                JobDetailView(job: job, model: model, showsSource: showsSource)
             } else {
                 switch model.screen {
-                case .schedule: ScheduleView(model: model, pinnedTipJobID: pinnedTipJobID, sceneMoment: sceneMoment)
+                case .schedule: ScheduleView(model: model, sceneMoment: sceneMoment)
                 case .settings: SettingsView(model: model, sceneMoment: sceneMoment)
                 case .shortcuts: ShortcutsView(model: model)
                 }
@@ -32,9 +32,7 @@ struct PopoverView: View {
 /// What runs next, then everything else by how it starts.
 struct ScheduleView: View {
     @Bindable var model: AppModel
-    var pinnedTipJobID: String?
     var sceneMoment: SceneMoment?
-    private let hoveredJobID = State<String?>(initialValue: nil)
 
     var body: some View {
         let groups = model.groups
@@ -179,11 +177,10 @@ struct ScheduleView: View {
         }
     }
 
-    /// Rows with dotted rules between them; the hovered row's tip lies over the rows below it.
+    /// Rows with dotted rules between them.
     private func rows(_ items: [(job: Job, when: String, why: String, isNext: Bool)]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
-                let showsTip = item.job.id == (hoveredJobID.wrappedValue ?? pinnedTipJobID)
                 VStack(spacing: 0) {
                     if index > 0 { DottedRule() }
                     Button {
@@ -194,17 +191,9 @@ struct ScheduleView: View {
                             isNext: item.isNext, isHighlighted: item.job.id == model.highlightedJobID)
                     }
                     .buttonStyle(.plain)
-                    .onHover { hoveredJobID.wrappedValue = $0 ? item.job.id : nil }
                     .accessibilityAddTraits(item.job.id == model.highlightedJobID ? .isSelected : [])
                     .accessibilityHint("Shows the job's details")
                 }
-                .overlay(alignment: .bottomLeading) {
-                    // A zero-height anchor on the row's bottom edge, so the tip hangs below the row.
-                    if showsTip, let source = item.job.triggerSource {
-                        Color.clear.frame(height: 0).overlay(alignment: .topLeading) { TriggerTip(text: source) }
-                    }
-                }
-                .zIndex(showsTip ? 1 : 0)
                 .id(item.job.id)
             }
         }
@@ -226,22 +215,5 @@ struct ScheduleView: View {
                 timeZone: calendar.timeZone
             )
             .weekday(.abbreviated).day(.defaultDigits).month(.abbreviated))
-    }
-}
-
-/// How a job's definition starts it, shown under its row on hover: the crontab line or launchd's keys.
-struct TriggerTip: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(Theme.mono(12))
-            .lineSpacing(2)
-            .foregroundStyle(Theme.ground)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
-            .allowsHitTesting(false)
     }
 }

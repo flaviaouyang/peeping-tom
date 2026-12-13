@@ -44,8 +44,8 @@ enum Snapshot {
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "off.png"))
         model.searchText = ""
         let cronJob = model.jobs.first { $0.source == .cron }
-        try render(
-            PopoverView(model: model, pinnedTipJobID: cronJob?.id), to: directory.appending(path: "cron-hover.png"))
+        model.selectedJob = cronJob
+        try render(PopoverView(model: model, showsSource: true), to: directory.appending(path: "cron-source.png"))
         let running = model.jobs.first { $0.label == "com.example.sync-notes" }
         model.selectedJob = running
         try render(PopoverView(model: model), to: directory.appending(path: "running-job.png"))
