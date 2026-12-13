@@ -10,7 +10,7 @@ extension CalendarSchedule {
     /// Plain-English summary with 24-hour times, such as "Every day at 09:00" or "Mondays at 08:30".
     public var summary: String {
         guard !isEmpty else { return "Never (a value is out of range)" }
-        let day = dayPhrase
+        let day = dayPhrase(saysEveryDay: hours != nil)
         let text: String =
             switch (hours, minutes) {
             case (let hours?, let minutes?):
@@ -18,7 +18,7 @@ extension CalendarSchedule {
             case (let hours?, nil):
                 "\(day), every minute of hour \(list(hours.map { String(format: "%02d", $0) }))"
             case (nil, let minutes):
-                [minutePhrase(minutes), day == "every day" ? nil : day].compactMap { $0 }.joined(separator: ", ")
+                [minutePhrase(minutes), day.isEmpty ? nil : day].compactMap { $0 }.joined(separator: ", ")
             }
         return text.prefix(1).uppercased() + text.dropFirst()
     }
@@ -28,13 +28,21 @@ extension CalendarSchedule {
         return minutes == [0] ? "every hour" : "every hour at \(list(minutes.map { String(format: ":%02d", $0) }))"
     }
 
-    private var dayPhrase: String {
-        let dayText = days.map { "on day \(list($0.map(String.init))) of the month" }
+    /// The days part; `saysEveryDay` false leaves out "every day", for phrases that
+    /// already say how often within the day.
+    private func dayPhrase(saysEveryDay: Bool) -> String {
+        let dayText = days.map { days in
+            switch days.count {
+            case 1: "on day \(days[0]) of the month"
+            case ...6: "on days \(list(days.map(String.init))) of the month"
+            default: "on days \(list(days.map(String.init)))"
+            }
+        }
         let weekdayText = weekdays.map { list($0.map { Self.weekdayNames[$0] + "s" }) }
         let monthText = months.map { "in \(list($0.map { Self.monthNames[$0 - 1] }))" }
         let when: String? =
             switch (dayText, weekdayText) {
-            case (nil, nil): monthText == nil ? "every day" : nil
+            case (nil, nil): saysEveryDay ? "every day" : nil
             case (let day?, nil): day
             case (nil, let weekday?): weekday
             case (let day?, let weekday?): requiresDayAndWeekday ? "\(day), only on \(weekday)" : "\(day) or \(weekday)"

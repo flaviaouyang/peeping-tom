@@ -152,10 +152,10 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
 
     @Test func summariesForTruncatedListsAndMonths() {
         #expect(CalendarSchedule(minutes: [0], months: [3]).summary == "Every hour, in March")
-        #expect(CalendarSchedule(minutes: [0], hours: [9], months: [3]).summary == "In March at 09:00")
+        #expect(CalendarSchedule(minutes: [0], hours: [9], months: [3]).summary == "Every day in March at 09:00")
         #expect(
             CalendarSchedule(minutes: [0], hours: [0], days: Array(1...8)).summary
-                == "On day 1, 2, 3, 4, 5 and 3 others of the month at 00:00"
+                == "On days 1, 2, 3, 4, 5 and 3 others at 00:00"
         )
     }
 }
