@@ -6,7 +6,7 @@ import SwiftUI
 /// screen and for screenshots that show nothing from this Mac.
 @MainActor
 enum Snapshot {
-    /// Writes `schedule.png`, `cron-hover.png`, `running-job.png` and `idle-job.png` into `directory`.
+    /// Writes one PNG per approved screen, plus the scene alone and a shortcut conflict, into `directory`.
     ///
     /// - Parameter directory: Output folder; created if missing.
     /// - Throws: If the folder or a file cannot be written.
@@ -41,6 +41,15 @@ enum Snapshot {
             return idle
         }
         try render(PopoverView(model: model), to: directory.appending(path: "idle-job.png"))
+        model.selectedJob = nil
+        model.screen = .settings
+        try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "settings.png"))
+        model.screen = .shortcuts
+        try render(PopoverView(model: model), to: directory.appending(path: "shortcuts.png"))
+        model.recordingAction = .refresh
+        try render(PopoverView(model: model), to: directory.appending(path: "record-shortcut.png"))
+        _ = model.handle(KeyCombo(.character("f"), .command))
+        try render(PopoverView(model: model), to: directory.appending(path: "shortcut-conflict.png"))
     }
 
     private static func render(_ view: some View, to url: URL, size: CGSize = CGSize(width: 360, height: 540)) throws {

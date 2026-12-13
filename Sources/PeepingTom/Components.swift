@@ -146,6 +146,8 @@ struct JobRow: View {
 /// The search box: magnifier, italic prompt and, once filled, a clear button and a heavier border.
 struct SearchField: View {
     @Binding var text: String
+    /// Takes focus whenever this changes.
+    var focusRequest = 0
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -183,6 +185,7 @@ struct SearchField: View {
         .overlay(
             RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.ink, lineWidth: isFilled ? 2 : 1)
         )
+        .onChange(of: focusRequest) { isFocused = true }
     }
 }
 

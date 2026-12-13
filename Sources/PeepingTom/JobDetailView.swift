@@ -11,7 +11,7 @@ struct JobDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            bar
+            PageBar(title: "Job details") { model.back() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     identity
@@ -42,25 +42,6 @@ struct JobDetailView: View {
             .scrollIndicators(.never)
             PopoverFooter(isLoading: model.isLoading, trailing: Self.clock(model.now, model.calendar))
         }
-    }
-
-    private var bar: some View {
-        HStack(spacing: 10) {
-            Button {
-                model.selectedJob = nil
-            } label: {
-                PixelIcon.back.view
-            }
-            .buttonStyle(IconButtonStyle())
-            .keyboardShortcut(.cancelAction)
-            .help("Back to the schedule")
-            .accessibilityLabel("Back")
-            Text("Job details").font(Theme.display(22, .semibold)).accessibilityAddTraits(.isHeader)
-            Spacer()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink).frame(height: 1) }
     }
 
     private var identity: some View {

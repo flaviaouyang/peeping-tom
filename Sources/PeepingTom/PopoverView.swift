@@ -15,7 +15,11 @@ struct PopoverView: View {
             if let job = model.selectedJob {
                 JobDetailView(job: job, model: model)
             } else {
-                ScheduleView(model: model, pinnedTipJobID: pinnedTipJobID, sceneMoment: sceneMoment)
+                switch model.screen {
+                case .schedule: ScheduleView(model: model, pinnedTipJobID: pinnedTipJobID, sceneMoment: sceneMoment)
+                case .settings: SettingsView(model: model, sceneMoment: sceneMoment)
+                case .shortcuts: ShortcutsView(model: model)
+                }
             }
         }
         .frame(width: 360, height: 540)
@@ -38,7 +42,7 @@ struct ScheduleView: View {
             header(count: groups.count)
             ReadingRoomView(character: model.character, activity: model.activity, moment: sceneMoment)
                 .padding(.horizontal, 12)
-            SearchField(text: $model.searchText)
+            SearchField(text: $model.searchText, focusRequest: model.searchFocusRequest)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             Rectangle().fill(Theme.line).frame(height: 1)
@@ -59,7 +63,7 @@ struct ScheduleView: View {
             HStack {
                 Text("Peeping Tom").font(Theme.display(26, .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                gearMenu
+                gearButton
             }
             HStack {
                 Text(count == 1 ? "1 job" : "\(count) jobs")
@@ -79,40 +83,38 @@ struct ScheduleView: View {
         .padding(.vertical, 9)
     }
 
-    /// Refresh, Apple's jobs and Quit, until the Settings page replaces this menu.
-    private var gearMenu: some View {
-        Menu {
-            Button("Refresh") { model.reload() }
-            Toggle("Show Apple's jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
-            Divider()
-            Button("Quit Peeping Tom") { NSApp.terminate(nil) }
+    private var gearButton: some View {
+        Button {
+            model.perform(.settings)
         } label: {
-            IconButtonFace { LineIcon.gear.view }
+            LineIcon.gear.view
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Settings")
+        .buttonStyle(IconButtonStyle())
+        .help("Settings (\(model.shortcuts.combo(for: .settings).display))")
         .accessibilityLabel("Settings")
     }
 
     private func list(_ groups: JobGroups) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                upcomingSection("Next up", groups.nextUp, marksNext: true)
-                upcomingSection("Later", groups.later, marksNext: false)
-                section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
-                section("Always on", groups.alwaysOn) { _ in "on" }
-                section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
-                section("On events", groups.onEvents) { _ in "event" }
-                section("Off", groups.disabled) { _ in "off" }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    upcomingSection("Next up", groups.nextUp, marksNext: true)
+                    upcomingSection("Later", groups.later, marksNext: false)
+                    section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
+                    section("Always on", groups.alwaysOn) { _ in "on" }
+                    section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
+                    section("On events", groups.onEvents) { _ in "event" }
+                    section("Off", groups.disabled) { _ in "off" }
+                }
+                .padding(.top, 10)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 44)
             }
-            .padding(.top, 10)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 44)
+            .scrollIndicators(.never)
+            .onChange(of: model.highlightedJobID) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
         }
-        .scrollIndicators(.never)
         .mask(
             LinearGradient(
                 stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)],
@@ -174,7 +176,9 @@ struct ScheduleView: View {
                     Button {
                         model.selectedJob = item.job
                     } label: {
-                        JobRow(job: item.job, when: item.when, why: item.why, isNext: item.isNext)
+                        JobRow(
+                            job: item.job, when: item.when, why: item.why,
+                            isNext: item.isNext || item.job.id == model.highlightedJobID)
                     }
                     .buttonStyle(.plain)
                     .onHover { hoveredJobID.wrappedValue = $0 ? item.job.id : nil }
@@ -187,6 +191,7 @@ struct ScheduleView: View {
                     }
                 }
                 .zIndex(showsTip ? 1 : 0)
+                .id(item.job.id)
             }
         }
     }
