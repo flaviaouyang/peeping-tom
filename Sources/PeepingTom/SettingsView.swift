@@ -59,6 +59,13 @@ struct SettingsView: View {
                     }
                     .padding(.bottom, 10)
                     line {
+                        HStack {
+                            Text("Popover size")
+                            Spacer()
+                            sizePicker
+                        }
+                    }
+                    line {
                         Toggle("Show Apple\u{2019}s jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
                             .toggleStyle(InkSwitchStyle())
                     }
@@ -95,6 +102,31 @@ struct SettingsView: View {
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    /// Small, medium and large as three chips; the chosen one is filled.
+    private var sizePicker: some View {
+        HStack(spacing: 4) {
+            ForEach(AppModel.PopoverSize.allCases) { size in
+                let isChosen = model.popoverSize == size
+                Button {
+                    model.popoverSize = size
+                } label: {
+                    Text(size.rawValue)
+                        .font(Theme.mono(12))
+                        .foregroundStyle(isChosen ? Theme.ground : Theme.ink)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(isChosen ? Theme.ink : .clear, in: .rect(cornerRadius: Theme.controlRadius))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.ink, lineWidth: 1)
+                        )
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
     }
 
     /// The Refresh row's shortcut, or what a refresh is doing, so the row answers a click.

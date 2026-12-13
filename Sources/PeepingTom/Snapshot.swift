@@ -58,6 +58,18 @@ enum Snapshot {
         model.selectedJob = nil
         model.screen = .settings
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "settings.png"))
+        for size in [AppModel.PopoverSize.small, .large] {
+            model.popoverSize = size
+            model.screen = .schedule
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()),
+                to: directory.appending(path: "schedule-\(size.rawValue).png"), size: size.size)
+            model.screen = .settings
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()),
+                to: directory.appending(path: "settings-\(size.rawValue).png"), size: size.size)
+        }
+        model.popoverSize = .medium
         model.screen = .shortcuts
         try render(PopoverView(model: model), to: directory.appending(path: "shortcuts.png"))
         model.recordingAction = .refresh

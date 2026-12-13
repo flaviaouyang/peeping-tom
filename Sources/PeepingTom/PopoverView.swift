@@ -22,7 +22,7 @@ struct PopoverView: View {
                 }
             }
         }
-        .frame(width: 360, height: 540)
+        .frame(width: model.popoverSize.size.width, height: model.popoverSize.size.height)
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
         .environment(\.colorScheme, .light)

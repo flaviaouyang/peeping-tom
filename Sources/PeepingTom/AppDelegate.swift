@@ -16,7 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // The palette is light only for now, so the popover's own chrome stays light too.
         popover.appearance = NSAppearance(named: .aqua)
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: PopoverView(model: model))
+        let content = NSHostingController(rootView: PopoverView(model: model))
+        // The popover follows the view's size, so a new size from Settings applies at once.
+        content.sizingOptions = .preferredContentSize
+        popover.contentViewController = content
 
         model.closePopover = { [weak self] in self?.popover.performClose(nil) }
 
