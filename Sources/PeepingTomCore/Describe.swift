@@ -39,6 +39,8 @@ extension CalendarSchedule {
             default: "on days \(list(items))"
             }
         }
+        let weekdays = weekdays?.count == 7 ? nil : weekdays
+        let months = months?.count == 12 ? nil : months
         let weekdayText = weekdays.map { list(spans($0) { Self.weekdayNames[$0] + "s" }) }
         let monthText = months.map { "in \(list(spans($0) { Self.monthNames[$0 - 1] }))" }
         let when: String? =

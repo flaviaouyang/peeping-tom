@@ -29,8 +29,8 @@ public struct JobGroups: Sendable {
 
     /// Sorts jobs into groups.
     ///
-    /// A job with a calendar trigger goes by its next firing even if it also has other
-    /// triggers; otherwise the first of interval, kept running and at load decides.
+    /// A job with a calendar trigger that fires goes by its next firing even if it also has
+    /// other triggers; otherwise the first of interval, kept running and at load decides.
     ///
     /// - Parameters:
     ///   - jobs: Jobs to sort.
@@ -42,11 +42,7 @@ public struct JobGroups: Sendable {
         for job in jobs {
             if job.isDisabled {
                 disabled.append(job)
-            } else if !job.calendarSchedules.isEmpty {
-                guard let date = job.nextFire(after: now, in: calendar) else {
-                    onEvents.append(job)
-                    continue
-                }
+            } else if let date = job.nextFire(after: now, in: calendar) {
                 let upcoming = UpcomingJob(job: job, date: date)
                 if date < end {
                     nextUp.append(upcoming)
@@ -75,20 +71,45 @@ public struct JobGroups: Sendable {
 }
 
 extension Job {
-    /// Short human name: the label's last dotted part with dashes and underscores as
-    /// spaces ("com.example.backup-nightly" gives "Backup nightly"); for cron, the program's
-    /// file name.
+    /// Short human name. For launchd, the label's last meaningful dotted part, with dashes
+    /// and underscores as spaces: "com.example.backup-nightly" gives "Backup nightly", and a
+    /// generic last part keeps the one before it ("com.example.updater.agent" gives
+    /// "Updater agent"; "com.example.sync.2" gives "Sync"). For cron, the program's file name.
     public var displayName: String {
-        let base: Substring
-        if source == .cron {
-            let commandLine = command.last ?? label
-            let program = commandLine.split(separator: " ").first ?? Substring(label)
-            base = program.split(separator: "/").last ?? program
-        } else {
-            base = label.split(separator: ".").last ?? Substring(label)
-        }
+        let base = source == .cron ? Self.programName(in: command.last ?? label) ?? label : launchdName
         let words = base.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
         return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    private static let genericParts: Set<String> = [
+        "agent", "daemon", "helper", "service", "xpcservice", "launcher", "login", "main", "plist", "app",
+    ]
+
+    private var launchdName: String {
+        let parts = label.split(separator: ".").map(String.init).filter { !$0.allSatisfy(\.isNumber) }
+        guard let last = parts.last else { return label }
+        guard Self.genericParts.contains(last.lowercased()), parts.count > 1 else { return last }
+        return "\(parts[parts.count - 2]) \(last)"
+    }
+
+    /// The program a shell command line runs: its last `&&` or `;` step, after any
+    /// `NAME=value` settings, with quotes honoured.
+    static func programName(in commandLine: String) -> String? {
+        let step = commandLine.components(separatedBy: "&&").last?.components(separatedBy: ";").last ?? commandLine
+        var rest = Substring(step.trimmingCharacters(in: .whitespaces))
+        while let space = rest.firstIndex(of: " "), rest[..<space].contains("="), !rest.hasPrefix("\""),
+            !rest.hasPrefix("'")
+        {
+            rest = rest[space...].drop { $0 == " " }
+        }
+        let program: Substring
+        if let quote = rest.first, quote == "\"" || quote == "'" {
+            program = rest.dropFirst().prefix { $0 != quote }
+        } else {
+            program = rest.prefix { $0 != " " }
+        }
+        guard let name = program.split(separator: "/").last, !name.isEmpty else { return nil }
+        return String(name)
     }
 
     /// The next calendar firings after `date`, across all calendar triggers.

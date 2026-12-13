@@ -132,7 +132,8 @@ public struct Job: Identifiable, Hashable, Sendable {
         self.logPaths = logPaths
     }
 
-    public var id: String { "\(source.rawValue):\(label)" }
+    /// Unique per definition: two plists may declare the same label.
+    public var id: String { "\(source.rawValue):\(path ?? label)" }
 
     /// Calendar schedules among the triggers.
     public var calendarSchedules: [CalendarSchedule] {

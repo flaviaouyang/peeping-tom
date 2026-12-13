@@ -3,7 +3,7 @@ import Foundation
 /// Short 24-hour time labels for the popover.
 public enum TimeText {
     /// When a firing happens, as short as stays unambiguous: "09:00" today, "Tue 09:00"
-    /// within a week, "Mar 1" beyond.
+    /// within a week, "Mar 1" beyond, "Jan 5, 2028" from 300 days out.
     ///
     /// - Parameters:
     ///   - date: The firing.
@@ -11,17 +11,21 @@ public enum TimeText {
     ///   - calendar: Supplies the time zone.
     /// - Returns: The label.
     public static func clock(_ date: Date, now: Date, calendar: Calendar) -> String {
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: date).day ?? 0
+        let days =
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
+            .day ?? 0
         let format =
             switch days {
             case 0: "HH:mm"
             case 1..<7: "EEE HH:mm"
-            default: "MMM d"
+            case 7..<300: "MMM d"
+            default: "MMM d, yyyy"
             }
         return formatter(format, calendar: calendar).string(from: date)
     }
 
-    /// How far off a firing is: "now", "in 8 min", "in 3 h", "in 12 days".
+    /// How far off a firing is, rounded to the nearest unit: "now", "in 8 min", "in 3 h",
+    /// "in 12 days".
     ///
     /// - Parameters:
     ///   - date: The firing.
@@ -32,9 +36,9 @@ public enum TimeText {
         switch minutes {
         case ..<1: return "now"
         case 1..<60: return "in \(minutes) min"
-        case 60..<1_440: return "in \(minutes / 60) h"
+        case 60..<1_410: return "in \(Int((Double(minutes) / 60).rounded())) h"
         default:
-            let days = minutes / 1_440
+            let days = Int((Double(minutes) / 1_440).rounded())
             return days == 1 ? "in 1 day" : "in \(days) days"
         }
     }

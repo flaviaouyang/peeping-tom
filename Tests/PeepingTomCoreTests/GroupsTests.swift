@@ -18,13 +18,18 @@ import Testing
             Job(label: "com.example.login", source: .userAgent, triggers: [.atLoad]),
             Job(label: "com.example.watch", source: .userAgent, triggers: [.watchPaths(["/tmp/x"])]),
             Job(label: "com.example.never", source: .userAgent, triggers: [.calendar(CalendarSchedule(hours: [25]))]),
+            Job(
+                label: "com.example.never-but-polls", source: .userAgent,
+                triggers: [.calendar(CalendarSchedule(hours: [25])), .interval(seconds: 7_200)]
+            ),
             Job(label: "com.example.off", source: .userAgent, triggers: [.calendar(daily)], isDisabled: true),
         ]
         let groups = JobGroups(jobs: jobs, now: now, calendar: toronto)
         #expect(groups.nextUp.map(\.job.label) == ["com.example.report"])
         #expect(groups.nextUp.first?.date == date(2026, 12, 12, 9))
         #expect(groups.later.map(\.job.label) == ["com.example.new-year"])
-        #expect(groups.interval.map(\.label) == ["com.example.fetch", "com.example.slow"])
+        #expect(
+            groups.interval.map(\.label) == ["com.example.fetch", "com.example.slow", "com.example.never-but-polls"])
         #expect(groups.alwaysOn.map(\.label) == ["com.example.server"])
         #expect(groups.atLoad.map(\.label) == ["com.example.login"])
         #expect(groups.onEvents.map(\.label) == ["com.example.watch", "com.example.never"])
@@ -35,6 +40,17 @@ import Testing
     @Test(arguments: [
         (Job(label: "com.example.backup-nightly", source: .userAgent), "Backup nightly"),
         (Job(label: "local_sync", source: .userAgent), "Local sync"),
+        (Job(label: "com.example.updater.agent", source: .userAgent), "Updater agent"),
+        (Job(label: "com.example.sync.2", source: .userAgent), "Sync"),
+        (
+            Job(label: "cron", source: .cron, command: ["/bin/sh", "-c", "cd /tmp/proj && ./run-report.sh"]),
+            "Run report.sh"
+        ),
+        (Job(label: "cron", source: .cron, command: ["/bin/sh", "-c", "FOO=1 /usr/bin/tidy --all"]), "Tidy"),
+        (
+            Job(label: "cron", source: .cron, command: ["/bin/sh", "-c", "\"/Applications/My App/x-tool\" -q"]),
+            "X tool"
+        ),
         (
             Job(label: "crontab line 3", source: .cron, command: ["/bin/sh", "-c", "/usr/local/bin/backup --quiet"]),
             "Backup"
@@ -42,6 +58,12 @@ import Testing
     ])
     func displayName(job: Job, expected: String) {
         #expect(job.displayName == expected)
+    }
+
+    @Test func idsStayUniqueWhenTwoPlistsShareALabel() {
+        let first = Job(label: "com.example.a", source: .userAgent, path: "/x/a.plist")
+        let copy = Job(label: "com.example.a", source: .userAgent, path: "/x/a copy.plist")
+        #expect(first.id != copy.id)
     }
 
     @Test func nextFiresListsAcrossSchedules() {
@@ -73,10 +95,12 @@ import Testing
         #expect(TimeText.clock(date(2026, 12, 12, 21, 5), now: now, calendar: toronto) == "21:05")
         #expect(TimeText.clock(date(2026, 12, 15, 9), now: now, calendar: toronto) == "Tue 09:00")
         #expect(TimeText.clock(date(2027, 3, 1, 6, 30), now: now, calendar: toronto) == "Mar 1")
+        #expect(TimeText.clock(date(2028, 2, 29), now: now, calendar: toronto) == "Feb 29, 2028")
     }
 
     static let relativeCases: [(TimeInterval, String)] = [
-        (0, "now"), (480, "in 8 min"), (5_400, "in 1 h"), (93_600, "in 1 day"), (270_000, "in 3 days"),
+        (0, "now"), (480, "in 8 min"), (5_400, "in 2 h"), (7_140, "in 2 h"), (93_600, "in 1 day"),
+        (270_000, "in 3 days"),
     ]
 
     @Test(arguments: relativeCases)
