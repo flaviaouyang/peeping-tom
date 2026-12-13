@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds a release PeepingTom.app in build/ with an ad-hoc signature.
+set -eu
+cd "$(dirname "$0")/.."
+swift build -c release --product PeepingTom
+app=build/PeepingTom.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cp "$(swift build -c release --show-bin-path)/PeepingTom" "$app/Contents/MacOS/"
+cp Resources/Info.plist "$app/Contents/"
+codesign --force --sign - "$app"
+echo "$app"
