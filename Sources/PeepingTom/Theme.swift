@@ -39,11 +39,23 @@ enum Theme {
     /// Corner radius of the popover's panels.
     static let panelRadius: CGFloat = 12
 
-    /// Cormorant Garamond italic, for titles.
+    /// Cormorant Garamond, for titles (semibold italic), section titles (medium italic) and job names
+    /// (medium upright).
     ///
-    /// - Parameter size: Point size.
-    /// - Returns: The semibold italic face.
-    static func display(_ size: CGFloat) -> Font { .custom("CormorantGaramond-SemiBoldItalic", fixedSize: size) }
+    /// - Parameters:
+    ///   - size: Point size.
+    ///   - weight: Medium or semibold.
+    ///   - italic: Whether to use the italic.
+    /// - Returns: The matching face.
+    static func display(_ size: CGFloat, _ weight: DisplayWeight = .medium, italic: Bool = true) -> Font {
+        .custom("CormorantGaramond-\(weight.rawValue)\(italic ? "Italic" : "")", fixedSize: size)
+    }
+
+    /// The weights of Cormorant Garamond the design uses.
+    enum DisplayWeight: String {
+        case medium = "Medium"
+        case semibold = "SemiBold"
+    }
 
     /// IBM Plex Mono, for everything that is not a title.
     ///
@@ -71,7 +83,8 @@ enum Theme {
 
     /// PostScript names of every face the theme uses.
     static let faceNames = [
-        "CormorantGaramond-SemiBoldItalic", "IBMPlexMono-Regular", "IBMPlexMono-Italic", "IBMPlexMono-Medium",
+        "CormorantGaramond-SemiBoldItalic", "CormorantGaramond-MediumItalic", "CormorantGaramond-Medium",
+        "IBMPlexMono-Regular", "IBMPlexMono-Italic", "IBMPlexMono-Medium",
         "IBMPlexMono-SemiBold",
     ]
 
