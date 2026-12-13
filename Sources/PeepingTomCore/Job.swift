@@ -1,0 +1,159 @@
+import Foundation
+
+/// Where a job is defined, which decides who runs it and whether Apple ships it.
+public enum JobSource: String, CaseIterable, Sendable, Codable {
+    case userAgent
+    case globalAgent
+    case globalDaemon
+    case systemAgent
+    case systemDaemon
+    case cron
+
+    /// Directory that holds this source's plists, or `nil` for cron.
+    public var directory: URL? {
+        switch self {
+        case .userAgent:
+            FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/LaunchAgents")
+        case .globalAgent: URL(filePath: "/Library/LaunchAgents")
+        case .globalDaemon: URL(filePath: "/Library/LaunchDaemons")
+        case .systemAgent: URL(filePath: "/System/Library/LaunchAgents")
+        case .systemDaemon: URL(filePath: "/System/Library/LaunchDaemons")
+        case .cron: nil
+        }
+    }
+
+    /// Whether the job runs in the system domain (as root) rather than the user's session.
+    public var isDaemon: Bool { self == .globalDaemon || self == .systemDaemon }
+
+    /// Whether Apple ships the job with macOS.
+    public var isApple: Bool { self == .systemAgent || self == .systemDaemon }
+
+    /// Short human-readable name for the source.
+    public var title: String {
+        switch self {
+        case .userAgent: "Your agents"
+        case .globalAgent: "Agents for all users"
+        case .globalDaemon: "Daemons"
+        case .systemAgent: "Apple agents"
+        case .systemDaemon: "Apple daemons"
+        case .cron: "Cron"
+        }
+    }
+}
+
+/// One reason a job starts.
+public enum Trigger: Hashable, Sendable {
+    /// Fires at wall-clock times (`StartCalendarInterval` or a cron line).
+    case calendar(CalendarSchedule)
+    /// Fires every N seconds from when it was loaded; the phase is unknown.
+    case interval(seconds: Int)
+    /// Starts when loaded: at login for agents, at boot for daemons.
+    case atLoad
+    /// Kept running, or restarted under conditions (`KeepAlive`).
+    case keepAlive
+    /// Starts when one of these paths changes (`WatchPaths`).
+    case watchPaths([String])
+    /// Starts while one of these directories is not empty (`QueueDirectories`).
+    case queueDirectories([String])
+    /// Starts when a volume is mounted (`StartOnMount`).
+    case startOnMount
+    /// Started by the system on request: a Mach service, socket or event.
+    case onDemand
+}
+
+/// Live state that `launchctl` reports for a loaded job.
+public struct JobStatus: Hashable, Sendable {
+    /// Process ID while the job runs.
+    public var pid: Int?
+    /// Exit status of the last run, if it has run and exited.
+    public var lastExitStatus: Int?
+
+    /// Creates a status.
+    ///
+    /// - Parameters:
+    ///   - pid: Process ID while running.
+    ///   - lastExitStatus: Exit status of the last run.
+    public init(pid: Int? = nil, lastExitStatus: Int? = nil) {
+        self.pid = pid
+        self.lastExitStatus = lastExitStatus
+    }
+
+    /// Whether the job has a running process.
+    public var isRunning: Bool { pid != nil }
+}
+
+/// A scheduled or background job found on this Mac.
+public struct Job: Identifiable, Hashable, Sendable {
+    /// Launchd label, or a synthetic label for cron lines.
+    public var label: String
+    /// Where the job is defined.
+    public var source: JobSource
+    /// Plist path, or `nil` for cron.
+    public var path: String?
+    /// Command line the job runs.
+    public var command: [String]
+    /// Every reason the job starts.
+    public var triggers: [Trigger]
+    /// Whether the plist sets `Disabled` or an override disables it.
+    public var isDisabled: Bool
+    /// Live state, when the job is loaded and visible to this user.
+    public var status: JobStatus?
+    /// Log file paths from `StandardOutPath` and `StandardErrorPath`.
+    public var logPaths: [String]
+
+    /// Creates a job.
+    ///
+    /// - Parameters:
+    ///   - label: Launchd label, or a synthetic label for cron lines.
+    ///   - source: Where the job is defined.
+    ///   - path: Plist path, if any.
+    ///   - command: Command line.
+    ///   - triggers: Reasons the job starts.
+    ///   - isDisabled: Whether the job is disabled.
+    ///   - status: Live state, if loaded.
+    ///   - logPaths: Output log paths.
+    public init(
+        label: String,
+        source: JobSource,
+        path: String? = nil,
+        command: [String] = [],
+        triggers: [Trigger] = [],
+        isDisabled: Bool = false,
+        status: JobStatus? = nil,
+        logPaths: [String] = []
+    ) {
+        self.label = label
+        self.source = source
+        self.path = path
+        self.command = command
+        self.triggers = triggers
+        self.isDisabled = isDisabled
+        self.status = status
+        self.logPaths = logPaths
+    }
+
+    public var id: String { "\(source.rawValue):\(label)" }
+
+    /// Calendar schedules among the triggers.
+    public var calendarSchedules: [CalendarSchedule] {
+        triggers.compactMap { if case .calendar(let schedule) = $0 { schedule } else { nil } }
+    }
+
+    /// Shortest `StartInterval` among the triggers, in seconds.
+    public var intervalSeconds: Int? {
+        triggers.compactMap { if case .interval(let seconds) = $0 { seconds } else { nil } }.min()
+    }
+
+    /// Whether the job runs on a clock, by calendar or interval.
+    public var isTimed: Bool { !calendarSchedules.isEmpty || intervalSeconds != nil }
+
+    /// Next calendar firing strictly after `date`, across all calendar triggers.
+    ///
+    /// - Parameters:
+    ///   - date: The moment to search from.
+    ///   - calendar: Calendar and time zone to evaluate in.
+    /// - Returns: The earliest next firing, or `nil` if the job has no calendar trigger or never fires.
+    public func nextFire(after date: Date, in calendar: Calendar) -> Date? {
+        calendarSchedules.compactMap { $0.nextFire(after: date, in: calendar) }.min()
+    }
+}
