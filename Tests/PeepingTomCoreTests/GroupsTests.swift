@@ -62,7 +62,8 @@ import Testing
 
     @Test(arguments: [
         ("FOO=\"a b\" /usr/bin/x-run", "x-run"), ("/usr/bin/a || /usr/bin/b", "b"), ("/usr/bin/env X=1 run", "run"),
-        ("cd /tmp && ./go.sh", "go.sh"), ("'/Applications/My App/tool' -q", "tool"),
+        ("cd /tmp && ./go.sh", "go.sh"), ("/usr/bin/env -i PATH=/bin run", "run"), ("echo \"a; b\"", "echo"),
+        ("'/Applications/My App/tool' -q", "tool"),
     ])
     func programName(commandLine: String, expected: String) {
         #expect(Job.programName(in: commandLine) == expected)

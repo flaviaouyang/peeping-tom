@@ -93,12 +93,12 @@ extension Job {
     }
 
     /// The program a shell command line runs: the first word of its last `&&`, `||` or `;`
-    /// step, after any `NAME=value` settings and an `env` prefix, with quotes honoured.
+    /// step, after any `NAME=value` settings and an `env` prefix with its options, with
+    /// quotes honoured.
     static func programName(in commandLine: String) -> String? {
-        let step = ["&&", "||", ";"].reduce(commandLine) { $0.components(separatedBy: $1).last ?? $0 }
-        let words = shellWords(step).drop { isAssignment($0) }
+        let words = lastStepWords(commandLine).drop { isAssignment($0) }
         let isEnv = words.first?.split(separator: "/").last == "env"
-        let program = isEnv ? words.dropFirst().first { !isAssignment($0) } : words.first
+        let program = isEnv ? words.dropFirst().first { !isAssignment($0) && !$0.hasPrefix("-") } : words.first
         guard let name = program?.split(separator: "/").last, !name.isEmpty else { return nil }
         return String(name)
     }
@@ -109,28 +109,39 @@ extension Job {
             && word[..<equals].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
-    /// Splits on unquoted spaces and removes single and double quotes.
-    private static func shellWords(_ text: String) -> [String] {
+    /// The words of the last step, split on unquoted spaces, with quotes removed; an
+    /// unquoted `;`, `&&` or `||` starts a new step.
+    private static func lastStepWords(_ text: String) -> [String] {
         var words: [String] = []
         var current = ""
         var quote: Character?
         var inWord = false
+        var previous: Character?
+        func endWord() {
+            if inWord { words.append(current) }
+            current = ""
+            inWord = false
+        }
         for character in text {
+            defer { previous = character }
             if let open = quote {
                 if character == open { quote = nil } else { current.append(character) }
             } else if character == "\"" || character == "'" {
                 quote = character
                 inWord = true
+            } else if character == ";" || ((character == "&" || character == "|") && previous == character) {
+                endWord()
+                words = []
+            } else if character == "&" || character == "|" {
+                endWord()
             } else if character == " " || character == "\t" {
-                if inWord { words.append(current) }
-                current = ""
-                inWord = false
+                endWord()
             } else {
                 current.append(character)
                 inWord = true
             }
         }
-        if inWord { words.append(current) }
+        endWord()
         return words
     }
 
