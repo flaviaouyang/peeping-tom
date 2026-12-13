@@ -40,6 +40,9 @@ enum Snapshot {
             try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))
         }
         model.highlightedJobID = nil
+        model.searchText = "vpn"
+        try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "off.png"))
+        model.searchText = ""
         let cronJob = model.jobs.first { $0.source == .cron }
         try render(
             PopoverView(model: model, pinnedTipJobID: cronJob?.id), to: directory.appending(path: "cron-hover.png"))

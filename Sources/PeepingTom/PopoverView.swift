@@ -109,7 +109,10 @@ struct ScheduleView: View {
                     section("Always on", groups.alwaysOn) { _ in "on" }
                     section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
                     section("On events", groups.onEvents) { _ in "event" }
-                    section("Off", groups.disabled) { _ in "off" }
+                    section(
+                        "Off", groups.disabled,
+                        note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd."
+                    ) { _ in "off" }
                 }
                 .padding(.top, 10)
                 .padding(.horizontal, 12)
@@ -162,10 +165,15 @@ struct ScheduleView: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ jobs: [Job], when: (Job) -> String) -> some View {
+    private func section(_ title: String, _ jobs: [Job], note: String? = nil, when: (Job) -> String) -> some View {
         if !jobs.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 SectionTitle(title: title, count: jobs.count)
+                if let note {
+                    Text(note).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 2)
+                }
                 rows(jobs.map { ($0, when($0), Self.reason($0), false) })
             }
         }
