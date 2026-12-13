@@ -176,4 +176,17 @@ public struct Job: Identifiable, Hashable, Sendable {
     public func nextFire(after date: Date, in calendar: Calendar) -> Date? {
         calendarSchedules.compactMap { $0.nextFire(after: date, in: calendar) }.min()
     }
+
+    /// Whether the job's `StartInterval` runs it before its next calendar time, so that time would overstate
+    /// the wait. launchd doesn't expose where the interval is in its cycle, so a whole interval is compared.
+    ///
+    /// - Parameters:
+    ///   - date: The moment to search from.
+    ///   - calendar: Calendar and time zone to evaluate in.
+    /// - Returns: `true` for an interval job with no calendar time, or one sooner than its next calendar time.
+    public func intervalComesFirst(after date: Date, in calendar: Calendar) -> Bool {
+        guard let seconds = intervalSeconds else { return false }
+        guard let next = nextFire(after: date, in: calendar) else { return true }
+        return date.addingTimeInterval(TimeInterval(seconds)) < next
+    }
 }

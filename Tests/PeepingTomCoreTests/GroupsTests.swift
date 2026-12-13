@@ -91,6 +91,25 @@ import Testing
         #expect(groups.disabled.map(\.label) == ["com.example.gone"])
     }
 
+    @Test func aShortIntervalBeatsALaterCalendarTime() {
+        let hourlyAt40 = CalendarSchedule(minutes: [40])
+        let dailyAt9 = CalendarSchedule(minutes: [0], hours: [9])
+        let jobs = [
+            Job(
+                label: "com.example.nudge", source: .userAgent,
+                triggers: [.calendar(hourlyAt40), .interval(seconds: 600)]),
+            Job(
+                label: "com.example.weekly-poll", source: .userAgent,
+                triggers: [.calendar(dailyAt9), .interval(seconds: 7 * 86_400)]),
+        ]
+        let now = date(2026, 12, 12, 8)
+        let groups = JobGroups(jobs: jobs, now: now, calendar: toronto)
+        #expect(groups.interval.map(\.label) == ["com.example.nudge"])
+        #expect(groups.nextUp.map(\.job.label) == ["com.example.weekly-poll"])
+        #expect(jobs[0].intervalComesFirst(after: now, in: toronto))
+        #expect(!jobs[1].intervalComesFirst(after: now, in: toronto))
+    }
+
     @Test func idsStayUniqueWhenTwoPlistsShareALabel() {
         let first = Job(label: "com.example.a", source: .userAgent, path: "/x/a.plist")
         let copy = Job(label: "com.example.a", source: .userAgent, path: "/x/a copy.plist")

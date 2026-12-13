@@ -114,7 +114,8 @@ struct JobDetailView: View {
         let fires = job.nextFires(after: model.now, count: 2, in: model.calendar)
         return VStack(alignment: .leading, spacing: 0) {
             Text(job.startSummary).font(Theme.mono(13)).lineSpacing(3)
-            if fires.count == 2 {
+            // An interval's runs can't be placed in time, so the following calendar run would mislead.
+            if fires.count == 2, job.intervalSeconds == nil {
                 Text(
                     "Following run at \(Self.clock(fires[1], model.calendar)) · "
                         + TimeText.relativeExact(fires[1], now: model.now)
@@ -164,6 +165,9 @@ struct JobDetailView: View {
     }
 
     private var next: (metric: String, detail: String) {
+        if job.intervalComesFirst(after: model.now, in: model.calendar), let seconds = job.intervalSeconds {
+            return (TimeText.interval(seconds), "Counted from when it loaded")
+        }
         if let date = job.nextFire(after: model.now, in: model.calendar) {
             let relative = TimeText.relativeExact(date, now: model.now)
             return (Self.clock(date, model.calendar), relative.prefix(1).uppercased() + relative.dropFirst())

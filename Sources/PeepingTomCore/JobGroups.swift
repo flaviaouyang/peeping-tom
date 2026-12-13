@@ -42,6 +42,8 @@ public struct JobGroups: Sendable {
         for job in jobs {
             if job.isOff {
                 disabled.append(job)
+            } else if job.intervalComesFirst(after: now, in: calendar) {
+                interval.append(job)
             } else if let date = job.nextFire(after: now, in: calendar) {
                 let upcoming = UpcomingJob(job: job, date: date)
                 if date < end {
@@ -49,8 +51,6 @@ public struct JobGroups: Sendable {
                 } else {
                     later.append(upcoming)
                 }
-            } else if job.intervalSeconds != nil {
-                interval.append(job)
             } else if job.triggers.contains(.keepAlive) {
                 alwaysOn.append(job)
             } else if job.triggers.contains(.atLoad) {
