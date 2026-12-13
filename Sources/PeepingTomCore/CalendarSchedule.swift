@@ -3,7 +3,9 @@ import Foundation
 /// Wall-clock firing times in the shared model of launchd's `StartCalendarInterval` and cron.
 ///
 /// A `nil` field is a wildcard. As in cron(5) and launchd.plist(5), when both `days` and
-/// `weekdays` are set, a date matches if either one matches.
+/// `weekdays` are set, a date matches if either one matches, unless
+/// `requiresDayAndWeekday` is set (cron, when one of the two fields starts with `*`).
+/// Dates are always Gregorian, as launchd and cron use.
 public struct CalendarSchedule: Hashable, Sendable {
     /// Minutes 0-59, or `nil` for every minute.
     public var minutes: [Int]?
@@ -15,6 +17,8 @@ public struct CalendarSchedule: Hashable, Sendable {
     public var weekdays: [Int]?
     /// Months 1-12, or `nil` for every month.
     public var months: [Int]?
+    /// Whether a date must match both `days` and `weekdays` when both are set.
+    public var requiresDayAndWeekday: Bool
 
     private static let daysToSearch = 366 * 8 + 1
 
@@ -27,13 +31,16 @@ public struct CalendarSchedule: Hashable, Sendable {
     ///   - days: Days of the month 1-31, or `nil` for any.
     ///   - weekdays: Weekdays 0-7 with Sunday as 0 or 7, or `nil` for any.
     ///   - months: Months 1-12, or `nil` for any.
+    ///   - requiresDayAndWeekday: Whether both `days` and `weekdays` must match.
     public init(
         minutes: [Int]? = nil,
         hours: [Int]? = nil,
         days: [Int]? = nil,
         weekdays: [Int]? = nil,
-        months: [Int]? = nil
+        months: [Int]? = nil,
+        requiresDayAndWeekday: Bool = false
     ) {
+        self.requiresDayAndWeekday = requiresDayAndWeekday
         self.minutes = minutes.map { Self.normalized($0, 0...59) }
         self.hours = hours.map { Self.normalized($0, 0...23) }
         self.days = days.map { Self.normalized($0, 1...31) }
@@ -52,29 +59,33 @@ public struct CalendarSchedule: Hashable, Sendable {
 
     /// First firing strictly after `date`, at minute resolution.
     ///
-    /// Times skipped by a daylight saving change do not fire. Searches eight years ahead,
-    /// enough for any valid date including Feb 29.
+    /// Times skipped by a daylight saving change do not fire; a time repeated by one fires
+    /// once, at its first occurrence, unless the search starts inside the repeat. Searches
+    /// eight years ahead, enough for any valid date including Feb 29.
     ///
     /// - Parameters:
     ///   - date: The moment to search from.
-    ///   - calendar: Calendar and time zone to evaluate in.
+    ///   - calendar: Supplies the time zone; dates are evaluated in the Gregorian calendar.
     /// - Returns: The next firing, or `nil` if the schedule can never fire.
     public func nextFire(after date: Date, in calendar: Calendar) -> Date? {
         guard !isEmpty else { return nil }
-        let floored = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        guard let flooredDate = calendar.date(from: floored),
-            let start = calendar.date(byAdding: .minute, value: 1, to: flooredDate)
-        else { return nil }
-        let first = calendar.dateComponents([.hour, .minute], from: start)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let minute = 60.0
+        let start = Date(
+            timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / minute).rounded(.down) * minute
+                + minute
+        )
+        let first = gregorian.dateComponents([.hour, .minute], from: start)
         let hourValues = hours ?? Array(0...23)
         let minuteValues = minutes ?? Array(0...59)
-        var day = calendar.startOfDay(for: start)
+        var day = gregorian.startOfDay(for: start)
         var isFirstDay = true
         for _ in 0..<Self.daysToSearch {
-            let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: day)
+            let parts = gregorian.dateComponents([.year, .month, .day, .weekday], from: day)
             if let month = parts.month, months?.contains(month) == false {
-                guard let nextMonth = calendar.date(byAdding: .month, value: 1, to: day),
-                    let monthStart = calendar.dateInterval(of: .month, for: nextMonth)?.start
+                guard let nextMonth = gregorian.date(byAdding: .month, value: 1, to: day),
+                    let monthStart = gregorian.dateInterval(of: .month, for: nextMonth)?.start
                 else { return nil }
                 day = monthStart
                 isFirstDay = false
@@ -88,19 +99,30 @@ public struct CalendarSchedule: Hashable, Sendable {
                         wanted.weekday = nil
                         wanted.hour = hour
                         wanted.minute = minute
-                        guard let candidate = calendar.date(from: wanted) else { continue }
-                        let got = calendar.dateComponents([.day, .hour, .minute], from: candidate)
-                        if got.day == parts.day, got.hour == hour, got.minute == minute {
-                            return candidate
+                        if let found = Self.resolve(wanted, notBefore: start, in: gregorian) {
+                            return found
                         }
                     }
                 }
             }
-            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
+            guard let nextDay = gregorian.date(byAdding: .day, value: 1, to: day) else { return nil }
             day = nextDay
             isFirstDay = false
         }
         return nil
+    }
+
+    /// The occurrence of a wall-clock time at or after `start`, or `nil` if the time does
+    /// not exist that day or has passed.
+    private static func resolve(_ wanted: DateComponents, notBefore start: Date, in calendar: Calendar) -> Date? {
+        guard let first = calendar.date(from: wanted) else { return nil }
+        let zone = calendar.timeZone
+        let repeatShift = zone.secondsFromGMT(for: first) - zone.secondsFromGMT(for: first.addingTimeInterval(7_200))
+        let occurrences = repeatShift > 0 ? [first, first.addingTimeInterval(TimeInterval(repeatShift))] : [first]
+        return occurrences.first { candidate in
+            let got = calendar.dateComponents([.day, .hour, .minute], from: candidate)
+            return candidate >= start && got.day == wanted.day && got.hour == wanted.hour && got.minute == wanted.minute
+        }
     }
 
     /// Every firing inside `interval`, start inclusive, end exclusive.
@@ -125,7 +147,9 @@ public struct CalendarSchedule: Hashable, Sendable {
         case (nil, nil): true
         case (let days?, nil): days.contains(day)
         case (nil, let weekdays?): weekdays.contains(weekday)
-        case (let days?, let weekdays?): days.contains(day) || weekdays.contains(weekday)
+        case (let days?, let weekdays?):
+            requiresDayAndWeekday
+                ? days.contains(day) && weekdays.contains(weekday) : days.contains(day) || weekdays.contains(weekday)
         }
     }
 }

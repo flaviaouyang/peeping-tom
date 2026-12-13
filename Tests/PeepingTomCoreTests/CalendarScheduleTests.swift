@@ -117,3 +117,45 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
         #expect(schedule.summary == expected)
     }
 }
+
+@Suite struct CalendarScheduleEdgeTests {
+    @Test func insideTheRepeatedHourFindsTheSecondOccurrence() {
+        // Nov 7, 2027 in Toronto: 01:00-01:59 EDT, then 01:00-01:59 EST.
+        let secondOneTen = date(2027, 11, 7, 1, 10).addingTimeInterval(3_600)
+        let next = CalendarSchedule(minutes: [30], hours: [1]).nextFire(after: secondOneTen, in: toronto)
+        #expect(next == secondOneTen.addingTimeInterval(20 * 60))
+    }
+
+    @Test func everyMinuteWalksThroughTheRepeatedHour() {
+        let window = DateInterval(start: date(2027, 11, 7, 0, 30), duration: 3 * 3_600)
+        let fires = CalendarSchedule().fires(in: window, calendar: toronto, limit: 1_000)
+        #expect(fires.count == 180)
+        #expect(Set(fires).count == 180)
+        #expect(zip(fires, fires.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test func nonGregorianCalendarStillUsesGregorianDates() {
+        var hebrew = Calendar(identifier: .hebrew)
+        hebrew.timeZone = toronto.timeZone
+        let schedule = CalendarSchedule(minutes: [0], hours: [9], days: [1], months: [1])
+        #expect(schedule.nextFire(after: date(2026, 12, 12), in: hebrew) == date(2027, 1, 1, 9))
+    }
+
+    @Test func dayAndWeekdayCanBeRequiredTogether() {
+        // Odd days that are Mondays: Dec 21, 2026 is the first after Dec 12.
+        let schedule = CalendarSchedule(
+            minutes: [0], hours: [0], days: Array(stride(from: 1, through: 31, by: 2)), weekdays: [1],
+            requiresDayAndWeekday: true
+        )
+        #expect(schedule.nextFire(after: date(2026, 12, 12), in: toronto) == date(2026, 12, 21))
+    }
+
+    @Test func summariesForTruncatedListsAndMonths() {
+        #expect(CalendarSchedule(minutes: [0], months: [3]).summary == "Every hour, in March")
+        #expect(CalendarSchedule(minutes: [0], hours: [9], months: [3]).summary == "In March at 09:00")
+        #expect(
+            CalendarSchedule(minutes: [0], hours: [0], days: Array(1...8)).summary
+                == "On day 1, 2, 3, 4, 5 and 3 others of the month at 00:00"
+        )
+    }
+}

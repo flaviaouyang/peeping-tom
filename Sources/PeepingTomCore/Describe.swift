@@ -32,18 +32,18 @@ extension CalendarSchedule {
         let dayText = days.map { "on day \(list($0.map(String.init))) of the month" }
         let weekdayText = weekdays.map { list($0.map { Self.weekdayNames[$0] + "s" }) }
         let monthText = months.map { "in \(list($0.map { Self.monthNames[$0 - 1] }))" }
-        let when =
+        let when: String? =
             switch (dayText, weekdayText) {
-            case (nil, nil): "every day"
+            case (nil, nil): monthText == nil ? "every day" : nil
             case (let day?, nil): day
             case (nil, let weekday?): weekday
-            case (let day?, let weekday?): "\(day) or \(weekday)"
+            case (let day?, let weekday?): requiresDayAndWeekday ? "\(day), only on \(weekday)" : "\(day) or \(weekday)"
             }
         return [when, monthText].compactMap { $0 }.joined(separator: " ")
     }
 
     private func list(_ items: [String]) -> String {
-        let shown = items.count > 6 ? Array(items.prefix(5)) + ["\(items.count - 5) more"] : items
+        let shown = items.count > 6 ? Array(items.prefix(5)) + ["\(items.count - 5) others"] : items
         guard shown.count > 1 else { return shown.first ?? "" }
         return shown.dropLast().joined(separator: ", ") + " and " + shown.last!
     }
