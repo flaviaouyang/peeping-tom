@@ -122,6 +122,22 @@ import Testing
         #expect(TimeText.clock(date(2028, 2, 29), now: now, calendar: toronto) == "Feb 29, 2028")
     }
 
+    @Test func rowLabelsFitTheTimeColumn() {
+        let cases: [(Date, String, String)] = [
+            (date(2026, 12, 12, 9), "09:00", "in 8 min"),
+            (date(2026, 12, 13, 2, 30), "02:30", "tomorrow"),
+            (date(2026, 12, 15, 9), "Tue", "in 3 days"),
+            (date(2027, 3, 1, 6, 30), "Mar 1", "in 79 days"),
+            (date(2028, 2, 29), "2028", "in 444 days"),
+        ]
+        for (firing, when, relative) in cases {
+            let labels = TimeText.row(firing, now: now, calendar: toronto)
+            #expect(labels.when == when && labels.relative == relative)
+        }
+        let lateNight = date(2026, 12, 12, 23, 50)
+        #expect(TimeText.row(date(2026, 12, 13, 0, 20), now: lateNight, calendar: toronto).relative == "in 30 min")
+    }
+
     @Test func exactRelativeKeepsMinutesWithinADay() {
         let cases: [(TimeInterval, String)] = [
             (1_380, "in 23 min"), (4_980, "in 1 h 23 min"), (7_200, "in 2 h"), (93_600, "in 1 day"),

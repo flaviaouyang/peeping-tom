@@ -24,6 +24,31 @@ public enum TimeText {
         return formatter(format, calendar: calendar).string(from: date)
     }
 
+    /// A firing's labels for a list row, short enough for its narrow time column: "09:00" with "in 8 min"
+    /// today, "02:30" with "tomorrow" for tomorrow (unless within the hour), the weekday within a week,
+    /// "Mar 1" within 300 days and the year beyond.
+    ///
+    /// - Parameters:
+    ///   - date: The firing.
+    ///   - now: The current moment.
+    ///   - calendar: Supplies the time zone.
+    /// - Returns: The time column's label and the relative label.
+    public static func row(_ date: Date, now: Date, calendar: Calendar) -> (when: String, relative: String) {
+        let days =
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
+            .day ?? 0
+        let relative = relative(date, now: now)
+        switch days {
+        case 0: return (formatter("HH:mm", calendar: calendar).string(from: date), relative)
+        case 1:
+            let soon = date.timeIntervalSince(now) < 3_600
+            return (formatter("HH:mm", calendar: calendar).string(from: date), soon ? relative : "tomorrow")
+        case 2..<7: return (formatter("EEE", calendar: calendar).string(from: date), relative)
+        case 7..<300: return (formatter("MMM d", calendar: calendar).string(from: date), relative)
+        default: return (formatter("yyyy", calendar: calendar).string(from: date), relative)
+        }
+    }
+
     /// How far off a firing is, rounded to the nearest unit: "now", "in 8 min", "in 3 h",
     /// "in 12 days".
     ///
