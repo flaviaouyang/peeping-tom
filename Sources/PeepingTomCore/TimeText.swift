@@ -43,6 +43,20 @@ public enum TimeText {
         }
     }
 
+    /// How far off a firing is, to the minute within a day: "now", "in 23 min", "in 1 h 23 min",
+    /// "in 2 h", then whole days as ``relative(_:now:)`` gives them.
+    ///
+    /// - Parameters:
+    ///   - date: The firing.
+    ///   - now: The current moment.
+    /// - Returns: The label.
+    public static func relativeExact(_ date: Date, now: Date) -> String {
+        let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))
+        guard (60..<1_440).contains(minutes) else { return relative(date, now: now) }
+        let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
+        return rest == 0 ? "in \(hours) h" : "in \(hours) h \(rest) min"
+    }
+
     /// Short form of an interval for the time column: "10 min", "1 h", "1 d", "90 s".
     ///
     /// - Parameter seconds: The interval.

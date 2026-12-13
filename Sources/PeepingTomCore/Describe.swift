@@ -101,3 +101,14 @@ extension Trigger {
         return count == 1 ? "Every \(name)" : "Every \(count) \(name)s"
     }
 }
+
+extension Job {
+    /// Every trigger in one sentence: "Every hour at :15 and when loaded (at login or boot)".
+    public var startSummary: String {
+        let parts = triggers.enumerated().map { index, trigger in
+            index == 0 ? trigger.summary : trigger.summary.prefix(1).lowercased() + trigger.summary.dropFirst()
+        }
+        guard let last = parts.last else { return "Never started on its own" }
+        return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
+    }
+}

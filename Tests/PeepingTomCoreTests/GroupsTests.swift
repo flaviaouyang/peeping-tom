@@ -122,6 +122,23 @@ import Testing
         #expect(TimeText.clock(date(2028, 2, 29), now: now, calendar: toronto) == "Feb 29, 2028")
     }
 
+    @Test func exactRelativeKeepsMinutesWithinADay() {
+        let cases: [(TimeInterval, String)] = [
+            (1_380, "in 23 min"), (4_980, "in 1 h 23 min"), (7_200, "in 2 h"), (93_600, "in 1 day"),
+        ]
+        for (offset, label) in cases {
+            #expect(TimeText.relativeExact(now.addingTimeInterval(offset), now: now) == label)
+        }
+    }
+
+    @Test func startSummaryJoinsEveryTrigger() {
+        let job = Job(
+            label: "com.example.sync", source: .userAgent,
+            triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad, .keepAlive])
+        #expect(job.startSummary == "Every hour at :15, when loaded (at login or boot) and kept running")
+        #expect(Job(label: "com.example.idle", source: .userAgent).startSummary == "Never started on its own")
+    }
+
     static let relativeCases: [(TimeInterval, String)] = [
         (0, "now"), (480, "in 8 min"), (5_400, "in 2 h"), (7_140, "in 2 h"), (93_600, "in 1 day"),
         (270_000, "in 3 days"),
