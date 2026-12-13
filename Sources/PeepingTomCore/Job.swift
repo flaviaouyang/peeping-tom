@@ -98,6 +98,8 @@ public struct Job: Identifiable, Hashable, Sendable {
     public var isDisabled: Bool
     /// Live state, when the job is loaded and visible to this user.
     public var status: JobStatus?
+    /// Whether launchd has the job loaded; `nil` when unknown (cron jobs, or launchctl gave no data).
+    public var isLoaded: Bool?
     /// Log file paths from `StandardOutPath` and `StandardErrorPath`.
     public var logPaths: [String]
 
@@ -111,6 +113,7 @@ public struct Job: Identifiable, Hashable, Sendable {
     ///   - triggers: Reasons the job starts.
     ///   - isDisabled: Whether the job is disabled.
     ///   - status: Live state, if loaded.
+    ///   - isLoaded: Whether launchd has it loaded, if known.
     ///   - logPaths: Output log paths.
     public init(
         label: String,
@@ -120,6 +123,7 @@ public struct Job: Identifiable, Hashable, Sendable {
         triggers: [Trigger] = [],
         isDisabled: Bool = false,
         status: JobStatus? = nil,
+        isLoaded: Bool? = nil,
         logPaths: [String] = []
     ) {
         self.label = label
@@ -129,8 +133,12 @@ public struct Job: Identifiable, Hashable, Sendable {
         self.triggers = triggers
         self.isDisabled = isDisabled
         self.status = status
+        self.isLoaded = isLoaded
         self.logPaths = logPaths
     }
+
+    /// Whether the job won't run as defined: disabled, or known not to be loaded.
+    public var isOff: Bool { isDisabled || isLoaded == false }
 
     /// Unique per definition: two plists may declare the same label.
     public var id: String { "\(source.rawValue):\(path ?? label)" }

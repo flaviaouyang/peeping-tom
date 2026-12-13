@@ -45,7 +45,7 @@ for firing in Timeline.firings(of: jobs, in: window, calendar: calendar) {
 }
 
 func section(_ title: String, _ matches: (Job) -> Bool) {
-    let found = jobs.filter { !$0.isDisabled && matches($0) }
+    let found = jobs.filter { !$0.isOff && matches($0) }
     guard !found.isEmpty else { return }
     print("\n\(title)")
     for job in found {
@@ -59,7 +59,7 @@ section("Kept running") { $0.triggers.contains(.keepAlive) }
 section("At load only") { $0.triggers == [.atLoad] }
 section("On events") { !$0.isTimed && !$0.triggers.contains(.keepAlive) && $0.triggers != [.atLoad] }
 
-let disabled = jobs.filter(\.isDisabled)
+let disabled = jobs.filter(\.isOff)
 if !disabled.isEmpty {
-    print("\nDisabled: \(disabled.map(\.label).joined(separator: ", "))")
+    print("\nDisabled or not loaded: \(disabled.map(\.label).joined(separator: ", "))")
 }

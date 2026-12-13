@@ -69,6 +69,18 @@ import Testing
         #expect(Job.programName(in: commandLine) == expected)
     }
 
+    @Test func unloadedJobsAreOffNotNextUp() {
+        let daily = CalendarSchedule(minutes: [0], hours: [9])
+        let jobs = [
+            Job(label: "com.example.loaded", source: .userAgent, triggers: [.calendar(daily)], isLoaded: true),
+            Job(label: "com.example.gone", source: .userAgent, triggers: [.calendar(daily)], isLoaded: false),
+            Job(label: "cron", source: .cron, triggers: [.calendar(daily)]),
+        ]
+        let groups = JobGroups(jobs: jobs, now: date(2026, 12, 12, 8), calendar: toronto)
+        #expect(groups.nextUp.map(\.job.label) == ["com.example.loaded", "cron"])
+        #expect(groups.disabled.map(\.label) == ["com.example.gone"])
+    }
+
     @Test func idsStayUniqueWhenTwoPlistsShareALabel() {
         let first = Job(label: "com.example.a", source: .userAgent, path: "/x/a.plist")
         let copy = Job(label: "com.example.a", source: .userAgent, path: "/x/a copy.plist")

@@ -81,7 +81,7 @@ struct JobDetailView: View {
             }
         } else if job.source != .cron {
             field("Now") {
-                Text(job.source.isDaemon ? "No status (daemons not visible to this user, or not loaded)" : "Not loaded")
+                Text(job.isLoaded == false ? "Not loaded, so it won't run until launchd loads it" : "No status")
                     .foregroundStyle(.secondary)
             }
         }

@@ -39,7 +39,7 @@ struct PopoverView: View {
                         jobSection("Always on", groups.alwaysOn) { _ in "on" }
                         jobSection("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
                         jobSection("On events", groups.onEvents) { _ in "event" }
-                        jobSection("Disabled", groups.disabled) { _ in "off" }
+                        jobSection("Off", groups.disabled) { _ in "off" }
                     }
                     .padding(12)
                 }
@@ -203,6 +203,8 @@ struct StateTagView: View {
     var body: some View {
         if job.isDisabled {
             tag("off", symbol: "square", color: .secondary)
+        } else if job.isLoaded == false {
+            tag("not loaded", symbol: "square.dashed", color: .secondary)
         } else if job.status?.isRunning == true {
             tag("running", symbol: "square.fill", color: .green)
         } else if job.lastRunFailed, let status = job.status?.lastExitStatus {

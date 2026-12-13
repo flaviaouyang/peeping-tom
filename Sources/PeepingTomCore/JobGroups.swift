@@ -40,7 +40,7 @@ public struct JobGroups: Sendable {
     public init(jobs: [Job], now: Date, horizon: TimeInterval = 86_400, calendar: Calendar) {
         let end = now.addingTimeInterval(horizon)
         for job in jobs {
-            if job.isDisabled {
+            if job.isOff {
                 disabled.append(job)
             } else if let date = job.nextFire(after: now, in: calendar) {
                 let upcoming = UpcomingJob(job: job, date: date)

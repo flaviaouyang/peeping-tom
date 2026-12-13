@@ -38,7 +38,16 @@ import Testing
         #expect(jobs.map(\.label) == ["com.example.daily", "com.example.off", "crontab line 1"])
         #expect(jobs[0].status == JobStatus(pid: 77, lastExitStatus: 0))
         #expect(jobs[1].isDisabled)
+        #expect(jobs.map(\.isLoaded) == [true, false, nil])
         #expect(jobs[2].source == .cron)
+    }
+
+    @Test func loadStateIsUnknownWhenLaunchctlGivesNothing() throws {
+        let directory = try fixtureDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let catalog = JobCatalog(
+            userID: 501, directory: { $0 == .userAgent ? directory : nil }, runner: { _, _ in nil })
+        #expect(catalog.load(sources: [.userAgent]).allSatisfy { $0.isLoaded == nil && !$0.isOff })
     }
 
     @Test func timelineSkipsDisabledAndMergesDuplicateFirings() {

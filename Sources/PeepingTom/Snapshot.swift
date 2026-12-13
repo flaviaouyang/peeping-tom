@@ -92,6 +92,10 @@ enum DemoJobs {
             label: "com.example.vpn-helper", source: .globalDaemon, command: ["/usr/local/bin/vpn-helper"],
             triggers: [.keepAlive], isDisabled: true),
         Job(
+            label: "com.example.old-report", source: .userAgent, command: ["/usr/local/bin/old-report"],
+            triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [7]))], isLoaded: false
+        ),
+        Job(
             label: "com.example.watch-inbox", source: .userAgent, command: ["/usr/local/bin/sort-inbox"],
             triggers: [.watchPaths(["/Users/you/Inbox"])]
         ),

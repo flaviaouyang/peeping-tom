@@ -48,6 +48,7 @@ public struct JobCatalog: Sendable {
             for url in Self.plists(in: directory) {
                 guard var job = LaunchdPlist.job(at: url, source: source) else { continue }
                 job.status = status[job.label]
+                job.isLoaded = status.isEmpty ? nil : job.status != nil
                 job.isDisabled = overrides[job.label] ?? job.isDisabled
                 jobs.append(job)
             }

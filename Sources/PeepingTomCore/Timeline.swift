@@ -29,7 +29,7 @@ public enum Timeline {
         calendar: Calendar,
         perJobLimit: Int = 1_440
     ) -> [Firing] {
-        jobs.filter { !$0.isDisabled }
+        jobs.filter { !$0.isOff }
             .flatMap { job in
                 Set(job.calendarSchedules.flatMap { $0.fires(in: interval, calendar: calendar, limit: perJobLimit) })
                     .map { Firing(job: job, date: $0) }
