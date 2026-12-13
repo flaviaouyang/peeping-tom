@@ -34,6 +34,12 @@ enum Snapshot {
         try render(
             ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
             size: CGSize(width: 334, height: 110))
+        let upcoming = model.groups.nextUp.map(\.job.id)
+        for (name, id) in zip(["highlight-next.png", "highlight.png"], upcoming) {
+            model.highlightedJobID = id
+            try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))
+        }
+        model.highlightedJobID = nil
         let cronJob = model.jobs.first { $0.source == .cron }
         try render(
             PopoverView(model: model, pinnedTipJobID: cronJob?.id), to: directory.appending(path: "cron-hover.png"))

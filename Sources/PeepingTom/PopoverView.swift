@@ -181,7 +181,7 @@ struct ScheduleView: View {
                     } label: {
                         JobRow(
                             job: item.job, when: item.when, why: item.why,
-                            isNext: item.isNext || item.job.id == model.highlightedJobID)
+                            isNext: item.isNext, isHighlighted: item.job.id == model.highlightedJobID)
                     }
                     .buttonStyle(.plain)
                     .onHover { hoveredJobID.wrappedValue = $0 ? item.job.id : nil }

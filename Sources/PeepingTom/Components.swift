@@ -123,6 +123,8 @@ struct JobRow: View {
     let when: String
     let why: String
     var isNext = false
+    /// Picked with the arrow keys: a ring, so it never looks like the next job's filled row.
+    var isHighlighted = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -138,7 +140,16 @@ struct JobRow: View {
         }
         .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
         .padding(6)
-        .background(isNext ? Theme.accent : .clear, in: .rect(cornerRadius: Theme.controlRadius))
+        .background(
+            isNext ? Theme.accent : isHighlighted ? Theme.panel : .clear, in: .rect(cornerRadius: Theme.controlRadius)
+        )
+        .overlay {
+            if isHighlighted {
+                RoundedRectangle(cornerRadius: Theme.controlRadius)
+                    .strokeBorder(isNext ? Theme.accentInk : Theme.ink, lineWidth: 1.5)
+                    .padding(isNext ? 2 : 0)
+            }
+        }
         .contentShape(.rect)
     }
 }
