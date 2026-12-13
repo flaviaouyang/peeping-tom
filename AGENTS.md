@@ -28,4 +28,6 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 
 ## Known issues
 
+- The Command Line Tools have no SwiftUI macro plugin, so `@State` (a macro in the current SDK) doesn't compile. Use the wrapper type as a plain property instead: `private let isHovered = State(initialValue: false)`, then `isHovered.wrappedValue`. `@Bindable`, `@FocusState` and `@Environment` work.
+
 - With only the Command Line Tools, an incremental `swift test` fails with "plugin for module 'TestingMacros' not found". `scripts/check.sh` passes the plugin folder explicitly (`-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`); use it, or that flag, instead of a bare `swift test`.
