@@ -11,14 +11,15 @@ let usage = """
 
 var includeApple = false
 var hours = 24
+let maxHours = 8_760
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let argument = arguments.next() {
     switch argument {
     case "--all":
         includeApple = true
     case "--hours":
-        guard let value = arguments.next().flatMap(Int.init), value > 0 else {
-            FileHandle.standardError.write(Data("--hours needs a positive whole number\n".utf8))
+        guard let value = arguments.next().flatMap(Int.init), (1...maxHours).contains(value) else {
+            FileHandle.standardError.write(Data("--hours needs a whole number from 1 to \(maxHours)\n".utf8))
             exit(64)
         }
         hours = value
