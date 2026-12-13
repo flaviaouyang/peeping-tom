@@ -20,7 +20,12 @@ enum Snapshot {
         calendar.timeZone = .current
         let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 8, minute: 52)) ?? Date()
         _ = NSApplication.shared
-        let model = AppModel(loader: { [] }, defaults: UserDefaults(suiteName: "snapshot") ?? .standard)
+        // A scratch preferences domain, emptied before and after, so snapshots never read or keep saved choices.
+        let suite = "io.github.flaviaouyang.peeping-tom.snapshot"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = AppModel(loader: { [] }, defaults: defaults)
         model.show(DemoJobs.all, at: now)
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
         try render(
