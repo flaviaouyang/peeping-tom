@@ -46,6 +46,22 @@ import Testing
         #expect(jobs[3].source == .cron)
     }
 
+    @Test func rechecksOneJobInItsOwnDomain() {
+        let outputs: [String: String] = [
+            "list": "PID\tStatus\tLabel\n-\t0\tcom.example.agent\n",
+            "print system": "services = {\n\t 812\t 0\tcom.example.daemon\n}\n",
+        ]
+        let catalog = JobCatalog(userID: 501, runner: { _, arguments in outputs[arguments.joined(separator: " ")] })
+        #expect(
+            catalog.currentStatus(of: Job(label: "com.example.agent", source: .userAgent))
+                == JobStatus(lastExitStatus: 0))
+        #expect(
+            catalog.currentStatus(of: Job(label: "com.example.daemon", source: .globalDaemon))
+                == JobStatus(pid: 812, lastExitStatus: 0))
+        #expect(catalog.currentStatus(of: Job(label: "com.example.gone", source: .userAgent)) == nil)
+        #expect(catalog.currentStatus(of: Job(label: "crontab line 1", source: .cron)) == nil)
+    }
+
     @Test func loadStateIsUnknownWhenLaunchctlGivesNothing() throws {
         let directory = try fixtureDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

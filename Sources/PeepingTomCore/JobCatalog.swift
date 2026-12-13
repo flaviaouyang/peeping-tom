@@ -59,6 +59,19 @@ public struct JobCatalog: Sendable {
         return jobs.sorted { (order[$0.source]!, $0.label) < (order[$1.source]!, $1.label) }
     }
 
+    /// Reads one job's live state again, so an action never relies on a stale process ID.
+    ///
+    /// - Parameter job: A launchd job; cron jobs have no live state.
+    /// - Returns: The job's status now, or `nil` if it is not loaded or is a cron job.
+    public func currentStatus(of job: Job) -> JobStatus? {
+        guard job.source != .cron else { return nil }
+        let statuses =
+            job.source.isDaemon
+            ? Launchctl.printServices(runner("/bin/launchctl", ["print", "system"]) ?? "")
+            : Launchctl.list(runner("/bin/launchctl", ["list"]) ?? "")
+        return statuses[job.label]
+    }
+
     private static func plists(in directory: URL) -> [URL] {
         let contents =
             (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
