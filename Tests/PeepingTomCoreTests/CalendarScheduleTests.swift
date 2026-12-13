@@ -175,4 +175,40 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
                 == "On days 1, 3, 5, 7, 9 and 3 others at 00:00"
         )
     }
+
+    @Test func manySingleTimeEntriesMergeIntoAFewPhrases() {
+        let entries =
+            (12...23).map { CalendarSchedule(minutes: [0], hours: [$0], days: [1]) }
+            + (2...4).flatMap { day in [12, 17, 22].map { CalendarSchedule(minutes: [0], hours: [$0], days: [day]) } }
+            + (Array(5...10) + [16]).map { CalendarSchedule(minutes: [0], hours: [9], days: [$0]) }
+        let merged = CalendarSchedule.merged(entries)
+        #expect(
+            merged.map(\.summary) == [
+                "On day 1 of the month, hourly from 12:00 to 23:00",
+                "On days 2 to 4 of the month at 12:00, 17:00 and 22:00",
+                "On days 5 to 10 and 16 of the month at 09:00",
+            ])
+        let window = DateInterval(start: date(2026, 12, 1), end: date(2027, 2, 1))
+        let fires = { (schedules: [CalendarSchedule]) in
+            Set(schedules.flatMap { $0.fires(in: window, calendar: toronto, limit: 1_000) })
+        }
+        #expect(fires(merged) == fires(entries))
+    }
+
+    @Test func aWildcardAbsorbsTheSameScheduleWithAValue() {
+        let merged = CalendarSchedule.merged([
+            CalendarSchedule(minutes: [0], hours: [9]), CalendarSchedule(minutes: [0], hours: [9], days: [3]),
+        ])
+        #expect(merged == [CalendarSchedule(minutes: [0], hours: [9])])
+    }
+
+    @Test func otherTriggersKeepTheirPlaceAroundMergedCalendars() {
+        let job = Job(
+            label: "com.example.multi", source: .userAgent,
+            triggers: [
+                .calendar(CalendarSchedule(minutes: [0], hours: [9])), .atLoad,
+                .calendar(CalendarSchedule(minutes: [0], hours: [17])),
+            ])
+        #expect(job.startSummary == "Every day at 09:00 and 17:00 and when loaded")
+    }
 }

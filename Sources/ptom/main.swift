@@ -50,7 +50,7 @@ func section(_ title: String, _ matches: (Job) -> Bool) {
     print("\n\(title)")
     for job in found {
         let state = job.status?.pid.map { " (running, pid \($0))" } ?? ""
-        print("  \(job.label)\(state): \(job.triggers.map(\.summary).joined(separator: "; "))")
+        print("  \(job.label)\(state): \(job.describedTriggers.map(\.summary).joined(separator: "; "))")
     }
 }
 

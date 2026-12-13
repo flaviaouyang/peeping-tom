@@ -213,7 +213,7 @@ struct ScheduleView: View {
     /// The timed triggers, or else every trigger, in lower case for the row; the detail page lists them all.
     private static func reason(_ job: Job) -> String {
         let interval = job.intervalSeconds.map { [Trigger.interval(seconds: $0).summary] } ?? []
-        let timed = job.calendarSchedules.map(\.summary) + interval
+        let timed = job.describedCalendarSchedules.map(\.summary) + interval
         let summary = (timed.isEmpty ? job.triggers.map(\.summary) : timed).joined(separator: "; ")
         return summary.prefix(1).lowercased() + summary.dropFirst()
     }

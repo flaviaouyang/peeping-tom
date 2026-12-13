@@ -13,6 +13,11 @@ extension CalendarSchedule {
         let day = dayPhrase(saysEveryDay: hours != nil)
         let text: String =
             switch (hours, minutes) {
+            case (let hours?, let minutes?)
+            where minutes.count == 1 && hours.count >= 3
+                && hours.last! - hours.first! == hours.count - 1:
+                "\(day), hourly from \(String(format: "%02d:%02d", hours.first!, minutes[0]))"
+                    + " to \(String(format: "%02d:%02d", hours.last!, minutes[0]))"
             case (let hours?, let minutes?):
                 "\(day) at \(list(hours.flatMap { hour in minutes.map { String(format: "%02d:%02d", hour, $0) } }))"
             case (let hours?, nil):
@@ -78,6 +83,56 @@ extension CalendarSchedule {
     }
 }
 
+extension CalendarSchedule {
+    private static var fields: [WritableKeyPath<CalendarSchedule, [Int]?>] {
+        [
+            \.minutes, \.hours, \.days, \.weekdays, \.months,
+        ]
+    }
+
+    /// The same firing times in as few schedules as possible, for describing them. Two schedules that differ
+    /// in one field only become one with both values in that field, repeated until nothing merges, so thirty
+    /// single-time launchd entries read as a few phrases.
+    ///
+    /// - Parameter schedules: Schedules in definition order.
+    /// - Returns: Merged schedules, in order of first appearance.
+    ///
+    /// For example, day 2 at 12:00, day 2 at 17:00, day 3 at 12:00 and day 3 at 17:00 merge into
+    /// "On days 2 and 3 of the month at 12:00 and 17:00".
+    public static func merged(_ schedules: [CalendarSchedule]) -> [CalendarSchedule] {
+        var result = schedules
+        var changed = true
+        while changed {
+            changed = false
+            for field in fields {
+                var merged: [CalendarSchedule] = []
+                for schedule in result {
+                    if let index = merged.firstIndex(where: { $0.matches(schedule, except: field) }) {
+                        merged[index][keyPath: field] = union(merged[index][keyPath: field], schedule[keyPath: field])
+                        changed = true
+                    } else {
+                        merged.append(schedule)
+                    }
+                }
+                result = merged
+            }
+        }
+        return result
+    }
+
+    private func matches(_ other: CalendarSchedule, except field: WritableKeyPath<CalendarSchedule, [Int]?>) -> Bool {
+        var copy = other
+        copy[keyPath: field] = self[keyPath: field]
+        return copy == self
+    }
+
+    /// A missing field already means every value, so it absorbs the other.
+    private static func union(_ first: [Int]?, _ second: [Int]?) -> [Int]? {
+        guard let first, let second else { return nil }
+        return Array(Set(first + second)).sorted()
+    }
+}
+
 extension Trigger {
     /// Plain-English summary of the trigger.
     public var summary: String {
@@ -103,10 +158,28 @@ extension Trigger {
 }
 
 extension Job {
+    /// The calendar triggers merged into as few schedules as say the same thing, for describing them.
+    public var describedCalendarSchedules: [CalendarSchedule] { CalendarSchedule.merged(calendarSchedules) }
+
+    /// The triggers for describing: the merged calendar schedules in the first calendar trigger's place.
+    public var describedTriggers: [Trigger] {
+        var result: [Trigger] = []
+        var placed = false
+        for trigger in triggers {
+            guard case .calendar = trigger else {
+                result.append(trigger)
+                continue
+            }
+            if !placed { result += describedCalendarSchedules.map(Trigger.calendar) }
+            placed = true
+        }
+        return result
+    }
+
     /// Every trigger in one sentence: "Every hour at :15 and when loaded". After the first trigger, starting at
     /// load is just "when loaded", since the job's kind already says whether that is login or boot.
     public var startSummary: String {
-        let parts = triggers.enumerated().map { index, trigger in
+        let parts = describedTriggers.enumerated().map { index, trigger in
             guard index > 0 else { return trigger.summary }
             if trigger == .atLoad { return "when loaded" }
             return trigger.summary.prefix(1).lowercased() + trigger.summary.dropFirst()
