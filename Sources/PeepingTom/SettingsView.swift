@@ -65,7 +65,9 @@ struct SettingsView: View {
                     lineButton("Keyboard shortcuts", trailing: "\u{203A}", systemFont: false) {
                         model.screen = .shortcuts
                     }
-                    lineButton("Refresh", trailing: model.shortcuts.combo(for: .refresh).display) {
+                    lineButton(
+                        "Refresh", trailing: refreshTrailing, systemFont: !model.isLoading && !model.justRefreshed
+                    ) {
                         model.perform(.refresh)
                     }
                     .padding(.vertical, -2)
@@ -93,6 +95,13 @@ struct SettingsView: View {
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    /// The Refresh row's shortcut, or what a refresh is doing, so the row answers a click.
+    private var refreshTrailing: String {
+        if model.isLoading { return "refreshing\u{2026}" }
+        if model.justRefreshed { return "refreshed" }
+        return model.shortcuts.combo(for: .refresh).display
     }
 
     private func lineButton(_ title: String, trailing: String, systemFont: Bool = true, action: @escaping () -> Void)

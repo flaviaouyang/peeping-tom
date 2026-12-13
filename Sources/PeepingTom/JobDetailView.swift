@@ -40,7 +40,10 @@ struct JobDetailView: View {
                 .padding(.horizontal, 12)
             }
             .scrollIndicators(.never)
-            PopoverFooter(isLoading: model.isLoading, trailing: Self.clock(model.now, model.calendar))
+            PopoverFooter(
+                isLoading: model.isLoading,
+                trailing: (model.justRefreshed ? "refreshed " : "") + Self.clock(model.now, model.calendar),
+                emphasizesTrailing: model.justRefreshed)
         }
     }
 

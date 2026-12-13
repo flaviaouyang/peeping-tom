@@ -56,7 +56,9 @@ struct ScheduleView: View {
             }
             PopoverFooter(
                 isLoading: model.isLoading,
-                trailing: "updated \(TimeText.clock(model.now, now: model.now, calendar: model.calendar))"
+                trailing: "\(model.justRefreshed ? "refreshed" : "updated") "
+                    + TimeText.clock(model.now, now: model.now, calendar: model.calendar),
+                emphasizesTrailing: model.justRefreshed
             )
         }
     }

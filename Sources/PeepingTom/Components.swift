@@ -208,6 +208,8 @@ struct SearchField: View {
 struct PopoverFooter: View {
     let isLoading: Bool
     let trailing: String
+    /// Shows the trailing text in full ink, to acknowledge a refresh the user asked for.
+    var emphasizesTrailing = false
 
     var body: some View {
         HStack {
@@ -217,6 +219,8 @@ struct PopoverFooter: View {
                 Spinner()
             }
             Text(trailing)
+                .foregroundStyle(emphasizesTrailing ? Theme.ink : Theme.inkMuted)
+                .fontWeight(emphasizesTrailing ? .semibold : .regular)
         }
         .font(Theme.mono(10))
         .foregroundStyle(Theme.inkMuted)

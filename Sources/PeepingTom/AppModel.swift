@@ -13,6 +13,8 @@ final class AppModel {
     private(set) var now = Date()
     /// Whether a load is in progress.
     private(set) var isLoading = false
+    /// Set for a moment after a refresh the user asked for, so the footer can say it happened.
+    private(set) var justRefreshed = false
     /// Whether to include jobs Apple ships with macOS; saved across launches.
     var showsAppleJobs: Bool {
         didSet {
@@ -106,7 +108,7 @@ final class AppModel {
             selectedJob = nil
             screen = .schedule
             wantsSearchFocus = true
-        case .refresh: reload()
+        case .refresh: reload(acknowledged: true)
         case .previous: moveHighlight(by: -1)
         case .next: moveHighlight(by: 1)
         case .open:
@@ -199,14 +201,24 @@ final class AppModel {
     }
 
     /// Reads every job again off the main thread.
-    func reload() {
+    ///
+    /// - Parameter acknowledged: Whether the user asked for it. The spinner then stays up long enough to see,
+    ///   and the footer says "refreshed" for a couple of seconds.
+    func reload(acknowledged: Bool = false) {
         guard !isLoading else { return }
         isLoading = true
+        justRefreshed = false
         let loader = loader
+        let started = ContinuousClock.now
         Task {
             let loaded = await Task.detached(priority: .userInitiated) { loader() }.value
+            if acknowledged { try? await Task.sleep(until: started + .milliseconds(600), clock: .continuous) }
             show(loaded, at: Date())
             isLoading = false
+            guard acknowledged else { return }
+            justRefreshed = true
+            try? await Task.sleep(for: .seconds(2))
+            if !isLoading { justRefreshed = false }
         }
     }
 
