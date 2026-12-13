@@ -25,20 +25,35 @@ public struct KeyCombo: Hashable, Codable, Sendable {
     public enum Key: Hashable, Codable, Sendable {
         /// A key that types a character; stored lower case.
         case character(String)
-        case up, down, left, right, returnKey, escape, tab, space, delete
+        /// An arrow key.
+        case up, down, left, right
+        /// Return, Escape, Tab, the space bar and Delete.
+        case returnKey, escape, tab, space, delete
     }
 
     /// Modifier keys, in the order macOS writes them: ⌃ ⌥ ⇧ ⌘.
     public struct Modifiers: OptionSet, Hashable, Codable, Sendable {
+        /// The set as bits.
         public let rawValue: Int
+
+        /// Creates a set from its bits.
+        ///
+        /// - Parameter rawValue: The bits.
         public init(rawValue: Int) { self.rawValue = rawValue }
+
+        /// Control (⌃).
         public static let control = Modifiers(rawValue: 1)
+        /// Option (⌥).
         public static let option = Modifiers(rawValue: 2)
+        /// Shift (⇧).
         public static let shift = Modifiers(rawValue: 4)
+        /// Command (⌘).
         public static let command = Modifiers(rawValue: 8)
     }
 
+    /// The key pressed.
     public var key: Key
+    /// The modifiers held with it.
     public var modifiers: Modifiers
 
     /// Creates a combination.
@@ -75,10 +90,11 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         return prefix + name
     }
 
-    /// Whether it can be a shortcut: a typing key needs ⌘, ⌃ or ⌥, or it would end up in the search field.
+    /// Whether it can be a shortcut. A typing key, Tab or Delete needs ⌘ or ⌃: alone it would type in the search
+    /// field or take keyboard focus, and with only ⌥ it would take the dead keys that type accents.
     public var isUsable: Bool {
         switch key {
-        case .character, .space, .delete: !modifiers.isDisjoint(with: [.command, .control, .option])
+        case .character, .space, .delete, .tab: !modifiers.isDisjoint(with: [.command, .control])
         default: true
         }
     }
@@ -88,7 +104,7 @@ public struct KeyCombo: Hashable, Codable, Sendable {
 public enum ShortcutProblem: Error, Equatable, Sendable {
     /// Another action already uses it.
     case taken(by: ShortcutAction)
-    /// A typing key without ⌘, ⌃ or ⌥.
+    /// A typing key, Tab or Delete without ⌘ or ⌃.
     case needsModifier
 
     /// What to tell the person recording it.
@@ -98,7 +114,7 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     public func message(for combo: KeyCombo) -> String {
         switch self {
         case .taken(let action): "\(combo.display) is already \(action.title). Press another, or click again to cancel."
-        case .needsModifier: "\(combo.display) alone would type in the search field. Add ⌘, ⌃ or ⌥."
+        case .needsModifier: "\(combo.display) would type in the search field or move focus. Add ⌘ or ⌃."
         }
     }
 }

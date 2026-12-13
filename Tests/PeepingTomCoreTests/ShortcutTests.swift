@@ -30,6 +30,10 @@ import Testing
         }
         #expect(throws: ShortcutProblem.needsModifier) { try map.assign(KeyCombo(.character("j")), to: .next) }
         #expect(throws: ShortcutProblem.needsModifier) { try map.assign(KeyCombo(.space, .shift), to: .open) }
+        #expect(throws: ShortcutProblem.needsModifier) { try map.assign(KeyCombo(.tab), to: .next) }
+        #expect(throws: ShortcutProblem.needsModifier) {
+            try map.assign(KeyCombo(.character("e"), .option), to: .search)
+        }
         #expect(map == .defaults)
         #expect(
             ShortcutProblem.taken(by: .search).message(for: KeyCombo(.character("f"), .command)).hasPrefix(
