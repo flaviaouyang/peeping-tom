@@ -121,9 +121,26 @@ extension CalendarSchedule {
     }
 
     private func matches(_ other: CalendarSchedule, except field: WritableKeyPath<CalendarSchedule, [Int]?>) -> Bool {
+        // When either of day and weekday is enough, a missing one means "only the other", not "every day",
+        // so it can't absorb a value.
+        if !requiresDayAndWeekday, self[keyPath: field] == nil || other[keyPath: field] == nil,
+            let partner = Self.dayPartner(field), self[keyPath: partner] != nil
+        {
+            return false
+        }
         var copy = other
         copy[keyPath: field] = self[keyPath: field]
         return copy == self
+    }
+
+    private static func dayPartner(
+        _ field: WritableKeyPath<CalendarSchedule, [Int]?>
+    ) -> WritableKeyPath<CalendarSchedule, [Int]?>? {
+        switch field {
+        case \.days: \.weekdays
+        case \.weekdays: \.days
+        default: nil
+        }
     }
 
     /// A missing field already means every value, so it absorbs the other.

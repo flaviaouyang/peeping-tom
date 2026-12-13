@@ -211,4 +211,30 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
             ])
         #expect(job.startSummary == "Every day at 09:00 and 17:00 and when loaded")
     }
+
+    @Test(arguments: [
+        [
+            CalendarSchedule(minutes: [0], hours: [9], weekdays: [1]),
+            CalendarSchedule(minutes: [0], hours: [9], days: [3], weekdays: [1]),
+        ],
+        [
+            CalendarSchedule(minutes: [0], hours: [9], days: [1]),
+            CalendarSchedule(minutes: [0], hours: [9], days: [1], weekdays: [1]),
+        ],
+        [
+            CalendarSchedule(minutes: [0], hours: [9], days: [3], weekdays: [1]),
+            CalendarSchedule(minutes: [0], hours: [9], days: [4], weekdays: [1]),
+        ],
+        [
+            CalendarSchedule(minutes: [0], hours: [9], weekdays: [1], requiresDayAndWeekday: true),
+            CalendarSchedule(minutes: [0], hours: [9], days: [3], weekdays: [1], requiresDayAndWeekday: true),
+        ],
+    ])
+    func mergingDayAndWeekdayKeepsTheSameFires(_ entries: [CalendarSchedule]) {
+        let window = DateInterval(start: date(2026, 12, 1), end: date(2027, 6, 1))
+        let fires = { (schedules: [CalendarSchedule]) in
+            Set(schedules.flatMap { $0.fires(in: window, calendar: toronto, limit: 1_000) })
+        }
+        #expect(fires(CalendarSchedule.merged(entries)) == fires(entries))
+    }
 }
