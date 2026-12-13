@@ -21,6 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.closePopover = { [weak self] in self?.popover.performClose(nil) }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        // A fixed name lets macOS remember where the icon was dragged, so menu bar managers such as Hidden Bar
+        // don't keep putting it back in their hidden area.
+        item.autosaveName = "io.github.flaviaouyang.peeping-tom.status-item"
         item.button?.image = NSImage(systemSymbolName: "eye", accessibilityDescription: "Peeping Tom")
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
