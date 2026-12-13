@@ -179,8 +179,10 @@ struct JobDetailView: View {
         return ("Idle", lastRun)
     }
 
+    /// What the last finished run left. A running job that never exited is on its first run since loading.
     private var lastRun: String {
         switch job.status?.lastExitStatus {
+        case nil where job.status?.isRunning == true: "First run since it loaded"
         case nil: "Hasn't run yet"
         case 0: "Last run OK"
         case let code?: "Last run exit \(code)"
