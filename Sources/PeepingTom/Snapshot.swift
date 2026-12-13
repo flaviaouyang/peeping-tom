@@ -11,6 +11,10 @@ enum Snapshot {
     /// - Parameter directory: Output folder; created if missing.
     /// - Throws: If the folder or a file cannot be written.
     static func write(to directory: URL) throws {
+        let missing = Theme.missingFaces
+        guard missing.isEmpty else {
+            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "Fonts not loaded: \(missing)"])
+        }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current

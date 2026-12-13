@@ -1,5 +1,7 @@
 import AppKit
 
+Theme.registerFonts()
+
 let arguments = CommandLine.arguments
 if let flag = arguments.firstIndex(of: "--snapshot"), arguments.indices.contains(flag + 1) {
     do {
