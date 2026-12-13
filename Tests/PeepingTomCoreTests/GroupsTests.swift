@@ -60,6 +60,14 @@ import Testing
         #expect(job.displayName == expected)
     }
 
+    @Test(arguments: [
+        ("FOO=\"a b\" /usr/bin/x-run", "x-run"), ("/usr/bin/a || /usr/bin/b", "b"), ("/usr/bin/env X=1 run", "run"),
+        ("cd /tmp && ./go.sh", "go.sh"), ("'/Applications/My App/tool' -q", "tool"),
+    ])
+    func programName(commandLine: String, expected: String) {
+        #expect(Job.programName(in: commandLine) == expected)
+    }
+
     @Test func idsStayUniqueWhenTwoPlistsShareALabel() {
         let first = Job(label: "com.example.a", source: .userAgent, path: "/x/a.plist")
         let copy = Job(label: "com.example.a", source: .userAgent, path: "/x/a copy.plist")

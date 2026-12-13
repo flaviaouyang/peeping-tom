@@ -31,6 +31,10 @@ extension CalendarSchedule {
     /// The days part; `saysEveryDay` false leaves out "every day", for phrases that
     /// already say how often within the day.
     private func dayPhrase(saysEveryDay: Bool) -> String {
+        // Every weekday is no restriction; when either field is enough, the day field is moot too.
+        let allWeekdays = weekdays?.count == 7
+        let days = allWeekdays && !requiresDayAndWeekday ? nil : days
+        let weekdays = allWeekdays ? nil : weekdays
         let dayText = days.map { days in
             let items = spans(days, String.init)
             return switch (days.count, items.count) {
@@ -39,7 +43,6 @@ extension CalendarSchedule {
             default: "on days \(list(items))"
             }
         }
-        let weekdays = weekdays?.count == 7 ? nil : weekdays
         let months = months?.count == 12 ? nil : months
         let weekdayText = weekdays.map { list(spans($0) { Self.weekdayNames[$0] + "s" }) }
         let monthText = months.map { "in \(list(spans($0) { Self.monthNames[$0 - 1] }))" }

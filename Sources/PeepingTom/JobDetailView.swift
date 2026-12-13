@@ -122,7 +122,8 @@ struct JobDetailView: View {
     private static let console = URL(filePath: "/System/Applications/Utilities/Console.app")
 
     private static func isRegularFile(_ path: String) -> Bool {
-        let type = try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType
+        let resolved = URL(filePath: path).resolvingSymlinksInPath().path
+        let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
         return type == .typeRegular
     }
 

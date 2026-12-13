@@ -92,24 +92,46 @@ extension Job {
         return "\(parts[parts.count - 2]) \(last)"
     }
 
-    /// The program a shell command line runs: its last `&&` or `;` step, after any
-    /// `NAME=value` settings, with quotes honoured.
+    /// The program a shell command line runs: the first word of its last `&&`, `||` or `;`
+    /// step, after any `NAME=value` settings and an `env` prefix, with quotes honoured.
     static func programName(in commandLine: String) -> String? {
-        let step = commandLine.components(separatedBy: "&&").last?.components(separatedBy: ";").last ?? commandLine
-        var rest = Substring(step.trimmingCharacters(in: .whitespaces))
-        while let space = rest.firstIndex(of: " "), rest[..<space].contains("="), !rest.hasPrefix("\""),
-            !rest.hasPrefix("'")
-        {
-            rest = rest[space...].drop { $0 == " " }
-        }
-        let program: Substring
-        if let quote = rest.first, quote == "\"" || quote == "'" {
-            program = rest.dropFirst().prefix { $0 != quote }
-        } else {
-            program = rest.prefix { $0 != " " }
-        }
-        guard let name = program.split(separator: "/").last, !name.isEmpty else { return nil }
+        let step = ["&&", "||", ";"].reduce(commandLine) { $0.components(separatedBy: $1).last ?? $0 }
+        let words = shellWords(step).drop { isAssignment($0) }
+        let isEnv = words.first?.split(separator: "/").last == "env"
+        let program = isEnv ? words.dropFirst().first { !isAssignment($0) } : words.first
+        guard let name = program?.split(separator: "/").last, !name.isEmpty else { return nil }
         return String(name)
+    }
+
+    private static func isAssignment(_ word: String) -> Bool {
+        guard let equals = word.firstIndex(of: "="), let first = word.first else { return false }
+        return (first.isLetter || first == "_")
+            && word[..<equals].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
+    }
+
+    /// Splits on unquoted spaces and removes single and double quotes.
+    private static func shellWords(_ text: String) -> [String] {
+        var words: [String] = []
+        var current = ""
+        var quote: Character?
+        var inWord = false
+        for character in text {
+            if let open = quote {
+                if character == open { quote = nil } else { current.append(character) }
+            } else if character == "\"" || character == "'" {
+                quote = character
+                inWord = true
+            } else if character == " " || character == "\t" {
+                if inWord { words.append(current) }
+                current = ""
+                inWord = false
+            } else {
+                current.append(character)
+                inWord = true
+            }
+        }
+        if inWord { words.append(current) }
+        return words
     }
 
     /// The next calendar firings after `date`, across all calendar triggers.
