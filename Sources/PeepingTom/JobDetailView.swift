@@ -18,7 +18,7 @@ struct JobDetailView: View {
                 .buttonStyle(.borderless)
                 .keyboardShortcut(.cancelAction)
                 Spacer()
-                StateTagView(job: job)
+                StateTag(job: job)
             }
             .padding(12)
             Divider()

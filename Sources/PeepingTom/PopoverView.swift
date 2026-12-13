@@ -2,74 +2,117 @@ import AppKit
 import PeepingTomCore
 import SwiftUI
 
-/// The popover: what runs next, then everything else by how it starts.
+/// The popover: the schedule, or one job's details.
 struct PopoverView: View {
     @Bindable var model: AppModel
+    /// Shows this job's hover tip without a pointer, for snapshots.
+    var pinnedTipJobID: String?
 
     var body: some View {
         Group {
             if let job = model.selectedJob {
                 JobDetailView(job: job, model: model)
             } else {
-                overview
+                ScheduleView(model: model, pinnedTipJobID: pinnedTipJobID)
             }
         }
         .frame(width: 360, height: 540)
+        .background(Theme.ground)
+        .foregroundStyle(Theme.ink)
+        .environment(\.colorScheme, .light)
     }
+}
 
-    private var overview: some View {
+/// What runs next, then everything else by how it starts.
+struct ScheduleView: View {
+    @Bindable var model: AppModel
+    var pinnedTipJobID: String?
+    private let hoveredJobID = State<String?>(initialValue: nil)
+
+    var body: some View {
         let groups = model.groups
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             header(count: groups.count)
-            TextField("Search jobs", text: $model.searchText)
-                .textFieldStyle(.roundedBorder)
+            SearchField(text: $model.searchText)
                 .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-            Divider()
+                .padding(.vertical, 8)
+            Rectangle().fill(Theme.line).frame(height: 1)
             if groups.count == 0 {
                 emptyState
             } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        upcomingSection("Next up", groups.nextUp)
-                        upcomingSection("Later", groups.later)
-                        jobSection("Every so often", groups.interval) { job in
-                            TimeText.interval(job.intervalSeconds ?? 0)
-                        }
-                        jobSection("Always on", groups.alwaysOn) { _ in "on" }
-                        jobSection("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
-                        jobSection("On events", groups.onEvents) { _ in "event" }
-                        jobSection("Off", groups.disabled) { _ in "off" }
-                    }
-                    .padding(12)
-                }
+                list(groups)
             }
-            Divider()
-            footer
+            PopoverFooter(
+                isLoading: model.isLoading,
+                trailing: "updated \(TimeText.clock(model.now, now: model.now, calendar: model.calendar))"
+            )
         }
     }
 
     private func header(count: Int) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Peeping Tom").font(.title3.weight(.semibold))
-                Text("watching \(count) jobs").font(.caption).foregroundStyle(.secondary)
+        VStack(spacing: 6) {
+            HStack {
+                Text("Peeping Tom").font(Theme.display(26, .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                gearMenu
             }
-            Spacer()
-            Menu {
-                Button("Refresh") { model.reload() }
-                Toggle("Show Apple's jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
-                Divider()
-                Button("Quit Peeping Tom") { NSApp.terminate(nil) }
-            } label: {
-                Image(systemName: "line.3.horizontal")
+            HStack {
+                Text(count == 1 ? "1 job" : "\(count) jobs")
+                    .foregroundStyle(Theme.ground)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 1)
+                    .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
+                Spacer()
+                HStack(spacing: 7) {
+                    LineIcon.calendar.view
+                    Text(Self.dateLabel(model.now, calendar: model.calendar))
+                }
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Menu")
+            .font(Theme.mono(14, .medium))
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    /// Refresh, Apple's jobs and Quit, until the Settings page replaces this menu.
+    private var gearMenu: some View {
+        Menu {
+            Button("Refresh") { model.reload() }
+            Toggle("Show Apple's jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
+            Divider()
+            Button("Quit Peeping Tom") { NSApp.terminate(nil) }
+        } label: {
+            IconButtonFace { LineIcon.gear.view }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Settings")
+        .accessibilityLabel("Settings")
+    }
+
+    private func list(_ groups: JobGroups) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                upcomingSection("Next up", groups.nextUp, marksNext: true)
+                upcomingSection("Later", groups.later, marksNext: false)
+                section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
+                section("Always on", groups.alwaysOn) { _ in "on" }
+                section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
+                section("On events", groups.onEvents) { _ in "event" }
+                section("Off", groups.disabled) { _ in "off" }
+            }
+            .padding(.top, 10)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 44)
+        }
+        .scrollIndicators(.never)
+        .mask(
+            LinearGradient(
+                stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)],
+                startPoint: .top, endPoint: .bottom)
+        )
     }
 
     @ViewBuilder
@@ -77,146 +120,109 @@ struct PopoverView: View {
         let query = model.searchText.trimmingCharacters(in: .whitespaces)
         VStack(spacing: 6) {
             Text(query.isEmpty ? "Nothing to watch" : "No job matches \u{201C}\(query)\u{201D}")
-                .font(.headline)
+                .font(Theme.display(18))
             Text(
                 query.isEmpty
                     ? "No launch agents, daemons or cron jobs were found."
                     : "Search looks at names, labels and commands."
             )
-            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            .font(Theme.mono(11))
+            .foregroundStyle(Theme.inkMuted)
+            .multilineTextAlignment(.center)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var footer: some View {
-        HStack {
-            Text("Read-only")
-            Spacer()
-            if model.isLoading {
-                ProgressView().controlSize(.mini)
-            }
-            Text("updated \(TimeText.clock(model.now, now: model.now, calendar: model.calendar))")
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
-
     @ViewBuilder
-    private func upcomingSection(_ title: String, _ items: [UpcomingJob]) -> some View {
+    private func upcomingSection(_ title: String, _ items: [UpcomingJob], marksNext: Bool) -> some View {
         if !items.isEmpty {
-            SectionView(title: title, count: items.count) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    JobRowView(
-                        job: item.job,
-                        when: TimeText.clock(item.date, now: model.now, calendar: model.calendar),
-                        why: "\(summary(of: item.job)) · \(TimeText.relative(item.date, now: model.now))",
-                        isNext: title == "Next up" && index == 0
-                    ) { model.selectedJob = item.job }
-                }
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: title, count: items.count)
+                rows(
+                    items.enumerated().map { index, item in
+                        let labels = TimeText.row(item.date, now: model.now, calendar: model.calendar)
+                        let why = "\(Self.reason(item.job)) · \(labels.relative)"
+                        return (item.job, labels.when, why, marksNext && index == 0)
+                    })
             }
         }
     }
 
     @ViewBuilder
-    private func jobSection(_ title: String, _ jobs: [Job], when: @escaping (Job) -> String) -> some View {
+    private func section(_ title: String, _ jobs: [Job], when: (Job) -> String) -> some View {
         if !jobs.isEmpty {
-            SectionView(title: title, count: jobs.count) {
-                ForEach(jobs) { job in
-                    JobRowView(job: job, when: when(job), why: summary(of: job), isNext: false) {
-                        model.selectedJob = job
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: title, count: jobs.count)
+                rows(jobs.map { ($0, when($0), Self.reason($0), false) })
+            }
+        }
+    }
+
+    /// Rows with dotted rules between them; the hovered row's tip lies over the rows below it.
+    private func rows(_ items: [(job: Job, when: String, why: String, isNext: Bool)]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
+                let showsTip = item.job.id == (hoveredJobID.wrappedValue ?? pinnedTipJobID)
+                VStack(spacing: 0) {
+                    if index > 0 { DottedRule() }
+                    Button {
+                        model.selectedJob = item.job
+                    } label: {
+                        JobRow(job: item.job, when: item.when, why: item.why, isNext: item.isNext)
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hoveredJobID.wrappedValue = $0 ? item.job.id : nil }
+                    .accessibilityHint("Shows the job's details")
+                }
+                .overlay(alignment: .bottomLeading) {
+                    // A zero-height anchor on the row's bottom edge, so the tip hangs below the row.
+                    if showsTip, let source = item.job.triggerSource {
+                        Color.clear.frame(height: 0).overlay(alignment: .topLeading) { TriggerTip(text: source) }
                     }
                 }
+                .zIndex(showsTip ? 1 : 0)
             }
         }
     }
 
-    /// The trigger that put the job in its group; the detail view lists them all.
-    private func summary(of job: Job) -> String {
+    /// The trigger that put the job in its group, in lower case for the row; the detail page lists them all.
+    private static func reason(_ job: Job) -> String {
+        let summary: String
         if !job.calendarSchedules.isEmpty {
-            return job.calendarSchedules.map(\.summary).joined(separator: "; ")
+            summary = job.calendarSchedules.map(\.summary).joined(separator: "; ")
+        } else if let seconds = job.intervalSeconds {
+            summary = Trigger.interval(seconds: seconds).summary
+        } else {
+            summary = job.triggers.map(\.summary).joined(separator: "; ")
         }
-        if let seconds = job.intervalSeconds {
-            return Trigger.interval(seconds: seconds).summary
-        }
-        return job.triggers.map(\.summary).joined(separator: "; ")
+        return summary.prefix(1).lowercased() + summary.dropFirst()
+    }
+
+    /// "Sat 13 Dec", in the Gregorian calendar whatever the user's.
+    private static func dateLabel(_ date: Date, calendar: Calendar) -> String {
+        date.formatted(
+            Date.FormatStyle(
+                locale: Locale(identifier: "en_GB"), calendar: Calendar(identifier: .gregorian),
+                timeZone: calendar.timeZone
+            )
+            .weekday(.abbreviated).day(.defaultDigits).month(.abbreviated))
     }
 }
 
-/// A titled group of rows.
-struct SectionView<Content: View>: View {
-    let title: String
-    let count: Int
-    @ViewBuilder let content: Content
+/// How a job's definition starts it, shown under its row on hover: the crontab line or launchd's keys.
+struct TriggerTip: View {
+    let text: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
-                Spacer()
-                Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            .padding(.bottom, 4)
-            Divider()
-            content
-        }
-    }
-}
-
-/// One job: when, name, why, and its live state.
-struct JobRowView: View {
-    let job: Job
-    let when: String
-    let why: String
-    let isNext: Bool
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 8) {
-                Text(when)
-                    .font(.caption.monospacedDigit())
-                    .frame(width: 64, alignment: .leading)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(job.displayName).lineLimit(1)
-                    Text(why).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                StateTagView(job: job)
-            }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 6)
-            .background(isNext ? Color.accentColor.opacity(0.18) : .clear, in: .rect(cornerRadius: 4))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .help(job.label)
-    }
-}
-
-/// A job's live state as shape, word and colour together.
-struct StateTagView: View {
-    let job: Job
-
-    var body: some View {
-        if job.isDisabled {
-            tag("off", symbol: "square", color: .secondary)
-        } else if job.isLoaded == false {
-            tag("not loaded", symbol: "square.dashed", color: .secondary)
-        } else if job.status?.isRunning == true {
-            tag("running", symbol: "square.fill", color: .green)
-        } else if job.lastRunFailed, let status = job.status?.lastExitStatus {
-            tag("exit \(status)", symbol: "exclamationmark.triangle.fill", color: .red)
-        }
-    }
-
-    private func tag(_ word: String, symbol: String, color: Color) -> some View {
-        Label(word, systemImage: symbol)
-            .labelStyle(.titleAndIcon)
-            .font(.caption2)
-            .foregroundStyle(color)
-            .imageScale(.small)
+        Text(text)
+            .font(Theme.mono(12))
+            .lineSpacing(2)
+            .foregroundStyle(Theme.ground)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
+            .allowsHitTesting(false)
     }
 }

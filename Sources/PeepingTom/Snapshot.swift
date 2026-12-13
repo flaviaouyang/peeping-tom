@@ -6,7 +6,7 @@ import SwiftUI
 /// screen and for screenshots that show nothing from this Mac.
 @MainActor
 enum Snapshot {
-    /// Writes `overview.png` and `detail.png` into `directory`.
+    /// Writes `schedule.png`, `cron-hover.png` and `detail.png` into `directory`.
     ///
     /// - Parameter directory: Output folder; created if missing.
     /// - Throws: If the folder or a file cannot be written.
@@ -22,8 +22,11 @@ enum Snapshot {
         _ = NSApplication.shared
         let model = AppModel(loader: { [] })
         model.show(DemoJobs.all, at: now)
-        try render(PopoverView(model: model), to: directory.appending(path: "overview.png"))
-        model.selectedJob = model.jobs.first { $0.label == "com.example.nightly-backup" }
+        try render(PopoverView(model: model), to: directory.appending(path: "schedule.png"))
+        let cronJob = model.jobs.first { $0.source == .cron }
+        try render(
+            PopoverView(model: model, pinnedTipJobID: cronJob?.id), to: directory.appending(path: "cron-hover.png"))
+        model.selectedJob = model.jobs.first { $0.label == "com.example.sync-notes" }
         try render(PopoverView(model: model), to: directory.appending(path: "detail.png"))
     }
 
@@ -48,60 +51,64 @@ enum Snapshot {
     }
 }
 
-/// Invented jobs that cover every group and state.
+/// Invented jobs that cover every group and state; the first six match the approved v3 frames.
 enum DemoJobs {
     static let all: [Job] = [
         Job(
-            label: "com.example.morning-report", source: .userAgent,
-            path: "/Users/you/Library/LaunchAgents/com.example.morning-report.plist",
-            command: ["/usr/local/bin/report", "--morning"],
-            triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [9]))]
+            label: "crontab line 1", source: .cron, command: ["/bin/sh", "-c", "/usr/local/bin/morning-report"],
+            triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [9]))],
+            triggerSource: "0 9 * * * /usr/local/bin/morning-report"
         ),
         Job(
-            label: "com.example.photo-backup", source: .userAgent,
+            label: "com.example.sync-notes", source: .userAgent,
+            path: "/Users/you/Library/LaunchAgents/com.example.sync-notes.plist",
+            command: ["/usr/local/bin/notesync", "--quiet", "/Users/you/Notes"],
+            triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad],
+            status: JobStatus(pid: 4182, lastExitStatus: 0),
+            logPaths: ["/Users/you/Library/Logs/notesync.log"],
+            triggerSource: "StartCalendarInterval · Minute = 15; RunAtLoad = true"
+        ),
+        Job(
+            label: "com.example.photo-library-backup", source: .userAgent,
             command: ["/usr/local/bin/photo-backup"],
-            triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [9], weekdays: [1, 2, 3, 4, 5]))]
+            triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [9]))],
+            triggerSource: "StartCalendarInterval · Hour = 9, Minute = 30"
         ),
         Job(
-            label: "com.example.sync-notes", source: .userAgent, command: ["/usr/local/bin/notes-sync"],
-            triggers: [.calendar(CalendarSchedule(minutes: [15]))], status: JobStatus(pid: 4211, lastExitStatus: 0)
+            label: "crontab line 2", source: .cron, command: ["/bin/sh", "-c", "/usr/local/bin/tidy-downloads"],
+            triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [12]))],
+            triggerSource: "0 12 * * * /usr/local/bin/tidy-downloads"
         ),
         Job(
             label: "com.example.nightly-backup", source: .globalDaemon,
             path: "/Library/LaunchDaemons/com.example.nightly-backup.plist",
             command: ["/usr/local/bin/backup", "--to", "/Volumes/Archive"],
             triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [2]))], status: JobStatus(lastExitStatus: 1),
-            logPaths: ["/Library/Logs/nightly-backup.log"]
-        ),
-        Job(
-            label: "crontab line 2", source: .cron,
-            command: ["/bin/sh", "-c", "/usr/local/bin/tidy-downloads --older-than 30d"],
-            triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [12]))]
+            logPaths: ["/Library/Logs/nightly-backup.log"],
+            triggerSource: "StartCalendarInterval · Hour = 2, Minute = 30"
         ),
         Job(
             label: "com.example.mail-fetcher", source: .userAgent, command: ["/usr/local/bin/fetch-mail"],
-            triggers: [.interval(seconds: 600), .atLoad]
+            triggers: [.interval(seconds: 600)], isLoaded: false, triggerSource: "StartInterval = 600"
         ),
         Job(
             label: "com.example.updater", source: .globalAgent,
             command: ["/Applications/Example.app/Contents/MacOS/updater"],
-            triggers: [.interval(seconds: 3_600)]
+            triggers: [.interval(seconds: 3_600)], triggerSource: "StartInterval = 3600"
         ),
         Job(
             label: "com.example.database", source: .globalDaemon,
             command: ["/usr/local/bin/postgres", "-D", "/usr/local/var/db"],
-            triggers: [.atLoad, .keepAlive], status: JobStatus(pid: 812)
+            triggers: [.atLoad, .keepAlive], status: JobStatus(pid: 812),
+            triggerSource: "RunAtLoad = true; KeepAlive = true"
         ),
         Job(
             label: "com.example.vpn-helper", source: .globalDaemon, command: ["/usr/local/bin/vpn-helper"],
-            triggers: [.keepAlive], isDisabled: true),
-        Job(
-            label: "com.example.old-report", source: .userAgent, command: ["/usr/local/bin/old-report"],
-            triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [7]))], isLoaded: false
+            triggers: [.keepAlive], isDisabled: true, triggerSource: "KeepAlive = true"
         ),
         Job(
             label: "com.example.watch-inbox", source: .userAgent, command: ["/usr/local/bin/sort-inbox"],
-            triggers: [.watchPaths(["/Users/you/Inbox"])]
+            triggers: [.watchPaths(["/Users/you/Inbox"])], triggerSource: "WatchPaths = /Users/you/Inbox"
         ),
     ]
 }
