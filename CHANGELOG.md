@@ -1,12 +1,12 @@
 # Changelog
 
-All notable changes to Peeping Tom. Versions follow [Semantic Versioning](https://semver.org).
+Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
 ## 1.0.0 (unreleased)
 
 The first public release.
 
-- A menu bar schedule of the launchd agents and daemons and cron jobs on your Mac, in the order they run next, with plain-English schedules and their state: running, exit code, off or not loaded.
+- A menu bar schedule of the cron jobs and the launchd agents and daemons on your Mac, in the order they run next, with plain-English schedules and their state: running, exit code, off or not loaded.
 - Job details: the next runs, status and process ID, the schedule as written, the command, the definition file and logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor for a running job, and copy a path or process ID.
 - Search by name, label or command.
 - Light and dark appearance with three palettes each, and a pixel-art reading room whose reader and activity you choose.
