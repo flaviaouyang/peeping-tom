@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/flaviaouyang/peeping-tom/releases/latest"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp; <a href="https://flaviaouyang.github.io/peeping-tom/">Website</a>
   &nbsp;·&nbsp; macOS 15 or later &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a>
 </p>
 
