@@ -77,4 +77,4 @@ The app bundles two typefaces under the SIL Open Font License 1.1, with their li
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The bundled fonts keep their own licence, the SIL Open Font License 1.1 (see Credits).
