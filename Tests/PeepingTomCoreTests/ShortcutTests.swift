@@ -31,6 +31,23 @@ import Testing
         #expect(map.combo(for: .back) == KeyCombo(.escape, .shift))
     }
 
+    @Test func savedBindingsRecordingCouldNotKeepFallBackToDefaults() throws {
+        let saved = Data(
+            #"""
+            {"bindings":["search",{"modifiers":12,"key":{"character":{"_0":"!"}}},
+            "refresh",{"modifiers":8,"key":{"character":{"_0":"v"}}},
+            "next",{"modifiers":0,"key":{"character":{"_0":"j"}}},
+            "open",{"modifiers":8,"key":{"character":{"_0":""}}},
+            "quit",{"modifiers":12,"key":{"character":{"_0":"1"}}}]}
+            """#.utf8)
+        let typable = Set("abcdefghijklmnopqrstuvwxyz0123456789,".map(String.init))
+        let map = try JSONDecoder().decode(ShortcutMap.self, from: saved).keepingRecordable { typable.contains($0) }
+        for action in [ShortcutAction.search, .refresh, .next, .open] {
+            #expect(map.combo(for: action) == ShortcutMap.defaults.combo(for: action))
+        }
+        #expect(map.combo(for: .quit) == KeyCombo(.character("1"), [.shift, .command]))
+    }
+
     @Test func assigningMovesTheBindingAndFindsTheAction() throws {
         var map = ShortcutMap.defaults
         try map.assign(KeyCombo(.character("l"), .command), to: .refresh)

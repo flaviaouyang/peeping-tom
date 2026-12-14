@@ -76,3 +76,26 @@ import Testing
     #expect(model.handle(settings))
     #expect(model.screen == .settings)
 }
+
+@MainActor
+@Test func savedBindingsThatCanNoLongerBeRecordedAreReset() throws {
+    let suite = "com.example.shortcuts.\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: suite) else {
+        Issue.record("Could not create test preferences")
+        return
+    }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    // ⌘V edits the search field, J alone types and a private-use character can't be pressed; ⌘K is fine.
+    let saved = #"""
+        {"bindings":["refresh",{"modifiers":8,"key":{"character":{"_0":"v"}}},
+        "next",{"modifiers":0,"key":{"character":{"_0":"j"}}},
+        "open",{"modifiers":8,"key":{"character":{"_0":"\uF704"}}},
+        "search",{"modifiers":8,"key":{"character":{"_0":"k"}}}]}
+        """#
+    defaults.set(Data(saved.utf8), forKey: "shortcuts")
+    let model = AppModel(loader: { [] }, defaults: defaults)
+    for action in [ShortcutAction.refresh, .next, .open] {
+        #expect(model.shortcuts.combo(for: action) == ShortcutMap.defaults.combo(for: action))
+    }
+    #expect(model.shortcuts.combo(for: .search) == KeyCombo(.character("k"), .command))
+}

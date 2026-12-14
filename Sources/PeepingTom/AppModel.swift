@@ -141,9 +141,10 @@ final class AppModel {
         self.loader = loader
         self.defaults = defaults
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
+        let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =
-            defaults.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode(ShortcutMap.self, from: $0) }
-            ?? .defaults
+            defaults.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode(ShortcutMap.self, from: $0) }?
+            .keepingRecordable { typable.isEmpty || typable.contains($0) } ?? .defaults
         character = defaults.string(forKey: "character").flatMap(SceneCharacter.init) ?? .tom
         activity = defaults.string(forKey: "activity").flatMap(SceneActivity.init) ?? .newspaper
         popoverSize = PopoverSizing.saved(in: defaults)

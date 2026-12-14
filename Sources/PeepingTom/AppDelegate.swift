@@ -113,6 +113,21 @@ extension KeyCombo {
         self.init(.character(text), modifiers)
     }
 
+    /// The lower-case characters the current keyboard layout types without modifiers, asked of every key code
+    /// the way ``init(_:)`` reads a press; empty if the layout can't be read.
+    static func unmodifiedCharacters() -> Set<String> {
+        Set(
+            (0..<128).compactMap { (code: UInt16) -> String? in
+                guard named[code] == nil,
+                    let event = NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+                        keyCode: code)
+                else { return nil }
+                return event.characters(byApplyingModifiers: [])?.lowercased()
+            })
+    }
+
     /// Keys known by their key code, as `Events.h` numbers them.
     private static let named: [UInt16: Key] = [
         126: .up, 125: .down, 123: .left, 124: .right, 36: .returnKey, 76: .returnKey, 53: .escape, 48: .tab,

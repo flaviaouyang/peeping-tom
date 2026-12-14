@@ -173,6 +173,17 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         default: true
         }
     }
+
+    /// Whether recording could keep it today: usable, not one the search field uses, and for a character one the
+    /// keyboard types without modifiers, as key presses are now read (a binding saved as ⇧⌘! can't match).
+    ///
+    /// - Parameter isTypable: Whether the keyboard types a lower-case character without modifiers.
+    /// - Returns: Whether a press can still make it and it would be kept.
+    public func isRecordable(isTypable: (String) -> Bool) -> Bool {
+        guard isUsable, !editsSearchField else { return false }
+        guard case .character(let text) = key else { return true }
+        return !text.unicodeScalars.contains { (0xF700...0xF8FF).contains($0.value) } && isTypable(text)
+    }
 }
 
 /// Why a combination can't be assigned.
@@ -338,6 +349,15 @@ public struct ShortcutMap: Codable, Equatable, Sendable {
     /// - Returns: The action bound to it.
     public func action(for combo: KeyCombo) -> ShortcutAction? {
         ShortcutAction.allCases.first { self.combo(for: $0) == combo }
+    }
+
+    /// The map with every binding recording couldn't keep today put back to its action's default, for maps
+    /// saved by earlier versions.
+    ///
+    /// - Parameter isTypable: Whether the keyboard types a lower-case character without modifiers.
+    /// - Returns: The cleaned map.
+    public func keepingRecordable(isTypable: (String) -> Bool) -> ShortcutMap {
+        ShortcutMap(bindings: bindings.filter { $0.value.isRecordable(isTypable: isTypable) })
     }
 
     /// Binds a combination to an action, unless it can't be used or another action has it.
