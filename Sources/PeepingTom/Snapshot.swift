@@ -77,7 +77,7 @@ enum Snapshot {
         try render(PopoverView(model: model), to: directory.appending(path: "shortcut-conflict.png"))
     }
 
-    /// Writes the schedule with a row under the pointer, with and without its source, then with rows picked with
+    /// Writes the schedule with a row under the pointer, with and without its source (also by night), then with rows picked with
     /// the arrow keys: the next job, a running job, and one that had to scroll into view in the smallest popover,
     /// before and after the list is rebuilt; last, a source too long for either side of its row.
     private static func writeRowStates(model: AppModel, to directory: URL) throws {
@@ -85,8 +85,15 @@ enum Snapshot {
         var hovered = RowFocus()
         hovered.hover(syncNotes, pointerAt: .zero)
         // Hovered once the list is laid out, since its first layout counts as a scroll, which dismisses hover.
-        for (name, showsSource) in [("hover.png", false), ("hover-source.png", true)] {
-            try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name)) {
+        let dark = NSAppearance(named: .darkAqua)
+        for (name, showsSource, appearance) in [
+            ("hover.png", false, NSAppearance(named: .aqua)), ("hover-source.png", true, NSAppearance(named: .aqua)),
+            ("hover-source-night.png", true, dark),
+        ] {
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name),
+                appearance: appearance
+            ) {
                 model.rowFocus = hovered
                 if showsSource { model.sourceTipJobID = syncNotes }
             }
@@ -95,6 +102,10 @@ enum Snapshot {
             model.perform(.next)
             try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))
         }
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()),
+            to: directory.appending(path: "focus-running-night.png"),
+            appearance: dark)
         model.popoverSize = CGSize(width: 360, height: 440)
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "focus-scrolled.png"),
