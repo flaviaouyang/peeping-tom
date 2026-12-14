@@ -16,7 +16,7 @@ public struct JobOverview: Hashable, Sendable {
 
     /// The next run, or the configured schedule of a job that won't run.
     public var schedule: Figure
-    /// Off, not loaded, running, scheduled (cron, which keeps no state) or idle.
+    /// Running (noting a disabled job's state), off, not loaded, scheduled (cron, which keeps no state) or idle.
     public var status: Figure
     /// Whether the status's detail reports a failed last run.
     public var showsFailure: Bool
@@ -36,12 +36,13 @@ public struct JobOverview: Hashable, Sendable {
         lastRun = Self.lastRun(job)
         schedule = job.isOff ? Self.configured(job) : Self.next(job, now: now, calendar: calendar)
         showsFailure = false
-        if job.isDisabled {
+        // A job disabled while running still runs now; it just won't start again.
+        if job.status?.isRunning == true {
+            status = Figure(caption: "Status", value: "Running", detail: job.isDisabled ? "Disabled in launchd" : "")
+        } else if job.isDisabled {
             status = Figure(caption: "Status", value: "Off", detail: "Disabled in launchd")
         } else if job.isLoaded == false {
             status = Figure(caption: "Status", value: "Not loaded", detail: "Won\u{2019}t run")
-        } else if job.status?.isRunning == true {
-            status = Figure(caption: "Status", value: "Running", detail: "")
         } else if job.source == .cron {
             status = Figure(caption: "Status", value: "Scheduled", detail: "Cron keeps no run state")
         } else {

@@ -40,6 +40,12 @@ import Testing
         #expect(!result.showsFailure)
     }
 
+    @Test func aJobDisabledWhileRunningStillRuns() {
+        let result = overview(job([.calendar(hourly)], disabled: true, status: JobStatus(pid: 4182)))
+        #expect(result.status == .init(caption: "Status", value: "Running", detail: "Disabled in launchd"))
+        #expect(result.schedule.caption == "Schedule")
+    }
+
     @Test func aJobNotLoadedWontRun() {
         let result = overview(job([.calendar(hourly)], loaded: false))
         #expect(result.schedule == .init(caption: "Schedule", value: "Hourly", detail: "At :15"))

@@ -102,6 +102,10 @@ struct JobDetailView: View {
                     .buttonStyle(.plain)
                     .help("Copy process ID")
                     .accessibilityLabel("Copy process ID \(pid)")
+                    // A job disabled while it runs says so under its process.
+                    if !overview.status.detail.isEmpty {
+                        Text(overview.status.detail).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
+                    }
                 } else if overview.showsFailure {
                     HStack(spacing: 4) {
                         DialIcon.failed.view
