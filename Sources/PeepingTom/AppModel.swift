@@ -209,11 +209,15 @@ final class AppModel {
         }
     }
 
-    /// Handles a key press: records it when a shortcut is being recorded, otherwise runs its action.
+    /// Handles a key press: records it when a shortcut is being recorded, otherwise runs its action. A held key's
+    /// repeats are swallowed unless its action moves through the schedule.
     ///
-    /// - Parameter combo: The pressed combination.
+    /// - Parameters:
+    ///   - combo: The pressed combination.
+    ///   - isRepeat: Whether the press is the key repeating while held.
     /// - Returns: Whether the press was used.
-    func handle(_ combo: KeyCombo) -> Bool {
+    func handle(_ combo: KeyCombo, isRepeat: Bool = false) -> Bool {
+        if isRepeat, recordingAction != nil { return true }
         if let action = recordingAction {
             // Esc alone always cancels, so the keyboard can leave recording.
             if combo == KeyCombo(.escape) {
@@ -231,7 +235,7 @@ final class AppModel {
             return true
         }
         guard let action = shortcuts.action(for: combo) else { return false }
-        perform(action)
+        if !isRepeat || action.repeatsWhileHeld { perform(action) }
         return true
     }
 

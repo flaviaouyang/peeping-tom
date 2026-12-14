@@ -90,6 +90,10 @@ import Testing
         }
     }
 
+    @Test func onlyMovingThroughTheScheduleRepeatsWhileHeld() {
+        #expect(ShortcutAction.allCases.filter(\.repeatsWhileHeld) == [.previous, .next])
+    }
+
     @Test func reassigningAnActionItsOwnComboIsFine() throws {
         var map = ShortcutMap.defaults
         try map.assign(KeyCombo(.escape), to: .back)

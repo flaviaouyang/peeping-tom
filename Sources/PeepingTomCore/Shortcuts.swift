@@ -17,6 +17,10 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         case .quit: "Quit Peeping Tom"
         }
     }
+
+    /// Whether holding its keys runs it again and again: only moving through the schedule does. Any other action
+    /// runs once per press, so keys just recorded can't fire as they are held.
+    public var repeatsWhileHeld: Bool { self == .previous || self == .next }
 }
 
 /// A key with its modifiers, such as ⌘R or ↑.

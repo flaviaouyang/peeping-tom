@@ -46,3 +46,33 @@ import Testing
     model.recordingAction = nil
     #expect(model.shortcutHint == .intro)
 }
+
+@MainActor
+@Test func heldKeysRepeatOnlyToMoveThroughTheSchedule() {
+    let suite = "com.example.shortcuts.\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: suite) else {
+        Issue.record("Could not create test preferences")
+        return
+    }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = AppModel(loader: { [] }, defaults: defaults)
+    model.show(DemoJobs.all, at: Date())
+
+    // The press that records a shortcut, held: its repeats neither record again nor run the new action.
+    let settings = KeyCombo(.character("k"), .command)
+    model.recordingAction = .settings
+    #expect(model.handle(settings))
+    #expect(model.handle(settings, isRepeat: true))
+    #expect(model.screen == .schedule)
+    #expect(model.shortcutHint == .saved(settings, for: .settings))
+
+    #expect(model.handle(KeyCombo(.down)))
+    let first = model.keyboardRow
+    #expect(first != nil)
+    #expect(model.handle(KeyCombo(.down), isRepeat: true))
+    #expect(model.keyboardRow != first)
+
+    #expect(!model.handle(KeyCombo(.character("x")), isRepeat: true))
+    #expect(model.handle(settings))
+    #expect(model.screen == .settings)
+}

@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.contentViewController?.view.window?.makeKey()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let combo = KeyCombo(event) else { return event }
-            return self.model.handle(combo) ? nil : event
+            return self.model.handle(combo, isRepeat: event.isARepeat) ? nil : event
         }
     }
 
