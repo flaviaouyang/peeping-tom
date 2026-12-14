@@ -33,7 +33,8 @@ struct AppearanceView: View {
             }
             .scrollIndicators(.never)
         }
-        // A new palette redraws the whole popover with fresh state, so focus is put back where it was.
+        // A new palette redraws the whole popover with fresh state, so keyboard focus is put back where it was;
+        // a click with no keyboard focus restores none.
         .onAppear { focus = model.appearanceFocus }
         .onChange(of: focus) { _, control in
             if let control { model.appearanceFocus = control }
@@ -51,7 +52,7 @@ struct AppearanceView: View {
             ForEach(AppearanceMode.allCases, id: \.self) { mode in
                 let isChosen = model.appearance.mode == mode
                 Button {
-                    model.appearanceFocus = .mode(mode)
+                    model.appearanceFocus = focus
                     model.appearance.mode = mode
                 } label: {
                     Text(mode.title)
@@ -81,7 +82,7 @@ struct AppearanceView: View {
             VStack(spacing: 0) {
                 ForEach(PaletteID.all(isNight: isNight), id: \.self) { id in
                     PaletteRow(id: id, isChosen: choice.wrappedValue == id) {
-                        model.appearanceFocus = .palette(id)
+                        model.appearanceFocus = focus
                         choice.wrappedValue = id
                     }
                     .focusRing(focus == .palette(id))

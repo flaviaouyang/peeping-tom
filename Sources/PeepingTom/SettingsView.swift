@@ -72,7 +72,6 @@ struct SettingsView: View {
                             DialIcon.chevron.view
                         }
                     }
-                    .accessibilityValue(model.appearance.mode.title)
                     line {
                         Toggle("Show Apple\u{2019}s jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
                             .toggleStyle(InkSwitchStyle())
