@@ -34,3 +34,28 @@ import Testing
     #expect(edge.resized(start, by: CGSize(width: 900, height: 500)) == CGSize(width: 360, height: 440))
     #expect(edge.resized(start, by: CGSize(width: -900, height: -500)) == CGSize(width: 968, height: 868))
 }
+
+@Test func savedSizeFallsBack() {
+    let suite = "com.example.resize.\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: suite) else {
+        Issue.record("Could not create test preferences")
+        return
+    }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    for bad: [Double] in [[500], [0, 600], [.nan, 600], [500, 600, 700]] {
+        defaults.set(bad, forKey: "popoverSize")
+        #expect(PopoverSizing.saved(in: defaults) == PopoverSizing.initial)
+    }
+    defaults.set("small", forKey: "popoverSize")
+    #expect(PopoverSizing.saved(in: defaults) == PopoverSizing.minimum)
+    defaults.set("medium", forKey: "popoverSize")
+    #expect(PopoverSizing.saved(in: defaults) == PopoverSizing.initial)
+}
+
+@Test func fitWithoutOrOnSmallScreens() {
+    let unknown = PopoverSizing()
+    #expect(unknown.fit(CGSize(width: 500.4, height: 700)) == CGSize(width: 500, height: 700))
+    #expect(unknown.resized(PopoverSizing.initial, by: CGSize(width: 40, height: -40)).height == 580)
+    let narrow = PopoverSizing(anchor: 150, screen: CGRect(x: 0, y: 0, width: 300, height: 400))
+    #expect(narrow.fit(CGSize(width: 900, height: 900)) == PopoverSizing.minimum)
+}

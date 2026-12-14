@@ -37,14 +37,22 @@ final class AppModel {
         didSet { defaults.set(activity.rawValue, forKey: "activity") }
     }
 
+    /// The popover's size as shown; saved across launches by ``savePopoverSize()``.
     var popoverSize: CGSize
+    /// Where the popover opens, which bounds its size and places the grip.
     var sizing = PopoverSizing()
 
+    /// Fits the saved size to the screen the popover is about to open on, without overwriting the saved size.
+    ///
+    /// - Parameters:
+    ///   - anchor: Horizontal centre of the status item, in screen coordinates.
+    ///   - screen: Visible frame of that screen.
     func preparePopover(anchor: CGFloat, screen: CGRect) {
         sizing = PopoverSizing(anchor: anchor, screen: screen)
         popoverSize = sizing.fit(PopoverSizing.saved(in: defaults))
     }
 
+    /// Remembers the current size for later launches.
     func savePopoverSize() {
         defaults.set([popoverSize.width, popoverSize.height], forKey: "popoverSize")
     }

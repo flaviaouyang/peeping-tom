@@ -23,7 +23,7 @@ struct PopoverView: View {
             }
         }
         .frame(width: model.popoverSize.width, height: model.popoverSize.height)
-        .overlay(alignment: model.sizing.left ? .bottomLeading : .bottomTrailing) {
+        .overlay(alignment: model.sizing.gripOnLeft ? .bottomLeading : .bottomTrailing) {
             ResizeGrip(model: model)
         }
         .background(Theme.ground)

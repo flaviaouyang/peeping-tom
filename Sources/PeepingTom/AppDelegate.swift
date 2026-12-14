@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         // A transient popover closes on the click that reaches this button; don't reopen it.
         guard Date().timeIntervalSince(lastClosed) > 0.3 else { return }
-        if let window = button.window, let screen = window.screen {
+        if let window = button.window, let screen = window.screen ?? NSScreen.main {
             let anchor = window.convertToScreen(button.convert(button.bounds, to: nil)).midX
             model.preparePopover(anchor: anchor, screen: screen.visibleFrame)
         }
