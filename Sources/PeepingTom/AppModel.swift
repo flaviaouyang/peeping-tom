@@ -131,7 +131,12 @@ final class AppModel {
     /// The popover's pages besides a job's details.
     enum Screen { case schedule, settings, shortcuts, appearance }
 
-    let calendar = Calendar.current
+    /// The Gregorian calendar in the Mac's time zone, following a change of zone while the app runs.
+    let calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        return calendar
+    }()
     private let loader: @Sendable () -> [Job]
     private let defaults: UserDefaults
     private var ticker: Task<Void, Never>?
