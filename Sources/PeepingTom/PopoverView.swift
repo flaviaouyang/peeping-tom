@@ -40,7 +40,7 @@ struct ScheduleView: View {
     var sceneMoment: SceneMoment?
     /// Where the list is scrolled; set to bring the keyboard's row into view.
     private let scroll = State(initialValue: ScrollPosition(edge: .top))
-    /// Row frames and scroll geometry, kept out of observation so scrolling doesn't redraw the list.
+    /// Row frames and scroll geometry; the list's body never reads them, so scrolling doesn't redraw it.
     private let layout = State(initialValue: ListLayout())
     @AccessibilityFocusState private var spokenRow: String?
 
@@ -325,13 +325,15 @@ private struct SourceTipOverlay: View {
     }
 }
 
-/// Where the schedule's rows sit in the scrolled content, and how far it is scrolled. A reference type held in
-/// view state, so recording them never redraws the list.
+/// Where the schedule's rows sit in the scrolled content, and how far it is scrolled. Held in view state and read
+/// only by callbacks and the source tip, so recording them redraws at most the tip, and only while it shows: a
+/// tip that appears before the rows are measured, as when the list is rebuilt, then still finds its row.
+@Observable
 private final class ListLayout {
     var rows: [String: CGRect] = [:]
     var geometry: ScrollGeometry?
     /// A row to bring into view once its frame and the list's geometry are known.
-    var pendingRow: String?
+    @ObservationIgnored var pendingRow: String?
 }
 
 /// Places one tip at a row's leading edge, below the row or, near the bottom of the list, above it; a tip too
