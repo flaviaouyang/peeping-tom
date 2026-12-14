@@ -26,6 +26,8 @@ enum Snapshot {
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AppModel(loader: { [] }, defaults: defaults)
+        // A stand-in login item, so Settings shows its switch without touching the system's.
+        model.loginItem = LoginItem(isEnabled: { false }, setEnabled: { _ in })
         // The demo logs aren't on this Mac; show them as there, as the approved frames do.
         model.readableLogs = DemoJobs.logs
         model.show(DemoJobs.all, at: now)
