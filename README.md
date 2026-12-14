@@ -1,10 +1,19 @@
 # Peeping Tom
 
-A small macOS menu bar app that shows what your Mac runs in the background and when: launchd agents and daemons, and cron jobs, laid out on a timeline of what fires next.
+Peeping Tom is a macOS menu bar app that shows what your Mac runs in the background and when: launchd agents and daemons, and cron jobs, laid out on a timeline of what fires next.
 
-It only looks. It never creates, edits, loads, unloads or starts a job.
+It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
-Status: early work in progress.
+<p>
+  <img src="docs/screenshots/schedule-indigo-light.png" width="360" alt="The schedule in the Indigo light palette: the reading-room scene above a search field and the jobs that run next, with times, schedules and states">
+  <img src="docs/screenshots/schedule-press-dark.png" width="360" alt="The same schedule at night in the Press dark palette, with a lamp lit beside the reader">
+</p>
+<p>
+  <img src="docs/screenshots/job-details-pine-light.png" width="360" alt="Details of a running job in the Pine light palette: next run, status and process ID, schedule, command, definition file and log">
+  <img src="docs/screenshots/appearance.png" width="360" alt="The Appearance page: System, Light or Dark, and a choice of three light and three dark palettes">
+</p>
+
+The screenshots show invented jobs (`com.example.*`), rendered by the app's snapshot mode.
 
 ## What it reads
 
@@ -16,19 +25,55 @@ Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval
 
 Login items and background items registered with the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered yet.
 
-## Build and run
+## Features
 
-Needs macOS 15 or later and the Swift 6 toolchain (the Xcode Command Line Tools are enough).
+- A schedule of what runs next, with each job's time, plain-English schedule and state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, on events, and off.
+- Job details: next and following runs, status and process ID, the schedule as written in the plist or crontab, the command, the definition file and its logs. From there you can reveal the file in Finder, open a log in Console, start Activity Monitor for a running job, and copy a path or process ID.
+- Search by name, label or command.
+- Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
+- A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
+- Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting. Each can be changed in Settings.
+- A popover you can resize by dragging its corner; it remembers the size.
+
+Jobs are read when you open the popover and once a minute while it stays open.
+
+## Requirements
+
+macOS 15 or later. Building needs the Swift 6 toolchain; the Xcode Command Line Tools are enough.
+
+## Install
+
+There are no prebuilt, signed builds yet. Build it from source as below.
+
+## Build from source
+
+```sh
+git clone https://github.com/flaviaouyang/peeping-tom.git
+cd peeping-tom
+./scripts/bundle.sh           # builds build/PeepingTom.app, signed ad hoc
+open build/PeepingTom.app
+```
+
+To keep it, move `build/PeepingTom.app` to `/Applications`.
+
+Other commands:
 
 ```sh
 ./scripts/check.sh            # format lint, build, tests
-swift run ptom                # command-line listing of the next 24 hours
-./scripts/bundle.sh           # builds build/PeepingTom.app
-open build/PeepingTom.app
-.build/debug/PeepingTom --snapshot /tmp/peeping-tom   # renders the popover with invented jobs to PNG
+swift run ptom                # command-line listing of the next 24 hours (--hours N, --all)
+.build/debug/PeepingTom --snapshot /tmp/peeping-tom   # renders the popover with invented jobs to PNG files
 ```
 
-Click the menu bar icon to see what runs next, then every other job by how it starts (on an interval, always on, at login or boot, on events, and off: disabled or not loaded). Click a job for its schedule, next runs, command, plist and logs. Apple's own jobs are hidden until you turn them on in the menu.
+## Privacy
+
+Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks that each job's log files exist without reading them. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences.
+
+## Credits
+
+The app bundles two typefaces under the SIL Open Font License 1.1, with their licence texts in `Sources/PeepingTom/Fonts`:
+
+- [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) by the Cormorant Project Authors
+- [IBM Plex Mono](https://github.com/IBM/plex) by IBM Corp.
 
 ## Licence
 
