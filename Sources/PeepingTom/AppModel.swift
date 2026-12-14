@@ -191,8 +191,8 @@ final class AppModel {
     /// The jobs' log files that can be opened, checked off the main thread with each load; snapshots set it.
     var readableLogs: Set<String> = []
 
-    /// Home folders macOS guards with a privacy prompt; logs there are offered without probing them, so opening the
-    /// popover never raises the prompt.
+    /// Home folders macOS guards with a privacy prompt; logs there are offered without probing them, so loading jobs
+    /// doesn't raise the prompt for those folders.
     nonisolated private static let guardedFolders = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents"]
         .map { FileManager.default.homeDirectoryForCurrentUser.appending(path: $0).path + "/" }
 
