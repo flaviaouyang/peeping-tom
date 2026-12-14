@@ -56,6 +56,8 @@ struct JobDetailView: View {
                     }
                 }
                 .padding(.horizontal, 12)
+                // With the last file's own 10 pt, about 18 pt above the footer, as the approved frame leaves.
+                .padding(.bottom, 8)
             }
             .scrollIndicators(.never)
             PopoverFooter(
