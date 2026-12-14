@@ -6,10 +6,10 @@ It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
 <p>
   <img src="docs/screenshots/schedule-indigo-light.png" width="360" alt="The schedule in the Indigo light palette: the reading-room scene above a search field and the jobs that run next, with times, schedules and states">
-  <img src="docs/screenshots/schedule-press-dark.png" width="360" alt="The same schedule at night in the Press dark palette, with a lamp lit beside the reader">
+  <img src="docs/screenshots/schedule-indigo-dark.png" width="360" alt="The same schedule at night in the Indigo dark palette, with a lamp lit beside the reader">
 </p>
 <p>
-  <img src="docs/screenshots/job-details-pine-light.png" width="360" alt="Details of a running job in the Pine light palette: next run, status and process ID, schedule, command, definition file and log">
+  <img src="docs/screenshots/job-details-indigo-light.png" width="360" alt="Details of a running job in the Indigo light palette: next run, status and process ID, schedule, command, definition file and log">
   <img src="docs/screenshots/appearance.png" width="360" alt="The Appearance page: System, Light or Dark, and a choice of three light and three dark palettes">
 </p>
 
