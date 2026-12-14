@@ -4,12 +4,6 @@ import PeepingTomCore
 import SwiftUI
 import Synchronization
 
-/// The palettes chosen for each appearance: one for light (day), one for dark (night).
-struct PaletteChoice: Hashable, Sendable {
-    var light = PaletteID.indigoDay
-    var dark = PaletteID.pressNight
-}
-
 /// Holds the palette choice for views to observe; every ``Theme`` colour reads it when it resolves.
 @MainActor
 @Observable
@@ -62,17 +56,39 @@ enum Theme {
     /// The sky in the scene's window.
     static let sky = color(\.sky)
 
+    /// The reader's ink laid over the reader's paper, as the night scene dims its lines and fades its glow.
+    ///
+    /// - Parameter share: How much ink, from 0 to 1.
+    /// - Returns: A colour that resolves in the chosen palette, rounded per sRGB channel as the design mixes it.
+    static func readerMix(_ share: Double) -> Color {
+        color { Palette.mix($0.readerInk, over: $0.readerPaper, share: share) }
+    }
+
+    /// One fixed colour, the same in either appearance; for showing a palette that isn't in use.
+    ///
+    /// - Parameter rgb: A 24-bit RGB value such as `0x2230C8`.
+    /// - Returns: The colour in sRGB.
+    static func fixed(_ rgb: UInt32) -> Color { Color(nsColor: nsColor(rgb)) }
+
     /// A colour that takes one role from the chosen light or dark palette, by the appearance it is resolved in.
     private static func color(_ role: KeyPath<Palette, UInt32> & Sendable) -> Color {
+        color { $0[keyPath: role] }
+    }
+
+    /// A colour computed from the chosen light or dark palette, by the appearance it is resolved in.
+    private static func color(_ value: @escaping @Sendable (Palette) -> UInt32) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
                 let choice = resolvedChoice.withLock { $0 }
                 let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                let rgb = (isDark ? choice.dark : choice.light).palette[keyPath: role]
-                return NSColor(
-                    srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
-                    blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+                return nsColor(value((isDark ? choice.dark : choice.light).palette))
             })
+    }
+
+    private static func nsColor(_ rgb: UInt32) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
     /// Corner radius of fields and buttons.
