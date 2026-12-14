@@ -61,7 +61,7 @@ Other commands:
 ```sh
 ./scripts/check.sh            # format lint, build, tests
 swift run ptom                # command-line listing of the next 24 hours (--hours N, --all)
-.build/debug/PeepingTom --snapshot /tmp/peeping-tom   # renders the popover with invented jobs to PNG files
+swift run PeepingTom --snapshot /tmp/peeping-tom   # renders the popover with invented jobs to PNG files
 ```
 
 ## Privacy
