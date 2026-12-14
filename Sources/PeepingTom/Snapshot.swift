@@ -35,11 +35,7 @@ enum Snapshot {
         try render(
             ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
             size: CGSize(width: 334, height: 110))
-        for name in ["focus-next.png", "focus-running.png"] {
-            model.perform(.next)
-            try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))
-        }
-        model.rowFocus = RowFocus()
+        try writeRowStates(model: model, to: directory)
         model.searchText = "vpn"
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "off.png"))
         model.searchText = ""
@@ -79,6 +75,32 @@ enum Snapshot {
         try render(PopoverView(model: model), to: directory.appending(path: "record-shortcut.png"))
         _ = model.handle(KeyCombo(.character("f"), .command))
         try render(PopoverView(model: model), to: directory.appending(path: "shortcut-conflict.png"))
+    }
+
+    /// Writes the schedule with a row under the pointer, with and without its source, then with rows picked with
+    /// the arrow keys: the next job, a running job, and one that had to scroll into view in the smallest popover.
+    private static func writeRowStates(model: AppModel, to directory: URL) throws {
+        let syncNotes = model.jobs.first { $0.label == "com.example.sync-notes" }?.id
+        var hovered = RowFocus()
+        hovered.hover(syncNotes, pointerAt: .zero)
+        model.rowFocus = hovered
+        try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "hover.png"))
+        model.sourceTipJobID = syncNotes
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "hover-source.png"))
+        for name in ["focus-next.png", "focus-running.png"] {
+            model.perform(.next)
+            try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))
+        }
+        model.popoverSize = CGSize(width: 360, height: 440)
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "focus-scrolled.png"),
+            size: model.popoverSize
+        ) {
+            for _ in 0..<4 { model.perform(.next) }
+        }
+        model.popoverSize = PopoverSizing.initial
+        model.rowFocus = RowFocus()
     }
 
     /// Writes the schedule and the running job in each of the six palettes, in the appearance each is for.
@@ -176,9 +198,10 @@ enum Snapshot {
     ///   - url: The file to write.
     ///   - size: The view's size in points.
     ///   - appearance: Light or dark; light unless given, whatever this Mac uses.
+    ///   - change: Run once the view is on screen, for what only reacts to a change, such as scrolling.
     private static func render(
         _ view: some View, to url: URL, size: CGSize = CGSize(width: 360, height: 540),
-        appearance: NSAppearance? = NSAppearance(named: .aqua)
+        appearance: NSAppearance? = NSAppearance(named: .aqua), after change: (() -> Void)? = nil
     ) throws {
         let host = NSHostingView(rootView: view)
         host.frame = NSRect(origin: .zero, size: size)
@@ -188,6 +211,10 @@ enum Snapshot {
         window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
         window.orderBack(nil)
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        if let change {
+            change()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
         host.layoutSubtreeIfNeeded()
         guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
             throw CocoaError(.fileWriteUnknown)
