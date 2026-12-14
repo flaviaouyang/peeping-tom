@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private var lastClosed = Date.distantPast
     private var keyMonitor: Any?
+    private var systemAppearance: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         popover.behavior = .transient
@@ -20,9 +21,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.contentViewController = content
 
         model.closePopover = { [weak self] in self?.popover.performClose(nil) }
-        // Only the popover takes the override: the status item keeps following the menu bar.
-        model.applyAppearanceMode = { [weak self] mode in self?.popover.appearance = mode.appearance }
-        popover.appearance = model.appearance.mode.appearance
+        // Only the popover takes the appearance: the status item keeps following the menu bar.
+        model.applyAppearanceMode = { [weak self] _ in self?.applyAppearance() }
+        applyAppearance()
+        // AppKit changes the app's appearance on the main thread, so the popover follows in the same pass.
+        systemAppearance = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.applyAppearance() }
+        }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         // A fixed name lets macOS remember where the icon was dragged, so menu bar managers such as Hidden Bar
@@ -32,6 +37,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         statusItem = item
+    }
+
+    /// Gives the popover the chosen appearance. System mode takes the app's, which is macOS's own setting: left
+    /// unset, the popover would take the menu bar's, which can be dark over a dark wallpaper in light mode.
+    private func applyAppearance() {
+        let system = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) ?? .aqua
+        popover.appearance = model.appearance.mode.appearance ?? NSAppearance(named: system)
     }
 
     @objc private func togglePopover() {
@@ -66,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 }
 
 extension AppearanceMode {
-    /// The AppKit appearance for the mode: `nil` follows macOS, including changes while the popover is open.
+    /// The AppKit appearance the mode forces, or `nil` for System, which follows macOS's own setting.
     var appearance: NSAppearance? {
         switch self {
         case .system: nil
