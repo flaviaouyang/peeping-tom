@@ -10,12 +10,26 @@ struct PathShape: Shape {
         let scale = CGAffineTransform(translationX: rect.minX, y: rect.minY)
             .scaledBy(x: rect.width / viewBox.width, y: rect.height / viewBox.height)
             .translatedBy(x: -viewBox.minX, y: -viewBox.minY)
-        var path = Path()
-        for subpath in PathData.subpaths(data) ?? [] {
-            path.addLines(subpath.points)
-            if subpath.isClosed { path.closeSubpath() }
+        return Path(svg: data).applying(scale)
+    }
+}
+
+extension Path {
+    /// A path from SVG path data, in the data's own coordinates; empty if the data can't be read.
+    ///
+    /// - Parameter data: The `d` attribute of an SVG path.
+    init(svg data: String) {
+        self.init()
+        for element in PathData.elements(data) ?? [] {
+            switch element {
+            case .move(let point): move(to: point)
+            case .line(let point): addLine(to: point)
+            case .quadCurve(let point, let control): addQuadCurve(to: point, control: control)
+            case .curve(let point, let control1, let control2):
+                addCurve(to: point, control1: control1, control2: control2)
+            case .closeSubpath: closeSubpath()
+            }
         }
-        return path.applying(scale)
     }
 }
 
