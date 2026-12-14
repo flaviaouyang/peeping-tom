@@ -24,6 +24,7 @@ import Testing
             PathLines.lines("~/Logs/a-very-long-file-name.log", columns: 12)
                 == ["~/Logs/", "a-very-long-", "file-name.lo", "g"])
         #expect(PathLines.lines("no-folder-here", columns: 5) == ["no-fo", "lder-", "here"])
+        #expect(PathLines.lines("/root-file.log", columns: 6) == ["/root-", "file.l", "og"])
     }
 
     @Test func linesJoinToThePath() {

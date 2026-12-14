@@ -4,7 +4,7 @@ import Foundation
 public enum PathLines {
     /// Splits a path into lines: whole if it fits, else its folder, then the file's name. A folder too long for
     /// a line breaks after a separator; a folder part or name too long for a line alone is cut by characters,
-    /// never at a hyphen.
+    /// never at a hyphen, as is a path at the root.
     ///
     /// - Parameters:
     ///   - path: The path as shown, such as `~/Library/LaunchAgents/com.example.sync-notes.plist`.
@@ -17,6 +17,8 @@ public enum PathLines {
         guard columns > 0, path.count > columns else { return [path] }
         let folder = path.lastIndex(of: "/").map { path[...$0] } ?? ""
         let name = path[folder.endIndex...]
+        // A file at the root would leave "/" alone on a line.
+        guard folder.count > 1 else { return chunks(path[...], columns: columns) }
         return fill(parts(of: folder), columns: columns) + chunks(name, columns: columns)
     }
 
