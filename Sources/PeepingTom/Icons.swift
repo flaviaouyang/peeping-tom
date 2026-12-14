@@ -23,7 +23,7 @@ extension Path {
 
 /// The Dial icons from the approved frames, drawn at their design size in points, where one view box unit is one
 /// point, with the design's stroke widths and round caps and joins.
-enum DialIcon {
+enum DialIcon: CaseIterable {
     case settings, calendar, back, search, clear, copy, open, chevron, spinner
     /// State marks: a filled dot, a triangle, a ring and four corners.
     case running, failed, off, notLoaded
@@ -69,8 +69,13 @@ enum DialIcon {
         }
     }
 
+    /// Every icon's outline, parsed and stroked once.
+    private static let outlines = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.makeOutline()) })
+
     /// The outline in view box coordinates, stroked if the icon has a stroke width.
-    private var outline: Path {
+    private var outline: Path { Self.outlines[self] ?? makeOutline() }
+
+    private func makeOutline() -> Path {
         let spec = spec
         let path = Path(svg: spec.data)
         guard let stroke = spec.stroke else { return path }
