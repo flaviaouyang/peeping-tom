@@ -39,11 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem = item
     }
 
-    /// Gives the popover the chosen appearance. System mode takes the app's, which is macOS's own setting: left
-    /// unset, the popover would take the menu bar's, which can be dark over a dark wallpaper in light mode.
+    /// Gives the popover the chosen appearance. System mode takes the app's, which is macOS's own setting with
+    /// any Increase Contrast variant: left unset, the popover would take the menu bar's, which can be dark over a
+    /// dark wallpaper in light mode.
     private func applyAppearance() {
-        let system = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) ?? .aqua
-        popover.appearance = model.appearance.mode.appearance ?? NSAppearance(named: system)
+        popover.appearance = model.appearance.mode.appearance ?? NSApp.effectiveAppearance
     }
 
     @objc private func togglePopover() {
