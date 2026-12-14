@@ -9,11 +9,11 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 
 ## Layout
 
-- `Sources/PeepingTomCore/`: everything testable. Plist parsing (`LaunchdPlist`), cron parsing (`Crontab`), the shared schedule model and next-fire search (`CalendarSchedule`), `launchctl` output parsers (`Launchctl`), discovery (`JobCatalog`), the timeline (`Timeline`), plain-English summaries (`Describe.swift`), time labels (`TimeText`), app-local shortcuts (`Shortcuts`), SVG path data with curves and arcs for the Dial icons (`PathData`), the six approved palettes and a WCAG contrast check (`Palette`).
-- `Sources/PeepingTom/`: the menu bar app (AppKit status item with a SwiftUI popover). Keep it thin. `Theme.swift` holds every colour and font (colours resolve from the chosen light or dark palette by appearance); `Icons.swift` the Dial icons, drawn from the frames' SVG paths; `Fonts/` the bundled OFL fonts.
-- `Sources/PeepingTom/SceneArt/scene.json`: the reading-room art as colour-role grids, generated from the approved Doop frames by `dev/designs/build-spec/scene-art.cjs` (git-ignored, needs Chrome). Never edit or draw it by hand; regenerate it.
+- `Sources/PeepingTomCore/`: everything testable. Plist parsing (`LaunchdPlist`), cron parsing (`Crontab`), the shared schedule model and next-fire search (`CalendarSchedule`), `launchctl` output parsers (`Launchctl`), discovery (`JobCatalog`), the timeline (`Timeline`), plain-English summaries (`Describe.swift`), time labels (`TimeText`), app-local shortcuts (`Shortcuts`), SVG path data with curves and arcs for the Dial icons (`PathData`), the six approved palettes, colour mixing and a WCAG contrast check (`Palette`), the saved appearance mode and light and dark palette choices (`Appearance`).
+- `Sources/PeepingTom/`: the menu bar app (AppKit status item with a SwiftUI popover). Keep it thin. `Theme.swift` holds every colour and font (colours resolve from the chosen light or dark palette by appearance); `Icons.swift` the Dial icons, drawn from the frames' SVG paths; `AppearanceView.swift` the Appearance page (the popover alone takes its Light or Dark override, never the status item); `ReadingRoom.swift` the scene, by day in light and by night in dark; `Fonts/` the bundled OFL fonts.
+- `Sources/PeepingTom/SceneArt/scene.json`: the reading-room art as colour-role grids, day keys plus a `night` key, generated from the approved Doop frames by `dev/designs/build-spec/scene-art.cjs` (git-ignored, needs Chrome; run it with no argument). Never edit or draw it by hand; regenerate it. The night drawing follows `dev/designs/build-spec/night-scene.md`.
 - `Sources/ptom/`: a command-line listing used to check the core against the real machine.
-- `Tests/PeepingTomCoreTests/`: Swift Testing.
+- `Tests/PeepingTomCoreTests/` and `Tests/PeepingTomTests/` (the app's model): Swift Testing.
 - `scripts/check.sh`: lint, then build and test. `scripts/bundle.sh`: builds `build/PeepingTom.app`, ad-hoc signed.
 
 ## Rules
