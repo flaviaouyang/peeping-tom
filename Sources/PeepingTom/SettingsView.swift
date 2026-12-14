@@ -65,6 +65,7 @@ struct SettingsView: View {
                     .padding(.bottom, 14)
                     lineButton("Appearance") {
                         model.appearanceFocus = nil
+                        model.appearanceScrollOffset = 0
                         model.screen = .appearance
                     } trailing: {
                         HStack(spacing: 8) {

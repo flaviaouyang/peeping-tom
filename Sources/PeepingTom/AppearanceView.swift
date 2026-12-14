@@ -12,6 +12,17 @@ struct AppearanceView: View {
     @Bindable var model: AppModel
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var focus: AppearanceControl?
+    /// Where the page is scrolled; starts at the model's saved offset, which survives the redraw a new palette
+    /// causes.
+    private let position: State<ScrollPosition>
+
+    /// Creates the page, scrolled to where it was before a redraw.
+    ///
+    /// - Parameter model: The app's model.
+    init(model: AppModel) {
+        self.model = model
+        position = State(initialValue: ScrollPosition(y: model.appearanceScrollOffset))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,6 +43,12 @@ struct AppearanceView: View {
                 .padding(.bottom, 28)
             }
             .scrollIndicators(.never)
+            .scrollPosition(position.projectedValue)
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentOffset.y
+            } action: { _, offset in
+                model.appearanceScrollOffset = offset
+            }
         }
         // A new palette redraws the whole popover with fresh state, so keyboard focus is put back where it was;
         // a click with no keyboard focus restores none.

@@ -69,6 +69,8 @@ final class AppModel {
     var screen = Screen.schedule
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
+    /// How far the Appearance page is scrolled, kept for the same reason.
+    var appearanceScrollOffset: CGFloat = 0
     /// The row picked with the arrow keys, if any.
     var highlightedJobID: String?
     /// Whether the search field should take focus when it next appears or now; it clears this once focused.
