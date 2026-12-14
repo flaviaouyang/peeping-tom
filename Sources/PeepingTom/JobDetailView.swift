@@ -276,8 +276,8 @@ struct JobDetailView: View {
 }
 
 /// A path as the approved frames set it: whole when it fits, else its folder, then the file's name (see
-/// ``PathLines``). Selectable while whole; once split, its context menu copies the full path, since selecting
-/// across lines would copy a line break, and VoiceOver reads it once.
+/// ``PathLines``). Selectable while whole. Once split, selecting across lines would copy a line break, so its
+/// context menu and a VoiceOver action copy the full path instead, and VoiceOver reads it once.
 private struct PathText: View {
     /// The path as shown, with `~` for the home folder.
     let text: String
@@ -311,6 +311,7 @@ private struct PathText: View {
                 .contextMenu {
                     Button("Copy Path", action: copy)
                 }
+                .accessibilityAction(named: "Copy Path", copy)
             }
         }
         .font(Theme.mono(12))
