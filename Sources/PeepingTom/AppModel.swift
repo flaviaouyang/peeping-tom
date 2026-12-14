@@ -188,8 +188,8 @@ final class AppModel {
         }
     }
 
-    /// Goes back one page: from a job or Settings to the schedule, from shortcuts or Appearance to Settings; from
-    /// the schedule it closes the popover.
+    /// Goes back one page: from a job or Settings to the schedule, from shortcuts or Appearance to Settings; on
+    /// the schedule it clears the row picked with the arrow keys, then closes the popover.
     func back() {
         if recordingAction != nil {
             recordingAction = nil
@@ -199,6 +199,9 @@ final class AppModel {
             screen = .settings
         } else if screen == .settings {
             screen = .schedule
+        } else if keyboardRow != nil {
+            // As in the approved study, Esc first clears the keyboard's marker.
+            changeRowFocus { $0.clearKeyboard() }
         } else {
             closePopover()
         }

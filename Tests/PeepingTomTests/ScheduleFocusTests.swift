@@ -17,6 +17,19 @@ import Testing
         return model
     }
 
+    @Test func escClearsTheKeyboardRowBeforeClosing() {
+        let model = model()
+        var closed = 0
+        model.closePopover = { closed += 1 }
+        model.perform(.next)
+        #expect(model.keyboardRow == jobs[0].id)
+        model.perform(.back)
+        #expect(model.keyboardRow == nil)
+        #expect(closed == 0)
+        model.perform(.back)
+        #expect(closed == 1)
+    }
+
     @Test func everyArrowPressCountsEvenAtTheEnd() {
         let model = model()
         model.perform(.previous)
