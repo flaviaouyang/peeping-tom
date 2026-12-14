@@ -55,7 +55,7 @@ struct SceneArt: Decodable {
 
 /// A layer turned into one path per colour, built once, in scene points.
 struct PaintedLayer {
-    /// Paths by role letter: i ink, p paper, l light, h haze.
+    /// Paths by role letter: i ink, p paper, l light, h the window sky.
     let paths: [(role: Character, path: Path)]
 
     init(_ layer: SceneArt.Layer) {
@@ -89,7 +89,7 @@ struct PaintedLayer {
         switch role {
         case "p": Theme.ground
         case "l": Theme.glow
-        case "h": Theme.haze
+        case "h": Theme.sky
         default: Theme.ink
         }
     }
