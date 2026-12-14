@@ -245,7 +245,7 @@ struct ShortcutsView: View {
                     ShortcutHintView(hint: model.shortcutHint)
                     ForEach(ShortcutAction.allCases, id: \.self) { action in
                         ShortcutBinding(
-                            title: action.title, keys: model.shortcuts.combo(for: action).display,
+                            title: action.title, combo: model.shortcuts.combo(for: action),
                             isRecording: model.recordingAction == action
                         ) {
                             model.recordingAction = model.recordingAction == action ? nil : action
@@ -288,10 +288,6 @@ struct ShortcutHintView: View {
         .padding(.bottom, 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hint.spoken)
-        .onChange(of: hint) { _, new in
-            guard new != .intro else { return }
-            AccessibilityNotification.Announcement(new.spoken).post()
-        }
     }
 
     /// A space in IBM Plex Mono at 12 points: its advance is 600 units of 1,000 to the em.
@@ -310,8 +306,8 @@ struct ShortcutHintView: View {
         var pendingSpace = false
         for piece in line {
             switch piece {
-            case .key(let keys):
-                tokens.append(Token(text: keys, isKey: true, spaceBefore: pendingSpace))
+            case .key, .modifiers:
+                tokens.append(Token(text: piece.display, isKey: true, spaceBefore: pendingSpace))
                 pendingSpace = false
             case .text(let text):
                 for (index, word) in text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
@@ -394,7 +390,7 @@ private struct HintKeycap: View {
 /// recording, pressed or focused.
 struct ShortcutBinding: View {
     let title: String
-    let keys: String
+    let combo: KeyCombo
     let isRecording: Bool
     let toggle: () -> Void
     @FocusState private var isFocused: Bool
@@ -403,11 +399,11 @@ struct ShortcutBinding: View {
         Button(action: toggle) {
             Text(title).font(Theme.mono(13))
         }
-        .buttonStyle(BindingStyle(keys: keys, isRecording: isRecording, isFocused: isFocused))
+        .buttonStyle(BindingStyle(keys: combo.display, isRecording: isRecording, isFocused: isFocused))
         .focused($isFocused)
         .focusRing(isFocused)
         .accessibilityLabel(title)
-        .accessibilityValue(isRecording ? "Recording" : keys)
+        .accessibilityValue(isRecording ? "Recording" : combo.spoken)
         .accessibilityHint(isRecording ? "Press the new keys, or Escape to cancel" : "Records a new shortcut")
     }
 

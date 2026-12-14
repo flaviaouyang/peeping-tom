@@ -37,6 +37,56 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         case forwardDelete, home, end, pageUp, pageDown
         /// A function key, F1 to F20.
         case function(Int)
+
+        /// How macOS writes the key alone: "R", "↑", "Return", "⌫".
+        public var display: String {
+            switch self {
+            case .character(let text): text.uppercased()
+            case .up: "↑"
+            case .down: "↓"
+            case .left: "←"
+            case .right: "→"
+            case .returnKey: "Return"
+            case .escape: "Esc"
+            case .tab: "Tab"
+            case .space: "Space"
+            case .delete: "⌫"
+            case .forwardDelete: "⌦"
+            case .home: "↖"
+            case .end: "↘"
+            case .pageUp: "⇞"
+            case .pageDown: "⇟"
+            case .function(let number): "F\(number)"
+            }
+        }
+
+        /// The key's name spoken: "R", "Comma", "Up arrow", "Delete".
+        public var spoken: String {
+            switch self {
+            case .character(let text): Self.punctuationNames[text] ?? text.uppercased()
+            case .up: "Up arrow"
+            case .down: "Down arrow"
+            case .left: "Left arrow"
+            case .right: "Right arrow"
+            case .returnKey: "Return"
+            case .escape: "Escape"
+            case .tab: "Tab"
+            case .space: "Space"
+            case .delete: "Delete"
+            case .forwardDelete: "Forward delete"
+            case .home: "Home"
+            case .end: "End"
+            case .pageUp: "Page up"
+            case .pageDown: "Page down"
+            case .function(let number): "F\(number)"
+            }
+        }
+
+        /// Names for punctuation keys, which speech may otherwise skip.
+        private static let punctuationNames = [
+            ",": "Comma", ".": "Period", "/": "Slash", "\\": "Backslash", ";": "Semicolon", "'": "Quote",
+            "[": "Left bracket", "]": "Right bracket", "-": "Minus", "=": "Equals", "`": "Grave accent",
+        ]
     }
 
     /// Modifier keys, in the order macOS writes them: ⌃ ⌥ ⇧ ⌘.
@@ -57,6 +107,17 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         public static let shift = Modifiers(rawValue: 4)
         /// Command (⌘).
         public static let command = Modifiers(rawValue: 8)
+
+        /// Each modifier's mark and name, in the order macOS writes them.
+        private static let names: [(modifier: Modifiers, mark: String, name: String)] = [
+            (.control, "⌃", "Control"), (.option, "⌥", "Option"), (.shift, "⇧", "Shift"), (.command, "⌘", "Command"),
+        ]
+
+        /// The marks as macOS writes them: "⌃⌥⇧⌘".
+        public var display: String { Self.names.filter { contains($0.modifier) }.map(\.mark).joined() }
+
+        /// The modifiers' names, in the same order: ["Control", "Command"].
+        public var spokenNames: [String] { Self.names.filter { contains($0.modifier) }.map(\.name) }
     }
 
     /// The key pressed.
@@ -79,30 +140,10 @@ public struct KeyCombo: Hashable, Codable, Sendable {
     }
 
     /// How macOS writes it: "⌘R", "⌥⇧F", "↑", "Return", "Esc".
-    public var display: String {
-        let marks: [(Modifiers, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
-        let prefix = marks.filter { modifiers.contains($0.0) }.map(\.1).joined()
-        let name: String =
-            switch key {
-            case .character(let text): text.uppercased()
-            case .up: "↑"
-            case .down: "↓"
-            case .left: "←"
-            case .right: "→"
-            case .returnKey: "Return"
-            case .escape: "Esc"
-            case .tab: "Tab"
-            case .space: "Space"
-            case .delete: "⌫"
-            case .forwardDelete: "⌦"
-            case .home: "↖"
-            case .end: "↘"
-            case .pageUp: "⇞"
-            case .pageDown: "⇟"
-            case .function(let number): "F\(number)"
-            }
-        return prefix + name
-    }
+    public var display: String { modifiers.display + key.display }
+
+    /// How VoiceOver should say it, every key spelled out: "Command Shift R", "Up arrow", "Escape".
+    public var spoken: String { (modifiers.spokenNames + [key.spoken]).joined(separator: " ") }
 
     /// Whether the search field uses it to move the cursor or edit: ← and → without ⌃, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z
     /// (with or without ⇧), and ⌘ with either Delete.
@@ -136,12 +177,32 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     case editsSearchField
 }
 
-/// A run of the shortcuts page's hint: words, or a key drawn as a keycap.
+/// A run of the shortcuts page's hint: words, or keys drawn as a keycap.
 public enum HintPiece: Equatable, Sendable {
     /// Plain words, spaces and punctuation included.
     case text(String)
-    /// A key or combination, such as "⌘F" or "Esc".
-    case key(String)
+    /// A key or combination, such as ⌘F or Esc.
+    case key(KeyCombo)
+    /// Modifiers on their own, such as ⌘.
+    case modifiers(KeyCombo.Modifiers)
+
+    /// The piece as shown.
+    public var display: String {
+        switch self {
+        case .text(let text): text
+        case .key(let combo): combo.display
+        case .modifiers(let modifiers): modifiers.display
+        }
+    }
+
+    /// The piece as VoiceOver says it.
+    public var spoken: String {
+        switch self {
+        case .text(let text): text
+        case .key(let combo): combo.spoken
+        case .modifiers(let modifiers): modifiers.spokenNames.joined(separator: " ")
+        }
+    }
 }
 
 /// What the shortcuts page says above its list, which also tells whether a shortcut is being recorded.
@@ -173,7 +234,7 @@ public enum ShortcutHint: Equatable, Sendable {
 
     /// The hint's lines as the approved frames break them, each a run of words and keycaps.
     public var lines: [[HintPiece]] {
-        let cancel: [HintPiece] = [.key("Esc"), .text(" to cancel.")]
+        let cancel: [HintPiece] = [.key(KeyCombo(.escape)), .text(" to cancel.")]
         switch self {
         case .intro:
             return [
@@ -184,43 +245,36 @@ public enum ShortcutHint: Equatable, Sendable {
             return [[.text("Press new keys for \(action.title).")], [.text("Press ")] + cancel]
         case .refused(let combo, .taken(let owner), _):
             return [
-                [.key(combo.display), .text(" is assigned to \(owner.title).")],
+                [.key(combo), .text(" is assigned to \(owner.title).")],
                 [.text("Try another shortcut or press ")] + cancel,
             ]
         case .refused(let combo, .needsModifier, _):
             return [
                 // "alone" only when nothing is held, which also keeps ⌥⇧Space's line to one row at 360 points.
                 [
-                    .key(combo.display),
+                    .key(combo),
                     .text("\(combo.modifiers.isEmpty ? " alone" : "") would \(Self.effect(of: combo.key))."),
                 ],
-                [.text("Add "), .key("⌘"), .text(" or "), .key("⌃"), .text(", or press ")] + cancel,
+                [.text("Add "), .modifiers(.command), .text(" or "), .modifiers(.control), .text(", or press ")]
+                    + cancel,
             ]
         case .refused(let combo, .editsSearchField, _):
             let effect = [.left, .right].contains(combo.key) ? "move the cursor in" : "edit"
             return [
-                [.key(combo.display), .text(" would \(effect) the search field.")],
+                [.key(combo), .text(" would \(effect) the search field.")],
                 [.text("Try another shortcut or press ")] + cancel,
             ]
         case .saved(let combo, let action):
             // The approved frame ends on the keycap, with no full stop after it.
-            return [[.text("\(action.title) now uses "), .key(combo.display)]]
+            return [[.text("\(action.title) now uses "), .key(combo)]]
         case .restored:
             return [[.text("Default shortcuts restored.")]]
         }
     }
 
-    /// The hint as one sentence for VoiceOver, keys written as macOS writes them.
+    /// The hint as one sentence for VoiceOver, every key spelled out.
     public var spoken: String {
-        lines.map { line in
-            line.map { piece in
-                switch piece {
-                case .text(let text), .key(let text): text
-                }
-            }
-            .joined()
-        }
-        .joined(separator: " ")
+        lines.map { $0.map(\.spoken).joined() }.joined(separator: " ")
     }
 
     /// What a key without ⌘ or ⌃ would do instead of running a shortcut.

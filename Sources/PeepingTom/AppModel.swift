@@ -110,7 +110,9 @@ final class AppModel {
         didSet { defaults.set(try? JSONEncoder().encode(shortcuts), forKey: "shortcuts") }
     }
     /// What the shortcuts page says, and so which action's shortcut is being recorded.
-    private(set) var shortcutHint = ShortcutHint.intro
+    private(set) var shortcutHint = ShortcutHint.intro {
+        didSet { announce(shortcutHint) }
+    }
     /// The action whose shortcut is being recorded, if any. Setting it starts recording, or with `nil` stops and
     /// puts the hint back to its introduction.
     var recordingAction: ShortcutAction? {
@@ -237,6 +239,16 @@ final class AppModel {
         guard let action = shortcuts.action(for: combo) else { return false }
         if !isRepeat || action.repeatsWhileHeld { perform(action) }
         return true
+    }
+
+    /// Reads a new hint to VoiceOver, even one that repeats the last, and refusals before anything else queued.
+    /// The introduction isn't read: it only comes back when recording ends.
+    private func announce(_ hint: ShortcutHint) {
+        guard hint != .intro, let app = NSApp else { return }
+        let priority: NSAccessibilityPriorityLevel = hint.isProblem ? .high : .medium
+        NSAccessibility.post(
+            element: app, notification: .announcementRequested,
+            userInfo: [.announcement: hint.spoken, .priority: priority.rawValue])
     }
 
     /// Puts every shortcut back to its default.
