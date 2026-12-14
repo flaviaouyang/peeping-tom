@@ -24,8 +24,9 @@ struct PageBar: View {
     }
 }
 
-/// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh,
-/// Quit, and the version with a link to check for updates, last so Quit stays in view at the initial size.
+/// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh; Quit;
+/// then opening at login (when the app runs installed) and the version with a link to check for updates, last so
+/// Quit stays in view at the initial size.
 struct SettingsView: View {
     @Bindable var model: AppModel
     var sceneMoment: SceneMoment?
@@ -93,6 +94,12 @@ struct SettingsView: View {
                         model.perform(.quit)
                     } trailing: {
                         keys(model.shortcuts.combo(for: .quit).display)
+                    }
+                    if let opensAtLogin = model.opensAtLogin {
+                        line {
+                            Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: model.setOpensAtLogin))
+                                .toggleStyle(InkSwitchStyle())
+                        }
                     }
                     lineButton("Check for updates") {
                         NSWorkspace.shared.open(Self.releasesPage)

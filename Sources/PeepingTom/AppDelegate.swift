@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.contentViewController = content
 
         model.closePopover = { [weak self] in self?.popover.performClose(nil) }
+        if LoginItem.isAvailable(identifier: Bundle.main.bundleIdentifier, path: Bundle.main.bundlePath) {
+            model.loginItem = .system
+        }
         // Only the popover takes the appearance: the status item keeps following the menu bar.
         model.applyAppearanceMode = { [weak self] _ in self?.applyAppearance() }
         applyAppearance()

@@ -123,6 +123,13 @@ final class AppModel {
         get { shortcutHint.recordingAction }
         set { shortcutHint = newValue.map(ShortcutHint.recording) ?? .intro }
     }
+    /// The app's login item; the app delegate sets it when ``LoginItem/isAvailable(identifier:path:)`` allows, so
+    /// tests and snapshots never touch the system's.
+    var loginItem: LoginItem? {
+        didSet { readLoginItem() }
+    }
+    /// Whether the app opens at login, as last read from the system, or nil without a ``loginItem``.
+    private(set) var opensAtLogin: Bool?
     /// Closes the popover; set by the app delegate.
     var closePopover: () -> Void = {}
     /// Gives the popover the light or dark appearance, or the system's; set by the app delegate.
@@ -339,9 +346,27 @@ final class AppModel {
         }
     }
 
+    /// Turns opening at login on or off, then reads the result back, so a refused change leaves the switch as it was.
+    ///
+    /// - Parameter enabled: Whether the app should open at login.
+    func setOpensAtLogin(_ enabled: Bool) {
+        do {
+            try loginItem?.setEnabled(enabled)
+        } catch {
+            NSLog("Peeping Tom couldn't %@ its login item: %@", enabled ? "add" : "remove", "\(error)")
+        }
+        readLoginItem()
+    }
+
+    /// Reads the login item again, since it can also change in System Settings.
+    private func readLoginItem() {
+        opensAtLogin = loginItem?.isEnabled()
+    }
+
     /// Reloads jobs and keeps relative times fresh while the popover is open.
     func popoverDidOpen() {
         isOpen = true
+        readLoginItem()
         now = Date()
         regroup()
         reload()
