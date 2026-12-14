@@ -31,5 +31,5 @@ body:
   - type: input
     id: build
     attributes:
-      label: Commit or build
-      description: The commit you built from.
+      label: Version or commit
+      description: The version shown in Settings, or the commit you built from.
