@@ -68,6 +68,10 @@ import Testing
                 [.calendar(CalendarSchedule(minutes: [0], hours: [0], days: [1], months: [1]))], "Yearly",
                 "On day 1 of the month in January at 00:00"
             ),
+            (
+                [.calendar(CalendarSchedule(minutes: [0], hours: [3], days: [1], weekdays: [1]))], "Weekly",
+                "On day 1 of the month or Mondays at 03:00"
+            ),
             ([.calendar(CalendarSchedule())], "Every minute", "All day, every day"),
             (
                 [.calendar(CalendarSchedule(minutes: [0], hours: [9], weekdays: [1])), .calendar(hourly)], "Hourly",

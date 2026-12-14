@@ -90,13 +90,16 @@ extension CalendarSchedule {
     }
 
     /// The repeating period, or `nil` for a schedule that never fires. Every weekday or every month is no
-    /// restriction, as in ``summary``.
+    /// restriction, as in ``summary``; days of the month that either weekdays match too recur weekly.
     var period: Period? {
         guard !isEmpty else { return nil }
         let allWeekdays = weekdays?.count == 7
+        let someWeekdays = weekdays != nil && !allWeekdays
         if let months, months.count < 12 { return .year }
-        if days != nil, !allWeekdays || requiresDayAndWeekday { return .month }
-        if weekdays != nil, !allWeekdays { return .week }
+        if days != nil, !allWeekdays || requiresDayAndWeekday {
+            return someWeekdays && !requiresDayAndWeekday ? .week : .month
+        }
+        if someWeekdays { return .week }
         if hours != nil { return .day }
         return minutes == nil ? .minute : .hour
     }
