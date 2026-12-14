@@ -326,11 +326,12 @@ struct ShortcutBinding: View {
     let toggle: () -> Void
     @FocusState private var isFocused: Bool
     private let isHovered = State(initialValue: false)
-    /// Whether focus came with a click, which shows no focus: only keyboard focus is drawn, as `:focus-visible`.
-    private let isFocusFromPointer = State(initialValue: false)
+    /// Whether focus came with a key press. Focus from a click isn't drawn: only keyboard focus is, as
+    /// `:focus-visible`.
+    private let isFocusFromKeyboard = State(initialValue: false)
 
     var body: some View {
-        let showsFocus = isFocused && !isFocusFromPointer.wrappedValue
+        let showsFocus = isFocused && isFocusFromKeyboard.wrappedValue
         Button(action: toggle) {
             Text(title).font(Theme.mono(13))
         }
@@ -343,7 +344,7 @@ struct ShortcutBinding: View {
         .focusRing(showsFocus)
         .onHover { isHovered.wrappedValue = $0 }
         .onChange(of: isFocused) { _, focused in
-            if focused { isFocusFromPointer.wrappedValue = isHovered.wrappedValue }
+            if focused { isFocusFromKeyboard.wrappedValue = NSApp.currentEvent?.type == .keyDown }
         }
         .accessibilityLabel(title)
         .accessibilityValue(isRecording ? "Recording" : combo.spoken)
