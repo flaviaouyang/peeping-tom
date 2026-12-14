@@ -63,6 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.activate()
         popover.contentViewController?.view.window?.makeKey()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // While an input method is composing, Return, the arrows and Esc belong to it.
+            if let input = event.window?.firstResponder as? NSTextInputClient, input.hasMarkedText() { return event }
             guard let self, let combo = KeyCombo(event) else { return event }
             return self.model.handle(combo, isRepeat: event.isARepeat) ? nil : event
         }
