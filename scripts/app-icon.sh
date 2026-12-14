@@ -7,6 +7,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+[ -x "$chrome" ] || { echo "Google Chrome not found at $chrome; set CHROME to its binary" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp Resources/AppIcon.svg "$work/"
