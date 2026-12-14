@@ -61,7 +61,7 @@ public struct JobOverview: Hashable, Sendable {
         if let date = job.nextFire(after: now, in: calendar) {
             let relative = TimeText.relativeExact(date, now: now)
             return Figure(
-                caption: "Next run", value: TimeText.clock(date, now: date, calendar: calendar),
+                caption: "Next run", value: TimeText.clock(date, now: now, calendar: calendar),
                 detail: relative.prefix(1).uppercased() + relative.dropFirst())
         }
         if let seconds = job.intervalSeconds {

@@ -26,6 +26,12 @@ import Testing
         #expect(!result.showsFailure)
     }
 
+    @Test func aRunOnAnotherDayShowsItsDay() {
+        let result = overview(job([.calendar(CalendarSchedule(minutes: [30], hours: [8], days: [14]))]))
+        #expect(result.schedule == .init(caption: "Next run", value: "Mon 08:30", detail: "In 2 days"))
+        #expect(result.followingRun == date(2027, 1, 14, 8, 30))
+    }
+
     @Test func aFailedRunKeepsIdleAndShowsTheExitCode() {
         let result = overview(job([.calendar(hourly)], status: JobStatus(lastExitStatus: 1)))
         #expect(result.status == .init(caption: "Status", value: "Idle", detail: "Last run exit 1"))

@@ -60,7 +60,7 @@ struct JobDetailView: View {
             .scrollIndicators(.never)
             PopoverFooter(
                 isLoading: model.isLoading,
-                trailing: (model.justRefreshed ? "refreshed " : "") + Self.clock(model.now, model.calendar),
+                trailing: (model.justRefreshed ? "refreshed " : "") + clock(model.now),
                 emphasizesTrailing: model.justRefreshed)
         }
     }
@@ -147,7 +147,7 @@ struct JobDetailView: View {
                 .padding(.vertical, 1.5)
             if let following {
                 Text(
-                    "Following run at \(Self.clock(following, model.calendar)) · "
+                    "Following run at \(clock(following)) · "
                         + TimeText.relativeExact(following, now: model.now)
                 )
                 .font(Theme.mono(12))
@@ -270,8 +270,8 @@ struct JobDetailView: View {
 
     private static func tilde(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
 
-    private static func clock(_ date: Date, _ calendar: Calendar) -> String {
-        TimeText.clock(date, now: date, calendar: calendar)
+    private func clock(_ date: Date) -> String {
+        TimeText.clock(date, now: model.now, calendar: model.calendar)
     }
 }
 
