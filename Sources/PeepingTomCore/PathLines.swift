@@ -4,7 +4,7 @@ import Foundation
 public enum PathLines {
     /// Splits a path into lines: whole if it fits, else its folder, then the file's name. A folder too long for
     /// a line breaks after a separator; a folder part or name too long for a line alone is cut by characters,
-    /// never at a hyphen, as is a path at the root.
+    /// as is a path at the root, and such a cut never starts a line with a hyphen where it can be avoided.
     ///
     /// - Parameters:
     ///   - path: The path as shown, such as `~/Library/LaunchAgents/com.example.sync-notes.plist`.
@@ -52,12 +52,21 @@ public enum PathLines {
         return lines
     }
 
-    /// Cuts text into lines of at most `columns` characters.
+    /// Cuts text into lines of at most `columns` characters. A cut that would start a line with a hyphen moves
+    /// back past the character before it, which then leads the next line, unless only hyphens are left to cut.
     private static func chunks(_ text: Substring, columns: Int) -> [String] {
-        stride(from: 0, to: text.count, by: columns).map { start in
-            let from = text.index(text.startIndex, offsetBy: start)
-            let to = text.index(from, offsetBy: columns, limitedBy: text.endIndex) ?? text.endIndex
-            return String(text[from..<to])
+        var lines: [String] = []
+        var from = text.startIndex
+        while from < text.endIndex {
+            var to = text.index(from, offsetBy: columns, limitedBy: text.endIndex) ?? text.endIndex
+            var cut = to
+            while cut < text.endIndex, text[cut] == "-", text.index(before: cut) > from {
+                cut = text.index(before: cut)
+            }
+            if cut == text.endIndex || text[cut] != "-" { to = cut }
+            lines.append(String(text[from..<to]))
+            from = to
         }
+        return lines
     }
 }

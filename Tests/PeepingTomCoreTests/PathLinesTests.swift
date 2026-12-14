@@ -27,6 +27,18 @@ import Testing
         #expect(PathLines.lines("/root-file.log", columns: 6) == ["/root-", "file.l", "og"])
     }
 
+    @Test func aCutNeverStartsALineWithAHyphen() {
+        #expect(
+            PathLines.lines("~/Logs/abcdefghijk-lmn.log", columns: 11) == ["~/Logs/", "abcdefghij", "k-lmn.log"])
+        #expect(PathLines.lines("abcde-fgh", columns: 5) == ["abcd", "e-fgh"])
+        let path = "~/Library/Logs/com.example.a-b-c-d-e-f-sync-notes-and-more.log"
+        for columns in 2...60 {
+            let lines = PathLines.lines(path, columns: columns)
+            #expect(lines.joined() == path)
+            #expect(lines.allSatisfy { $0.count <= columns && !$0.hasPrefix("-") }, "\(columns) columns: \(lines)")
+        }
+    }
+
     @Test func linesJoinToThePath() {
         for columns in 1...60 {
             #expect(PathLines.lines(plist, columns: columns).joined() == plist)
