@@ -37,6 +37,8 @@ let now = Date()
 let jobs = JobCatalog().load().filter { includeApple || !$0.source.isApple }
 let window = DateInterval(start: now, duration: TimeInterval(hours * 3_600))
 let timeFormat = DateFormatter()
+timeFormat.locale = Locale(identifier: "en_US_POSIX")
+timeFormat.calendar = Calendar(identifier: .gregorian)
 timeFormat.dateFormat = "EEE MMM d, HH:mm"
 
 print("Next \(hours) hours")
