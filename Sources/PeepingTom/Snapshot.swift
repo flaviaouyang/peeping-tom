@@ -27,7 +27,7 @@ enum Snapshot {
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AppModel(loader: { [] }, defaults: defaults)
         // The demo logs aren't on this Mac; show them as there, as the approved frames do.
-        model.isReadableFile = { _ in true }
+        model.readableLogs = DemoJobs.logs
         model.show(DemoJobs.all, at: now)
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
         try render(
@@ -202,12 +202,12 @@ enum Snapshot {
             ),
         ]
         defer {
-            model.isReadableFile = { _ in true }
+            model.readableLogs = DemoJobs.logs
             model.selectedJob = nil
         }
         for state in states {
             model.selectedJob = state.job
-            model.isReadableFile = { _ in state.logIsThere }
+            model.readableLogs = state.logIsThere ? DemoJobs.logs : []
             for showsSource in [false, true] {
                 try render(
                     PopoverView(model: model, showsSource: showsSource),
@@ -219,7 +219,7 @@ enum Snapshot {
                     appearance: dark)
             }
         }
-        model.isReadableFile = { _ in true }
+        model.readableLogs = DemoJobs.logs
         for (name, label) in [
             ("off-interval", "com.example.mail-fetcher"), ("off-untimed", "com.example.vpn-helper"),
             ("interval", "com.example.updater"), ("always-on", "com.example.database"),
@@ -421,6 +421,9 @@ enum DemoJobs {
     /// This Mac's home folder, which details show as `~`, so demo paths read as the approved frames do. Sources and
     /// watched paths, shown as written, stay invented.
     private static let home = NSHomeDirectory()
+
+    /// Every demo job's logs, which snapshots show as present unless a state says otherwise.
+    static var logs: Set<String> { Set(all.flatMap(\.logPaths)) }
 
     static let all: [Job] = [
         Job(

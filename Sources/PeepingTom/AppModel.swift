@@ -178,11 +178,17 @@ final class AppModel {
             hiddenCount: showsAppleJobs ? 0 : appleJobCount, searchText: searchText)
     }
 
-    /// Whether a file can be opened: a readable regular file, after following links. Snapshots replace it.
-    @ObservationIgnored var isReadableFile: (String) -> Bool = { path in
-        let resolved = URL(filePath: path).resolvingSymlinksInPath().path
-        let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
-        return type == .typeRegular && FileManager.default.isReadableFile(atPath: resolved)
+    /// The jobs' log files that can be opened, checked off the main thread with each load; snapshots set it.
+    var readableLogs: Set<String> = []
+
+    /// The logs among the jobs that are readable regular files, after following links.
+    nonisolated private static func readableLogs(in jobs: [Job]) -> Set<String> {
+        Set(
+            jobs.flatMap(\.logPaths).filter { path in
+                let resolved = URL(filePath: path).resolvingSymlinksInPath().path
+                let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
+                return type == .typeRegular && FileManager.default.isReadableFile(atPath: resolved)
+            })
     }
 
     /// Number of Apple's jobs, for the filter's label.
@@ -352,7 +358,11 @@ final class AppModel {
         let loader = loader
         let started = ContinuousClock.now
         Task {
-            let loaded = await Task.detached(priority: .userInitiated) { loader() }.value
+            let (loaded, logs) = await Task.detached(priority: .userInitiated) {
+                let jobs = loader()
+                return (jobs, Self.readableLogs(in: jobs))
+            }.value
+            readableLogs = logs
             if acknowledged { try? await Task.sleep(until: started + .milliseconds(600), clock: .continuous) }
             show(loaded, at: Date())
             isLoading = false

@@ -45,7 +45,7 @@ struct JobDetailView: View {
                     ForEach(job.logPaths, id: \.self) { path in
                         file("Log", Self.tilde(path), path: path) {
                             // A log that isn't there, or can't be read, has nothing to open.
-                            if model.isReadableFile(path) {
+                            if model.readableLogs.contains(path) {
                                 DestinationLink(title: "Console", help: "Open log in Console") {
                                     Self.openInConsole(path)
                                 }
