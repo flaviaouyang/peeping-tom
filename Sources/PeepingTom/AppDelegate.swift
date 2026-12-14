@@ -13,8 +13,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         popover.behavior = .transient
-        // Light until the Appearance setting arrives; the theme already resolves dark palettes under `.darkAqua`.
-        popover.appearance = NSAppearance(named: .aqua)
         popover.delegate = self
         let content = NSHostingController(rootView: PopoverView(model: model))
         popover.animates = false
@@ -22,6 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.contentViewController = content
 
         model.closePopover = { [weak self] in self?.popover.performClose(nil) }
+        // Only the popover takes the override: the status item keeps following the menu bar.
+        model.applyAppearanceMode = { [weak self] mode in self?.popover.appearance = mode.appearance }
+        popover.appearance = model.appearance.mode.appearance
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         // A fixed name lets macOS remember where the icon was dragged, so menu bar managers such as Hidden Bar
@@ -61,6 +62,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         keyMonitor = nil
         model.recordingAction = nil
         model.popoverDidClose()
+    }
+}
+
+extension AppearanceMode {
+    /// The AppKit appearance for the mode: `nil` follows macOS, including changes while the popover is open.
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
     }
 }
 

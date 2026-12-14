@@ -36,6 +36,14 @@ final class AppModel {
     var activity: SceneActivity {
         didSet { defaults.set(activity.rawValue, forKey: "activity") }
     }
+    /// Light, dark or with macOS, and the palette for each; saved across launches and applied at once.
+    var appearance: AppearancePreferences {
+        didSet {
+            appearance.save(to: defaults)
+            Theme.palettes.choice = appearance.palettes
+            if appearance.mode != oldValue.mode { applyAppearanceMode(appearance.mode) }
+        }
+    }
 
     /// The popover's size as shown; saved across launches by ``savePopoverSize()``.
     var popoverSize: CGSize
@@ -77,6 +85,8 @@ final class AppModel {
     private(set) var shortcutProblem: String?
     /// Closes the popover; set by the app delegate.
     var closePopover: () -> Void = {}
+    /// Gives the popover the light or dark appearance, or the system's; set by the app delegate.
+    var applyAppearanceMode: (AppearanceMode) -> Void = { _ in }
 
     /// The popover's pages besides a job's details.
     enum Screen { case schedule, settings, shortcuts }
@@ -101,6 +111,8 @@ final class AppModel {
         character = defaults.string(forKey: "character").flatMap(SceneCharacter.init) ?? .tom
         activity = defaults.string(forKey: "activity").flatMap(SceneActivity.init) ?? .newspaper
         popoverSize = PopoverSizing.saved(in: defaults)
+        appearance = AppearancePreferences(defaults: defaults)
+        Theme.palettes.choice = appearance.palettes
     }
 
     /// Jobs left after the Apple and search filters.
