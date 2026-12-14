@@ -169,11 +169,12 @@ struct SourceTip: View {
     let text: String
 
     var body: some View {
+        // Without a fixed height, a source too long for the room it gets ends in an ellipsis.
         Text(text)
             .font(Theme.mono(12))
             .lineSpacing(1)
+            .truncationMode(.tail)
             .foregroundStyle(Theme.ground)
-            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
             .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))

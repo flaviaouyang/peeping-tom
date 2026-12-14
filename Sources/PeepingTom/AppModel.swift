@@ -19,16 +19,23 @@ final class AppModel {
     var showsAppleJobs: Bool {
         didSet {
             defaults.set(showsAppleJobs, forKey: "showsAppleJobs")
-            rowFocus.clear()
+            regroup()
+            changeRowFocus { $0.clear() }
         }
     }
     /// Text that filters jobs by name, label or command.
     var searchText = "" {
-        didSet { rowFocus.clear() }
+        didSet {
+            regroup()
+            changeRowFocus { $0.clear() }
+        }
     }
+    /// Visible jobs, grouped; rebuilt only when the jobs, the moment or the filters change, since grouping
+    /// searches each job's next run.
+    private(set) var groups = JobGroups(jobs: [], now: Date(), calendar: .current)
     /// The job whose details are open, if any.
     var selectedJob: Job? {
-        didSet { rowFocus.clearPointer() }
+        didSet { changeRowFocus { $0.clearPointer() } }
     }
     /// Who reads in the scene; saved across launches.
     var character: SceneCharacter {
@@ -69,22 +76,31 @@ final class AppModel {
 
     /// The page the popover shows when no job is open.
     var screen = Screen.schedule {
-        didSet { rowFocus.clearPointer() }
+        didSet { changeRowFocus { $0.clearPointer() } }
     }
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
     /// How far the Appearance page is scrolled, kept for the same reason.
     var appearanceScrollOffset: CGFloat = 0
-    /// The schedule rows under the pointer and picked with the arrow keys; set directly only by snapshots, since
-    /// the pointer never moves there.
-    var rowFocus = RowFocus() {
-        didSet {
-            if rowFocus.pointer != oldValue.pointer { showSourceTip(after: rowFocus.pointer) }
-        }
+    /// The schedule row picked with the arrow keys, if any.
+    private(set) var keyboardRow: String?
+    /// The schedule row under the pointer, if any.
+    private(set) var pointerRow: String? {
+        didSet { showSourceTip(after: pointerRow) }
+    }
+    /// Counts arrow-key presses, so the list brings the picked row into view on each, even one that stays put.
+    private(set) var keyboardMoves = 0
+    /// Both rows and where the pointer is parked. Not observed: the parked spot changes with every scrolled frame,
+    /// so only ``keyboardRow`` and ``pointerRow`` are published, and only when they change.
+    @ObservationIgnored private var focus = RowFocus()
+    /// The row focus whole; snapshots set it directly, since the pointer never moves there.
+    var rowFocus: RowFocus {
+        get { focus }
+        set { changeRowFocus { $0 = newValue } }
     }
     /// The row whose source shows in a tip, once the pointer has rested on it; snapshots set it directly.
     var sourceTipJobID: String?
-    private var sourceTipTimer: Task<Void, Never>?
+    @ObservationIgnored private var sourceTipTimer: Task<Void, Never>?
     /// Whether the search field should take focus when it next appears or now; it clears this once focused.
     var wantsSearchFocus = false
     /// Whether the popover is open; the scene animates only then.
@@ -142,8 +158,9 @@ final class AppModel {
         }
     }
 
-    /// Visible jobs, grouped.
-    var groups: JobGroups { JobGroups(jobs: visibleJobs, now: now, calendar: calendar) }
+    private func regroup() {
+        groups = JobGroups(jobs: visibleJobs, now: now, calendar: calendar)
+    }
 
     /// Number of Apple's jobs, for the filter's label.
     var appleJobCount: Int { jobs.count { $0.source.isApple } }
@@ -161,7 +178,7 @@ final class AppModel {
         case .previous: moveHighlight(by: -1)
         case .next: moveHighlight(by: 1)
         case .open:
-            guard selectedJob == nil, screen == .schedule, let id = rowFocus.keyboard else { return }
+            guard selectedJob == nil, screen == .schedule, let id = keyboardRow else { return }
             selectedJob = groups.ordered.first { $0.id == id }
         case .settings:
             selectedJob = nil
@@ -221,7 +238,8 @@ final class AppModel {
 
     private func moveHighlight(by step: Int) {
         guard selectedJob == nil, screen == .schedule else { return }
-        rowFocus.move(by: step, in: groups.ordered.map(\.id), pointerAt: NSEvent.mouseLocation)
+        changeRowFocus { $0.move(by: step, in: groups.ordered.map(\.id), pointerAt: NSEvent.mouseLocation) }
+        keyboardMoves += 1
     }
 
     /// Tells the schedule where the pointer is over its rows.
@@ -231,7 +249,7 @@ final class AppModel {
     ///   - isInside: Whether the pointer is over it; `false` when it has just left.
     func pointer(over id: String, isInside: Bool) {
         // A row's exit can arrive after the next row's entry; it then says nothing new.
-        guard isInside || rowFocus.pointer == id else { return }
+        guard isInside || pointerRow == id else { return }
         changeRowFocus { $0.hover(isInside ? id : nil, pointerAt: NSEvent.mouseLocation) }
     }
 
@@ -240,11 +258,12 @@ final class AppModel {
         changeRowFocus { $0.scrolled(pointerAt: NSEvent.mouseLocation) }
     }
 
-    /// Changes the row focus only when it really changes, since every pointer movement reports.
+    /// Changes the row focus, publishing each row only when it really changes, since every pointer movement
+    /// reports.
     private func changeRowFocus(_ change: (inout RowFocus) -> Void) {
-        var focus = rowFocus
         change(&focus)
-        if focus != rowFocus { rowFocus = focus }
+        if keyboardRow != focus.keyboard { keyboardRow = focus.keyboard }
+        if pointerRow != focus.pointer { pointerRow = focus.pointer }
     }
 
     /// Shows the source of the row under the pointer once the pointer has rested on it for 650 ms.
@@ -253,7 +272,7 @@ final class AppModel {
         sourceTipJobID = nil
         guard let id else { return }
         sourceTipTimer = Task { [weak self] in
-            guard (try? await Task.sleep(for: .milliseconds(650))) != nil else { return }
+            guard (try? await Task.sleep(for: .milliseconds(650))) != nil, !Task.isCancelled else { return }
             self?.sourceTipJobID = id
         }
     }
@@ -262,6 +281,7 @@ final class AppModel {
     func popoverDidOpen() {
         isOpen = true
         now = Date()
+        regroup()
         reload()
         ticker?.cancel()
         ticker = Task { [weak self] in
@@ -275,7 +295,7 @@ final class AppModel {
     /// Stops refreshing.
     func popoverDidClose() {
         isOpen = false
-        rowFocus.clearPointer()
+        changeRowFocus { $0.clearPointer() }
         ticker?.cancel()
         ticker = nil
     }
@@ -310,6 +330,8 @@ final class AppModel {
     func show(_ loaded: [Job], at moment: Date) {
         jobs = loaded
         now = moment
+        regroup()
+        changeRowFocus { $0.keep(Set(groups.ordered.map(\.id))) }
         if let selected = selectedJob {
             selectedJob = loaded.first { $0.id == selected.id }
         }

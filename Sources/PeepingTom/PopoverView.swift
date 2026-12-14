@@ -42,13 +42,11 @@ struct ScheduleView: View {
     private let scroll = State(initialValue: ScrollPosition(edge: .top))
     /// Row frames and scroll geometry, kept out of observation so scrolling doesn't redraw the list.
     private let layout = State(initialValue: ListLayout())
-    /// The list's visible height, which sizes the room below the last row.
-    private let viewport = State(initialValue: CGFloat(0))
     @AccessibilityFocusState private var spokenRow: String?
 
-    /// Where the list starts to fade, as a share of its visible height.
-    private static let fadeStart: CGFloat = 0.86
-    private static let content = "ScheduleContent"
+    /// Height of the fade over the bottom of the list, as in the approved interaction frames.
+    private static let fade: CGFloat = 8
+    private static let reveal = RowReveal(fade: fade)
 
     var body: some View {
         let groups = model.groups
@@ -114,9 +112,7 @@ struct ScheduleView: View {
     }
 
     private func list(_ groups: JobGroups) -> some View {
-        let reveal = RowReveal(fade: viewport.wrappedValue * (1 - Self.fadeStart))
-        let firstID = groups.ordered.first?.id
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 upcomingSection("Next up", groups.nextUp, marksNext: true)
                 upcomingSection("Later", groups.later, marksNext: false)
@@ -131,54 +127,52 @@ struct ScheduleView: View {
             }
             .padding(.top, 10)
             .padding(.horizontal, 12)
-            // Room for the last row to rise clear of the fade.
-            .padding(.bottom, max(44, reveal.fade + reveal.clearance))
-            .coordinateSpace(.named(Self.content))
+            .padding(.bottom, 44)
+            .coordinateSpace(.named(ScheduleRow.content))
         }
         .scrollIndicators(.never)
         .scrollPosition(scroll.projectedValue)
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { old, new in
             layout.wrappedValue.geometry = new
-            if new.containerSize.height != viewport.wrappedValue { viewport.wrappedValue = new.containerSize.height }
             // Any scroll, by wheel, bar or key, hides the pointer's row and its tip, which don't follow the list.
             if new.contentOffset.y != old.contentOffset.y { model.listDidScroll() }
+            revealPendingRow()
         }
-        .onChange(of: model.rowFocus.keyboard) { _, id in
-            guard let id else { return }
+        .onChange(of: model.keyboardMoves) {
+            guard let id = model.keyboardRow else { return }
             spokenRow = id
-            bringIntoView(id, isFirst: id == firstID, by: reveal)
+            bringIntoView(id)
         }
-        .mask(
-            LinearGradient(
-                stops: [.init(color: .black, location: Self.fadeStart), .init(color: .clear, location: 1)],
-                startPoint: .top, endPoint: .bottom)
-        )
-        .overlay { sourceTip(groups) }
+        .onAppear {
+            // Back from a job or Settings the list starts at the top; show the picked row again.
+            layout.wrappedValue.pendingRow = model.keyboardRow
+            revealPendingRow()
+        }
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+            }
+        }
+        .overlay { SourceTipOverlay(model: model, layout: layout.wrappedValue) }
     }
 
-    /// Scrolls just enough to show the keyboard's row whole, clear of the top edge and of the fade.
-    private func bringIntoView(_ id: String, isFirst: Bool, by reveal: RowReveal) {
+    /// Scrolls just enough to show a row whole, clear of the top edge and of the fade.
+    private func bringIntoView(_ id: String) {
         guard let row = layout.wrappedValue.rows[id], let geometry = layout.wrappedValue.geometry else { return }
-        let target = reveal.offset(
-            for: row.minY...row.maxY, isFirst: isFirst, offset: geometry.contentOffset.y,
-            viewport: geometry.containerSize.height, content: geometry.contentSize.height)
+        let target = Self.reveal.offset(
+            for: row.minY...row.maxY, isFirst: id == model.groups.ordered.first?.id,
+            offset: geometry.contentOffset.y, viewport: geometry.containerSize.height,
+            content: geometry.contentSize.height)
         if let target { scroll.wrappedValue.scrollTo(y: target) }
     }
 
-    /// The definition's own words for the row the pointer rests on, below the row or above it near the bottom.
-    @ViewBuilder
-    private func sourceTip(_ groups: JobGroups) -> some View {
-        if let id = model.sourceTipJobID, id == model.rowFocus.pointer,
-            let source = groups.ordered.first(where: { $0.id == id })?.triggerSource,
-            let row = layout.wrappedValue.rows[id]
-        {
-            let offset = layout.wrappedValue.geometry?.contentOffset.y ?? 0
-            TipLayout(row: row.offsetBy(dx: 0, dy: -offset)) {
-                SourceTip(text: source)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+    /// Brings the row picked before the list reappeared into view, once its frame and the list's are known.
+    private func revealPendingRow() {
+        let layout = layout.wrappedValue
+        guard let id = layout.pendingRow, layout.rows[id] != nil, layout.geometry != nil else { return }
+        layout.pendingRow = nil
+        bringIntoView(id)
     }
 
     @ViewBuilder
@@ -234,32 +228,14 @@ struct ScheduleView: View {
     private func rows(_ items: [(job: Job, when: String, why: String, isNext: Bool)]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
-                let id = item.job.id
-                let isFocused = id == model.rowFocus.keyboard
                 if index > 0 { DottedRule() }
-                Button {
-                    model.selectedJob = item.job
-                } label: {
-                    JobRow(
-                        job: item.job, when: item.when, why: item.why, isNext: item.isNext,
-                        isPointed: id == model.rowFocus.pointer, isFocused: isFocused)
+                ScheduleRow(
+                    model: model, job: item.job, when: item.when, why: item.why, isNext: item.isNext,
+                    spokenRow: $spokenRow
+                ) { frame in
+                    layout.wrappedValue.rows[item.job.id] = frame
+                    revealPendingRow()
                 }
-                .buttonStyle(.plain)
-                .onContinuousHover { phase in
-                    if case .active = phase {
-                        model.pointer(over: id, isInside: true)
-                    } else {
-                        model.pointer(over: id, isInside: false)
-                    }
-                }
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .named(Self.content))
-                } action: {
-                    layout.wrappedValue.rows[id] = $0
-                }
-                .accessibilityAddTraits(isFocused ? .isSelected : [])
-                .accessibilityHint("Shows the job's details")
-                .accessibilityFocused($spokenRow, equals: id)
             }
         }
     }
@@ -284,14 +260,82 @@ struct ScheduleView: View {
     }
 }
 
+/// One schedule row as a button. It reads the pointer's and the keyboard's rows itself, so a hover redraws the
+/// rows and not the whole schedule.
+private struct ScheduleRow: View {
+    /// The scrolled content's coordinate space, where rows report their frames.
+    static let content = "ScheduleContent"
+
+    let model: AppModel
+    let job: Job
+    let when: String
+    let why: String
+    let isNext: Bool
+    var spokenRow: AccessibilityFocusState<String?>.Binding
+    /// Called with the row's frame in ``content`` whenever it changes.
+    let onFrame: (CGRect) -> Void
+
+    var body: some View {
+        let id = job.id
+        let isFocused = id == model.keyboardRow
+        Button {
+            model.selectedJob = job
+        } label: {
+            JobRow(
+                job: job, when: when, why: why, isNext: isNext, isPointed: id == model.pointerRow,
+                isFocused: isFocused)
+        }
+        .buttonStyle(.plain)
+        .onContinuousHover { phase in
+            if case .active = phase {
+                model.pointer(over: id, isInside: true)
+            } else {
+                model.pointer(over: id, isInside: false)
+            }
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.content))
+        } action: {
+            onFrame($0)
+        }
+        .accessibilityAddTraits(isFocused ? .isSelected : [])
+        .accessibilityHint("Shows the job's details")
+        .accessibilityFocused(spokenRow, equals: id)
+    }
+}
+
+/// The definition's own words for the row the pointer rests on, below the row or above it near the bottom. Its
+/// own view, so the tip appearing redraws only itself.
+private struct SourceTipOverlay: View {
+    let model: AppModel
+    let layout: ListLayout
+
+    var body: some View {
+        if let id = model.sourceTipJobID, id == model.pointerRow,
+            let source = model.groups.ordered.first(where: { $0.id == id })?.triggerSource,
+            let row = layout.rows[id]
+        {
+            let offset = layout.geometry?.contentOffset.y ?? 0
+            TipLayout(row: row.offsetBy(dx: 0, dy: -offset)) {
+                SourceTip(text: source)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 /// Where the schedule's rows sit in the scrolled content, and how far it is scrolled. A reference type held in
 /// view state, so recording them never redraws the list.
 private final class ListLayout {
     var rows: [String: CGRect] = [:]
     var geometry: ScrollGeometry?
+    /// A row to bring into view once its frame and the list's geometry are known.
+    var pendingRow: String?
 }
 
-/// Places one tip at a row's leading edge, below the row or, near the bottom of the list, above it.
+/// Places one tip at a row's leading edge, below the row or, near the bottom of the list, above it; a tip too
+/// tall for either side is cut to fit.
 private struct TipLayout: Layout {
     /// The row, in the list's visible coordinates.
     let row: CGRect
@@ -302,9 +346,10 @@ private struct TipLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let tip = subviews.first else { return }
-        let fitting = ProposedViewSize(width: row.width, height: nil)
-        let height = tip.sizeThatFits(fitting).height
-        let top = TipPlacement.top(for: row.minY...row.maxY, height: height, bottom: bounds.height)
-        tip.place(at: CGPoint(x: bounds.minX + row.minX, y: bounds.minY + top), proposal: fitting)
+        let height = tip.sizeThatFits(ProposedViewSize(width: row.width, height: nil)).height
+        let placement = TipPlacement(row: row.minY...row.maxY, height: height, bottom: bounds.height)
+        tip.place(
+            at: CGPoint(x: bounds.minX + row.minX, y: bounds.minY + placement.top),
+            proposal: ProposedViewSize(width: row.width, height: placement.height))
     }
 }
