@@ -32,6 +32,7 @@ It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 - A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
 - Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting. You can change each one in Settings.
 - A popover you can resize by dragging its corner; it remembers the size.
+- Open at login, off until you turn it on in Settings.
 
 Jobs are read when you open the popover and once a minute while it stays open.
 
@@ -82,7 +83,7 @@ Maintainers: [docs/releasing.md](docs/releasing.md) describes how a release is b
 
 ## Privacy
 
-Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. Logs in Desktop, Documents, Downloads and iCloud Drive, which macOS guards with a privacy prompt, are offered without that check. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences.
+Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. Logs in Desktop, Documents, Downloads and iCloud Drive, which macOS guards with a privacy prompt, are offered without that check. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
 
 ## Credits
 
