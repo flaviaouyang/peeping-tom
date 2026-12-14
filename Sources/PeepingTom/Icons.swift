@@ -1,3 +1,4 @@
+import AppKit
 import PeepingTomCore
 import SwiftUI
 
@@ -83,6 +84,24 @@ enum DialIcon: CaseIterable {
             .fill(style: FillStyle(eoFill: isFilled))
             .frame(width: spec.size.width, height: spec.size.height)
             .accessibilityHidden(true)
+    }
+
+    /// The icon as a template image at its design size, which AppKit tints to suit where it is shown.
+    ///
+    /// - Parameter description: What VoiceOver reads for the image.
+    /// - Returns: A resolution-independent image, drawn again at each scale it is shown at.
+    func templateImage(description: String) -> NSImage {
+        let outline = outline
+        let image = NSImage(size: spec.size, flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(outline.cgPath)
+            context.setFillColor(.black)
+            context.fillPath()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
     }
 
     /// A ready-made outline placed at the top left of the frame it is given.
