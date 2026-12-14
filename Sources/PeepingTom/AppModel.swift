@@ -37,6 +37,8 @@ final class AppModel {
     /// Visible jobs, grouped; rebuilt only when the jobs, the moment or the filters change, since grouping
     /// searches each job's next run.
     private(set) var groups = JobGroups(jobs: [], now: Date(), calendar: .current)
+    /// How times read; follows the Mac's 12- or 24-hour setting, read again each time the popover opens.
+    private(set) var clock: ClockStyle
     /// The job whose details are open, if any.
     var selectedJob: Job? {
         didSet { changeRowFocus { $0.clearPointer() } }
@@ -154,13 +156,15 @@ final class AppModel {
     ///   - loader: Reads the jobs; runs off the main thread.
     ///   - defaults: Where choices are saved; snapshots pass a throwaway suite.
     ///   - now: The moment to show until the first load; snapshots pin it.
+    ///   - clock: How times read; snapshots pin it, so their pictures don't follow this Mac's setting.
     init(
         loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
-        now: Date = Date()
+        now: Date = Date(), clock: ClockStyle = .current
     ) {
         self.loader = loader
         self.defaults = defaults
         self.now = now
+        self.clock = clock
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =
@@ -366,6 +370,7 @@ final class AppModel {
     /// Reloads jobs and keeps relative times fresh while the popover is open.
     func popoverDidOpen() {
         isOpen = true
+        clock = .current
         readLoginItem()
         now = Date()
         regroup()

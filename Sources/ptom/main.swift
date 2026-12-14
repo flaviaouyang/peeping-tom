@@ -36,10 +36,11 @@ let calendar = Calendar.current
 let now = Date()
 let jobs = JobCatalog().load().filter { includeApple || !$0.source.isApple }
 let window = DateInterval(start: now, duration: TimeInterval(hours * 3_600))
+let clock = ClockStyle.current
 let timeFormat = DateFormatter()
 timeFormat.locale = Locale(identifier: "en_US_POSIX")
 timeFormat.calendar = Calendar(identifier: .gregorian)
-timeFormat.dateFormat = "EEE MMM d, HH:mm"
+timeFormat.dateFormat = "EEE MMM d, \(clock.timeFormat)"
 
 print("Next \(hours) hours")
 for firing in Timeline.firings(of: jobs, in: window, calendar: calendar) {
@@ -52,7 +53,7 @@ func section(_ title: String, _ matches: (Job) -> Bool) {
     print("\n\(title)")
     for job in found {
         let state = job.status?.pid.map { " (running, pid \($0))" } ?? ""
-        print("  \(job.label)\(state): \(job.describedTriggers.map(\.summary).joined(separator: "; "))")
+        print("  \(job.label)\(state): \(job.describedTriggers.map { $0.summary(clock) }.joined(separator: "; "))")
     }
 }
 

@@ -1,8 +1,8 @@
 import Foundation
 
-/// Short 24-hour time labels for the popover.
+/// Short time labels for the popover, on a 24-hour or 12-hour clock.
 public enum TimeText {
-    /// When a firing happens, as short as stays unambiguous: "09:00" today, "Tue 09:00"
+    /// When a firing happens, as short as stays unambiguous: "09:00" (or "9:00AM") today, "Tue 09:00"
     /// within a week, "Mar 1" beyond, "Jan 5, 2028" from 300 days out. With `withTime`, a date a week or more
     /// out keeps its time: "Mar 1, 06:30", "Jan 5 2028, 00:00".
     ///
@@ -10,41 +10,47 @@ public enum TimeText {
     ///   - date: The firing.
     ///   - now: The current moment.
     ///   - calendar: Supplies the time zone.
+    ///   - style: How times read; 24-hour unless given.
     ///   - withTime: Whether a date a week or more out keeps its time of day.
     /// - Returns: The label.
-    public static func clock(_ date: Date, now: Date, calendar: Calendar, withTime: Bool = false) -> String {
+    public static func clock(
+        _ date: Date, now: Date, calendar: Calendar, style: ClockStyle = .twentyFourHour, withTime: Bool = false
+    ) -> String {
         let days =
             calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
             .day ?? 0
         let format =
             switch days {
-            case 0: "HH:mm"
-            case 1..<7: "EEE HH:mm"
-            case 7..<300: withTime ? "MMM d, HH:mm" : "MMM d"
-            default: withTime ? "MMM d yyyy, HH:mm" : "MMM d, yyyy"
+            case 0: style.timeFormat
+            case 1..<7: "EEE \(style.timeFormat)"
+            case 7..<300: withTime ? "MMM d, \(style.timeFormat)" : "MMM d"
+            default: withTime ? "MMM d yyyy, \(style.timeFormat)" : "MMM d, yyyy"
             }
         return formatter(format, calendar: calendar).string(from: date)
     }
 
-    /// A firing's labels for a list row, short enough for its narrow time column: "09:00" with "in 8 min"
-    /// today, "02:30" with "tomorrow" for tomorrow (unless within the hour), the weekday within a week,
+    /// A firing's labels for a list row, short enough for its narrow time column: "09:00" (or "9:00AM") with
+    /// "in 8 min" today, "02:30" with "tomorrow" for tomorrow (unless within the hour), the weekday within a week,
     /// "Mar 1" within 300 days and the year beyond.
     ///
     /// - Parameters:
     ///   - date: The firing.
     ///   - now: The current moment.
     ///   - calendar: Supplies the time zone.
+    ///   - style: How times read; 24-hour unless given.
     /// - Returns: The time column's label and the relative label.
-    public static func row(_ date: Date, now: Date, calendar: Calendar) -> (when: String, relative: String) {
+    public static func row(
+        _ date: Date, now: Date, calendar: Calendar, style: ClockStyle = .twentyFourHour
+    ) -> (when: String, relative: String) {
         let days =
             calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
             .day ?? 0
         let relative = relative(date, now: now)
         switch days {
-        case 0: return (formatter("HH:mm", calendar: calendar).string(from: date), relative)
+        case 0: return (formatter(style.timeFormat, calendar: calendar).string(from: date), relative)
         case 1:
             let soon = date.timeIntervalSince(now) < 3_600
-            return (formatter("HH:mm", calendar: calendar).string(from: date), soon ? relative : "tomorrow")
+            return (formatter(style.timeFormat, calendar: calendar).string(from: date), soon ? relative : "tomorrow")
         case 2..<7: return (formatter("EEE", calendar: calendar).string(from: date), relative)
         case 7..<300: return (formatter("MMM d", calendar: calendar).string(from: date), relative)
         default: return (formatter("yyyy", calendar: calendar).string(from: date), relative)

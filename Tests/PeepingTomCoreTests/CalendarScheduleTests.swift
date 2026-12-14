@@ -114,7 +114,7 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
         (CalendarSchedule(minutes: [0], hours: [25]), "Never (a value is out of range)"),
     ])
     func summary(schedule: CalendarSchedule, expected: String) {
-        #expect(schedule.summary == expected)
+        #expect(schedule.summary() == expected)
     }
 }
 
@@ -151,27 +151,27 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
     }
 
     @Test func summariesForTruncatedListsAndMonths() {
-        #expect(CalendarSchedule(minutes: [0], months: [3]).summary == "Every hour, in March")
-        #expect(CalendarSchedule(minutes: [0], hours: [9], weekdays: Array(0...6)).summary == "Every day at 09:00")
+        #expect(CalendarSchedule(minutes: [0], months: [3]).summary() == "Every hour, in March")
+        #expect(CalendarSchedule(minutes: [0], hours: [9], weekdays: Array(0...6)).summary() == "Every day at 09:00")
         #expect(
-            CalendarSchedule(minutes: [0], hours: [9], days: [1], weekdays: Array(0...6)).summary
+            CalendarSchedule(minutes: [0], hours: [9], days: [1], weekdays: Array(0...6)).summary()
                 == "Every day at 09:00"
         )
         #expect(
             CalendarSchedule(minutes: [0], hours: [9], days: [1], weekdays: Array(0...6), requiresDayAndWeekday: true)
-                .summary == "On day 1 of the month at 09:00"
+                .summary() == "On day 1 of the month at 09:00"
         )
-        #expect(CalendarSchedule(minutes: [0], hours: [9], months: Array(1...12)).summary == "Every day at 09:00")
-        #expect(CalendarSchedule(minutes: [0], hours: [9], months: [3]).summary == "Every day in March at 09:00")
+        #expect(CalendarSchedule(minutes: [0], hours: [9], months: Array(1...12)).summary() == "Every day at 09:00")
+        #expect(CalendarSchedule(minutes: [0], hours: [9], months: [3]).summary() == "Every day in March at 09:00")
         #expect(
-            CalendarSchedule(minutes: [30], hours: [9], weekdays: [1, 2, 3, 4, 5]).summary
+            CalendarSchedule(minutes: [30], hours: [9], weekdays: [1, 2, 3, 4, 5]).summary()
                 == "Mondays to Fridays at 09:30"
         )
         #expect(
-            CalendarSchedule(minutes: [0], hours: [0], days: Array(1...8)).summary
+            CalendarSchedule(minutes: [0], hours: [0], days: Array(1...8)).summary()
                 == "On days 1 to 8 of the month at 00:00")
         #expect(
-            CalendarSchedule(minutes: [0], hours: [0], days: Array(stride(from: 1, through: 15, by: 2))).summary
+            CalendarSchedule(minutes: [0], hours: [0], days: Array(stride(from: 1, through: 15, by: 2))).summary()
                 == "On days 1, 3, 5, 7, 9 and 3 others at 00:00"
         )
     }
@@ -183,7 +183,7 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
             + (Array(5...10) + [16]).map { CalendarSchedule(minutes: [0], hours: [9], days: [$0]) }
         let merged = CalendarSchedule.merged(entries)
         #expect(
-            merged.map(\.summary) == [
+            merged.map { $0.summary() } == [
                 "On day 1 of the month, hourly from 12:00 to 23:00",
                 "On days 2 to 4 of the month at 12:00, 17:00 and 22:00",
                 "On days 5 to 10 and 16 of the month at 09:00",
@@ -209,7 +209,7 @@ func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int 
                 .calendar(CalendarSchedule(minutes: [0], hours: [9])), .atLoad,
                 .calendar(CalendarSchedule(minutes: [0], hours: [17])),
             ])
-        #expect(job.startSummary == "Every day at 09:00 and 17:00 and when loaded")
+        #expect(job.startSummary() == "Every day at 09:00 and 17:00 and when loaded")
     }
 
     @Test(arguments: [

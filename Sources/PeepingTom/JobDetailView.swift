@@ -21,7 +21,7 @@ struct JobDetailView: View {
     }
 
     var body: some View {
-        let overview = JobOverview(job: job, now: model.now, calendar: model.calendar)
+        let overview = JobOverview(job: job, now: model.now, calendar: model.calendar, clock: model.clock)
         VStack(spacing: 0) {
             PageBar(title: "Job details") { model.back() }
             ScrollView {
@@ -144,12 +144,12 @@ struct JobDetailView: View {
     /// Every trigger in one sentence, the run after next, and the definition's own words on request.
     private func trigger(following: Date?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(job.startSummary).font(Theme.mono(13)).lineSpacing(3)
+            Text(job.startSummary(model.clock)).font(Theme.mono(13)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 1.5)
             if let following {
                 Text(
-                    "Following run \(TimeText.clock(following, now: model.now, calendar: model.calendar, withTime: true)) · "
+                    "Following run \(TimeText.clock(following, now: model.now, calendar: model.calendar, style: model.clock, withTime: true)) · "
                         + TimeText.relativeExact(following, now: model.now)
                 )
                 .font(Theme.mono(12))
@@ -273,7 +273,7 @@ struct JobDetailView: View {
     private static func tilde(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
 
     private func clock(_ date: Date) -> String {
-        TimeText.clock(date, now: model.now, calendar: model.calendar)
+        TimeText.clock(date, now: model.now, calendar: model.calendar, style: model.clock)
     }
 }
 

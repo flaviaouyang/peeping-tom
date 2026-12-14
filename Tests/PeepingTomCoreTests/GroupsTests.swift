@@ -180,14 +180,14 @@ import Testing
         let job = Job(
             label: "com.example.sync", source: .userAgent,
             triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad, .keepAlive])
-        #expect(job.startSummary == "Every hour at :15, when loaded and kept running")
-        #expect(Job(label: "com.example.idle", source: .userAgent).startSummary == "Never started on its own")
+        #expect(job.startSummary() == "Every hour at :15, when loaded and kept running")
+        #expect(Job(label: "com.example.idle", source: .userAgent).startSummary() == "Never started on its own")
         let weekly = Job(
             label: "com.example.weekly", source: .userAgent,
             triggers: [
                 .interval(seconds: 3_600), .calendar(CalendarSchedule(minutes: [30], hours: [8], weekdays: [1])),
             ])
-        #expect(weekly.startSummary == "Every hour and Mondays at 08:30")
+        #expect(weekly.startSummary() == "Every hour and Mondays at 08:30")
     }
 
     @Test func midSentenceKeepsDayAndMonthNamesCapitalised() {

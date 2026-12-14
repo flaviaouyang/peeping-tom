@@ -32,9 +32,11 @@ public struct JobOverview: Hashable, Sendable {
     ///   - job: The job.
     ///   - now: The current moment.
     ///   - calendar: Supplies the time zone.
-    public init(job: Job, now: Date, calendar: Calendar) {
+    ///   - clock: How times read; 24-hour unless given.
+    public init(job: Job, now: Date, calendar: Calendar, clock: ClockStyle = .twentyFourHour) {
         lastRun = Self.lastRun(job)
-        schedule = job.isOff ? Self.configured(job) : Self.next(job, now: now, calendar: calendar)
+        schedule =
+            job.isOff ? Self.configured(job, clock: clock) : Self.next(job, now: now, calendar: calendar, clock: clock)
         showsFailure = false
         // A job disabled while running still runs now; it just won't start again.
         if job.status?.isRunning == true {
@@ -54,25 +56,26 @@ public struct JobOverview: Hashable, Sendable {
     }
 
     /// The next run: an interval when it comes before any calendar time, else the next calendar time.
-    private static func next(_ job: Job, now: Date, calendar: Calendar) -> Figure {
+    private static func next(_ job: Job, now: Date, calendar: Calendar, clock: ClockStyle) -> Figure {
         if job.intervalComesFirst(after: now, in: calendar), let seconds = job.intervalSeconds {
             return Figure(caption: "Next run", value: TimeText.interval(seconds), detail: "Counted from when it loaded")
         }
         if let date = job.nextFire(after: now, in: calendar) {
             let relative = TimeText.relativeExact(date, now: now)
             return Figure(
-                caption: "Next run", value: TimeText.clock(date, now: now, calendar: calendar, withTime: true),
+                caption: "Next run",
+                value: TimeText.clock(date, now: now, calendar: calendar, style: clock, withTime: true),
                 detail: relative.prefix(1).uppercased() + relative.dropFirst())
         }
         if let seconds = job.intervalSeconds {
             return Figure(caption: "Next run", value: TimeText.interval(seconds), detail: "Counted from when it loaded")
         }
-        return Figure(caption: "Next run", value: "Not timed", detail: untimed(job))
+        return Figure(caption: "Next run", value: "Not timed", detail: untimed(job, clock: clock))
     }
 
     /// The schedule as configured, without a time it will run: the most frequent of the calendar schedules and
     /// the interval, counting the rest as "and N more", else what starts it.
-    private static func configured(_ job: Job) -> Figure {
+    private static func configured(_ job: Job, clock: ClockStyle) -> Figure {
         let schedules = job.describedCalendarSchedules.filter { $0.period != nil }
         let others = schedules.count + (job.intervalSeconds == nil ? 0 : 1) - 1
         func more(_ detail: String) -> String { others > 0 ? "\(detail), and \(others) more" : detail }
@@ -83,12 +86,14 @@ public struct JobOverview: Hashable, Sendable {
                 detail: more("Counted from when it loads"))
         }
         if let first, let frequency = first.frequency {
-            return Figure(caption: "Schedule", value: frequency, detail: more(first.timing))
+            return Figure(caption: "Schedule", value: frequency, detail: more(first.timing(clock)))
         }
-        return Figure(caption: "Schedule", value: "Not timed", detail: untimed(job))
+        return Figure(caption: "Schedule", value: "Not timed", detail: untimed(job, clock: clock))
     }
 
-    private static func untimed(_ job: Job) -> String { job.triggers.first?.summary ?? "Never started on its own" }
+    private static func untimed(_ job: Job, clock: ClockStyle) -> String {
+        job.triggers.first?.summary(clock) ?? "Never started on its own"
+    }
 
     /// What the last finished run left. A running job that never exited is on its first run since loading.
     private static func lastRun(_ job: Job) -> String {

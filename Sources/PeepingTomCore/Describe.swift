@@ -9,23 +9,40 @@ extension CalendarSchedule {
         "July", "August", "September", "October", "November", "December",
     ]
 
-    /// Plain-English summary with 24-hour times, such as "Every day at 09:00" or "Mondays at 08:30".
-    public var summary: String {
+    /// Plain-English summary, such as "Every day at 09:00" or "Mondays at 8:30AM".
+    ///
+    /// - Parameter clock: How times read; 24-hour unless given.
+    /// - Returns: The summary.
+    public func summary(_ clock: ClockStyle = .twentyFourHour) -> String {
         guard !isEmpty else { return "Never (a value is out of range)" }
         let day = dayPhrase(saysEveryDay: hours != nil)
         let text: String =
             switch (hours, minutes) {
             case (let hours?, let minutes?) where isHourlyRange:
-                "\(day), hourly from \(String(format: "%02d:%02d", hours.first!, minutes[0]))"
-                    + " to \(String(format: "%02d:%02d", hours.last!, minutes[0]))"
+                "\(day), hourly from \(clock.time(hour: hours.first!, minute: minutes[0]))"
+                    + " to \(clock.time(hour: hours.last!, minute: minutes[0]))"
             case (let hours?, let minutes?):
-                "\(day) at \(list(hours.flatMap { hour in minutes.map { String(format: "%02d:%02d", hour, $0) } }))"
+                "\(day) at \(list(times(hours, minutes, clock)))"
             case (let hours?, nil):
-                "\(day), every minute of hour \(list(hours.map { String(format: "%02d", $0) }))"
+                "\(day), every minute of \(hourPhrase(hours, clock))"
             case (nil, let minutes):
                 [minutePhrase(minutes), day.isEmpty ? nil : day].compactMap { $0 }.joined(separator: ", ")
             }
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// The hours a schedule fills every minute of: "hour 09 and 14", or "the 9AM and 2PM hours".
+    private func hourPhrase(_ hours: [Int], _ clock: ClockStyle) -> String {
+        let names = list(hours.map(clock.hour))
+        switch clock {
+        case .twentyFourHour: return "hour \(names)"
+        case .twelveHour: return "the \(names) hour\(hours.count == 1 ? "" : "s")"
+        }
+    }
+
+    /// Every pairing of the hours and minutes as times of day, in order.
+    private func times(_ hours: [Int], _ minutes: [Int], _ clock: ClockStyle) -> [String] {
+        hours.flatMap { hour in minutes.map { clock.time(hour: hour, minute: $0) } }
     }
 
     private func minutePhrase(_ minutes: [Int]?) -> String {
@@ -140,16 +157,19 @@ extension CalendarSchedule {
     }
 
     /// When the schedule fires, to go under ``frequency``: "At :15" for an hourly schedule, "At 09:00 and 21:00"
-    /// for a daily one at set times, and the whole ``summary`` when days, weekdays or months limit it, or
+    /// for a daily one at set times, and the whole ``summary(_:)`` when days, weekdays or months limit it, or
     /// otherwise.
-    public var timing: String {
-        guard !dayMatters, !someWeekdays, !someMonths else { return summary }
+    ///
+    /// - Parameter clock: How times read; 24-hour unless given.
+    /// - Returns: The timing.
+    public func timing(_ clock: ClockStyle = .twentyFourHour) -> String {
+        guard !dayMatters, !someWeekdays, !someMonths else { return summary(clock) }
         switch (period, hours, minutes) {
         case (.hour?, _, let minutes?): return "At \(list(minutes.map { String(format: ":%02d", $0) }))"
         case (.day?, let hours?, let minutes?) where !isHourlyRange:
-            return "At \(list(hours.flatMap { hour in minutes.map { String(format: "%02d:%02d", hour, $0) } }))"
+            return "At \(list(times(hours, minutes, clock)))"
         case (.minute?, nil, _): return "All day, every day"
-        default: return summary
+        default: return summary(clock)
         }
     }
 
@@ -238,9 +258,12 @@ extension String {
 
 extension Trigger {
     /// Plain-English summary of the trigger.
-    public var summary: String {
+    ///
+    /// - Parameter clock: How times read; 24-hour unless given.
+    /// - Returns: The summary.
+    public func summary(_ clock: ClockStyle = .twentyFourHour) -> String {
         switch self {
-        case .calendar(let schedule): schedule.summary
+        case .calendar(let schedule): schedule.summary(clock)
         case .interval(let seconds): Trigger.intervalSummary(seconds)
         case .atLoad: "When loaded (at login or boot)"
         case .keepAlive: "Kept running"
@@ -287,11 +310,14 @@ extension Job {
 
     /// Every trigger in one sentence: "Every hour at :15 and when loaded". After the first trigger, starting at
     /// load is just "when loaded", since the job's kind already says whether that is login or boot.
-    public var startSummary: String {
+    ///
+    /// - Parameter clock: How times read; 24-hour unless given.
+    /// - Returns: The sentence.
+    public func startSummary(_ clock: ClockStyle = .twentyFourHour) -> String {
         let parts = describedTriggers.enumerated().map { index, trigger in
-            guard index > 0 else { return trigger.summary }
+            guard index > 0 else { return trigger.summary(clock) }
             if trigger == .atLoad { return "when loaded" }
-            return trigger.summary.midSentence
+            return trigger.summary(clock).midSentence
         }
         guard let last = parts.last else { return "Never started on its own" }
         return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last

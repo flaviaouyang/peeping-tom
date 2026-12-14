@@ -25,7 +25,7 @@ enum Snapshot {
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
-        let model = AppModel(loader: { [] }, defaults: defaults)
+        let model = AppModel(loader: { [] }, defaults: defaults, clock: .twentyFourHour)
         // A stand-in login item, so Settings shows its switch without touching the system's.
         model.loginItem = LoginItem(isEnabled: { false }, setEnabled: { _ in })
         // The demo logs aren't on this Mac; show them as there, as the approved frames do.
@@ -35,6 +35,14 @@ enum Snapshot {
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
             to: directory.appending(path: "schedule-peek.png"))
+        let twelveHour = AppModel(loader: { [] }, defaults: defaults, clock: .twelveHour)
+        twelveHour.readableLogs = DemoJobs.logs
+        twelveHour.show(DemoJobs.all, at: now)
+        try render(
+            PopoverView(model: twelveHour, sceneMoment: SceneMoment()),
+            to: directory.appending(path: "schedule-12-hour.png"))
+        twelveHour.selectedJob = twelveHour.jobs.first { $0.label == "com.example.sync-notes" }
+        try render(PopoverView(model: twelveHour), to: directory.appending(path: "running-job-12-hour.png"))
         try writeMenuBarIcon(to: directory.appending(path: "menubar-icon.png"))
         try render(
             ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
@@ -150,7 +158,7 @@ enum Snapshot {
     /// interval and untimed; the empty schedule and the failed and not loaded details by night too.
     private static func writeStates(model: AppModel, defaults: UserDefaults, to directory: URL) throws {
         let dark = NSAppearance(named: .darkAqua)
-        let empty = AppModel(loader: { [] }, defaults: defaults)
+        let empty = AppModel(loader: { [] }, defaults: defaults, clock: .twentyFourHour)
         empty.show([], at: model.now)
         for (name, appearance) in [("state-empty.png", NSAppearance(named: .aqua)), ("state-empty-dark.png", dark)] {
             try render(
@@ -173,7 +181,7 @@ enum Snapshot {
             loader: {
                 gate.wait()
                 return []
-            }, defaults: defaults, now: model.now)
+            }, defaults: defaults, now: model.now, clock: .twentyFourHour)
         loading.reload()
         try render(
             PopoverView(model: loading, sceneMoment: SceneMoment()), to: directory.appending(path: "state-loading.png"))
