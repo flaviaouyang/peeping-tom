@@ -53,6 +53,32 @@ import Testing
         #expect(map == .defaults)
     }
 
+    @Test func combinationsTheSearchFieldUsesAreRefused() {
+        var map = ShortcutMap.defaults
+        let editing = [
+            KeyCombo(.left), KeyCombo(.right, .shift), KeyCombo(.left, .option), KeyCombo(.right, .command),
+            KeyCombo(.character("a"), .command), KeyCombo(.character("c"), .command),
+            KeyCombo(.character("v"), .command), KeyCombo(.character("x"), .command),
+            KeyCombo(.character("z"), [.shift, .command]), KeyCombo(.delete, .command),
+        ]
+        for combo in editing {
+            #expect(throws: ShortcutProblem.editsSearchField) { try map.assign(combo, to: .refresh) }
+        }
+        try? map.assign(KeyCombo(.left, .control), to: .previous)
+        try? map.assign(KeyCombo(.character("v"), [.option, .command]), to: .refresh)
+        #expect(map.combo(for: .previous) == KeyCombo(.left, .control))
+        #expect(map.combo(for: .refresh) == KeyCombo(.character("v"), [.option, .command]))
+        #expect(
+            ShortcutHint.refused(KeyCombo(.character("v"), .command), .editsSearchField, recording: .refresh).lines
+                == [
+                    [.key("⌘V"), .text(" would edit the search field.")],
+                    [.text("Try another shortcut or press "), .key("Esc"), .text(" to cancel.")],
+                ])
+        #expect(
+            ShortcutHint.refused(KeyCombo(.left), .editsSearchField, recording: .previous).spoken.hasPrefix(
+                "← would move the cursor in the search field."))
+    }
+
     @Test func onlyArrowsReturnAndEscWorkWithoutCommandOrControl() {
         for key in [KeyCombo.Key.up, .down, .left, .right, .returnKey, .escape] {
             #expect(KeyCombo(key).isUsable)

@@ -104,6 +104,18 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         return prefix + name
     }
 
+    /// Whether the search field uses it to move the cursor or edit: ← and → without ⌃, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z
+    /// (with or without ⇧), and ⌘ with either Delete.
+    public var editsSearchField: Bool {
+        switch key {
+        case .left, .right: !modifiers.contains(.control)
+        case .character(let text):
+            modifiers.subtracting(.shift) == .command && ["a", "c", "v", "x", "z"].contains(text)
+        case .delete, .forwardDelete: modifiers.contains(.command)
+        default: false
+        }
+    }
+
     /// Whether it can be a shortcut. A typing key, Tab or either Delete needs ⌘ or ⌃: alone it would type in the search
     /// field or take keyboard focus, and with only ⌥ it would take the dead keys that type accents.
     public var isUsable: Bool {
@@ -120,6 +132,8 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     case taken(by: ShortcutAction)
     /// A typing key, Tab or Delete without ⌘ or ⌃.
     case needsModifier
+    /// The search field uses it to move the cursor or edit its text.
+    case editsSearchField
 }
 
 /// A run of the shortcuts page's hint: words, or a key drawn as a keycap.
@@ -181,6 +195,12 @@ public enum ShortcutHint: Equatable, Sendable {
                     .text("\(combo.modifiers.isEmpty ? " alone" : "") would \(Self.effect(of: combo.key))."),
                 ],
                 [.text("Add "), .key("⌘"), .text(" or "), .key("⌃"), .text(", or press ")] + cancel,
+            ]
+        case .refused(let combo, .editsSearchField, _):
+            let effect = [.left, .right].contains(combo.key) ? "move the cursor in" : "edit"
+            return [
+                [.key(combo.display), .text(" would \(effect) the search field.")],
+                [.text("Try another shortcut or press ")] + cancel,
             ]
         case .saved(let combo, let action):
             // The approved frame ends on the keycap, with no full stop after it.
@@ -253,6 +273,7 @@ public struct ShortcutMap: Codable, Equatable, Sendable {
     /// - Throws: ``ShortcutProblem`` when the combination isn't kept.
     public mutating func assign(_ combo: KeyCombo, to action: ShortcutAction) throws(ShortcutProblem) {
         guard combo.isUsable else { throw .needsModifier }
+        guard !combo.editsSearchField else { throw .editsSearchField }
         if let owner = self.action(for: combo), owner != action { throw .taken(by: owner) }
         bindings[action] = combo
     }
