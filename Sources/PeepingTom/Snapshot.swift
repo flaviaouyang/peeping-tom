@@ -31,6 +31,7 @@ enum Snapshot {
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
             to: directory.appending(path: "schedule-peek.png"))
+        try writeMenuBarIcon(to: directory.appending(path: "menubar-icon.png"))
         try render(
             ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
             size: CGSize(width: 334, height: 110))
@@ -100,6 +101,28 @@ enum Snapshot {
                 appearance: appearance)
         }
         model.selectedJob = nil
+    }
+
+    /// Writes the menu bar icon at four times its size, black on white as a light menu bar tints it.
+    private static func writeMenuBarIcon(to url: URL) throws {
+        let image = DialIcon.watch.templateImage(description: "Peeping Tom")
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * 4), pixelsHigh: Int(image.size.height * 4),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)
+        else { throw CocoaError(.fileWriteUnknown) }
+        bitmap.size = image.size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSColor.white.setFill()
+        NSRect(origin: .zero, size: image.size).fill()
+        image.draw(in: NSRect(origin: .zero, size: image.size))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = bitmap.representation(using: .png, properties: [:]) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try data.write(to: url)
     }
 
     /// Draws a view offscreen and writes it as a PNG.
