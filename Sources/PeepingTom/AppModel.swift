@@ -146,9 +146,14 @@ final class AppModel {
     /// - Parameters:
     ///   - loader: Reads the jobs; runs off the main thread.
     ///   - defaults: Where choices are saved; snapshots pass a throwaway suite.
-    init(loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard) {
+    ///   - now: The moment to show until the first load; snapshots pin it.
+    init(
+        loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
+        now: Date = Date()
+    ) {
         self.loader = loader
         self.defaults = defaults
+        self.now = now
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =

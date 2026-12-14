@@ -171,7 +171,7 @@ enum Snapshot {
             loader: {
                 gate.wait()
                 return []
-            }, defaults: defaults)
+            }, defaults: defaults, now: model.now)
         loading.reload()
         try render(
             PopoverView(model: loading, sceneMoment: SceneMoment()), to: directory.appending(path: "state-loading.png"))
