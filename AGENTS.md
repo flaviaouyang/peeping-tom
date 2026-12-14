@@ -16,7 +16,7 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 - `docs/index.html`: the product page, built from the approved Doop frames Launch desktop v3 and mobile v3 (one responsive page). Plain HTML and CSS with no scripts; it uses `docs/icon.svg`, `docs/screenshots/` and copies of the bundled fonts in `docs/fonts/`. Meant for GitHub Pages from `docs/` once the repo is public.
 - `Sources/ptom/`: a command-line listing used to check the core against the real machine.
 - `Tests/PeepingTomCoreTests/` and `Tests/PeepingTomTests/` (the app's model): Swift Testing.
-- `scripts/check.sh`: lint, then build and test. `scripts/bundle.sh`: builds `build/PeepingTom.app` (universal with `--universal`), ad-hoc signed unless `PEEPING_TOM_SIGN_IDENTITY` names a certificate. `scripts/release.sh`: the signed, notarized disk image and its checksum (`docs/releasing.md`).
+- `scripts/check.sh`: lint, then build and test. `.github/workflows/check.yml` runs it on pull requests and pushes to `main`, and only while the repository is public (macOS runners are free only then). `scripts/bundle.sh`: builds `build/PeepingTom.app` (universal with `--universal`), ad-hoc signed unless `PEEPING_TOM_SIGN_IDENTITY` names a certificate. `scripts/release.sh`: the signed, notarized disk image and its checksum (`docs/releasing.md`).
 - `Resources/`: `Info.plist` and the app icon. `AppIcon.svg` is the approved drawing (Doop PaperPeek) as an 832 px tile with a 96 px margin in 1024 (close to Apple's 824/100, so each unit is whole pixels); `scripts/app-icon.sh` renders it into the committed `AppIcon.icns` (needs Google Chrome). Never redraw the icon by hand.
 
 ## Rules
@@ -27,7 +27,7 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 - **Semantics come from the man pages** (`man launchd.plist`, `man 5 crontab`): a missing calendar key is a wildcard, Weekday 0 and 7 are Sunday, Day and Weekday both set means either matches (in cron, both must match when one of the two fields starts with `*`, as Vixie cron does). Dates are always Gregorian, whatever the user's calendar.
 - **`launchctl print` output is undocumented**: parsers skip lines they don't recognize.
 - Swift style: `swift format` with `.swift-format` (4 spaces, 120 columns); DocC comments (`- Parameters:`, `- Returns:`) on public API; 24-hour times in the UI.
-- No hosted CI and no paid service without Flavia's yes (the maintainer tracks these in the local `dev/HUMAN.md`).
+- No paid service and no hosted CI beyond `.github/workflows/check.yml` without Flavia's yes (the maintainer tracks these in the local `dev/HUMAN.md`).
 - Git: branch, pull request, Flavia merges. No attribution trailers in commits or pull requests.
 
 ## Known issues
