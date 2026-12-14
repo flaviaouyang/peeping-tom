@@ -13,6 +13,12 @@ You need macOS 15 or later and the Swift 6 toolchain; the Xcode Command Line Too
 
 Run `./scripts/check.sh` before you open a pull request. For UI changes, attach the snapshots that changed.
 
+With only the Command Line Tools:
+
+- Use `./scripts/check.sh` rather than a bare `swift test`; it passes the Swift Testing plugin folder, without which an incremental test build fails with "plugin for module 'TestingMacros' not found".
+- The SwiftUI macro plugin is missing, so `@State` doesn't compile. Use the wrapper as a plain property instead: `private let isHovered = State(initialValue: false)`, then `isHovered.wrappedValue`.
+- The linker warns that `/Library/Developer/CommandLineTools/Developer/Library/Frameworks` isn't found. It's harmless.
+
 ## Rules
 
 - The app is read-only. It never creates, edits, loads, unloads, starts or stops a job. Revealing a file in Finder or opening a log is fine.
