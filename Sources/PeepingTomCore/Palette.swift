@@ -2,11 +2,17 @@ import Foundation
 
 /// One of the six approved colour palettes: Indigo, Press or Pine, by day (light) or by night (dark).
 public enum PaletteID: String, CaseIterable, Hashable, Sendable {
+    /// Indigo ink on warm paper; the default for the light appearance.
     case indigoDay = "indigo-day"
+    /// Navy ink on newsprint cream, with a brick accent.
     case pressDay = "press-day"
+    /// Deep green ink on pale sage paper.
     case pineDay = "pine-day"
+    /// Pale lavender ink on deep indigo.
     case indigoNight = "indigo-night"
+    /// Cream ink on charcoal, with an amber accent; the default for the dark appearance.
     case pressNight = "press-night"
+    /// Mint ink on dark teal.
     case pineNight = "pine-night"
 
     /// Whether the palette is for the dark appearance.

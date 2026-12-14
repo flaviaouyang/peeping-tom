@@ -3,10 +3,15 @@ import Foundation
 
 /// One drawing step of a path, in the path's own coordinates (y grows downwards, as in SVG).
 public enum PathElement: Equatable, Sendable {
+    /// Starts a subpath at a point.
     case move(to: CGPoint)
+    /// A straight line to a point.
     case line(to: CGPoint)
+    /// A quadratic Bézier to a point, with one control point.
     case quadCurve(to: CGPoint, control: CGPoint)
+    /// A cubic Bézier to a point, with two control points.
     case curve(to: CGPoint, control1: CGPoint, control2: CGPoint)
+    /// A line back to the subpath's start, closing it.
     case closeSubpath
 }
 
