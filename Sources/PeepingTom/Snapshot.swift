@@ -70,6 +70,7 @@ enum Snapshot {
                 to: directory.appending(path: "settings-\(name).png"), size: size)
         }
         model.popoverSize = PopoverSizing.initial
+        try writePalettes(model: model, running: running, to: directory)
         model.screen = .shortcuts
         try render(PopoverView(model: model), to: directory.appending(path: "shortcuts.png"))
         model.recordingAction = .refresh
@@ -78,10 +79,44 @@ enum Snapshot {
         try render(PopoverView(model: model), to: directory.appending(path: "shortcut-conflict.png"))
     }
 
-    private static func render(_ view: some View, to url: URL, size: CGSize = CGSize(width: 360, height: 540)) throws {
+    /// Writes the schedule and the running job in each of the six palettes, in the appearance each is for.
+    private static func writePalettes(model: AppModel, running: Job?, to directory: URL) throws {
+        defer { Theme.palettes.choice = PaletteChoice() }
+        for id in PaletteID.allCases {
+            if id.isNight {
+                Theme.palettes.choice.dark = id
+            } else {
+                Theme.palettes.choice.light = id
+            }
+            let appearance = NSAppearance(named: id.isNight ? .darkAqua : .aqua)
+            model.screen = .schedule
+            model.selectedJob = nil
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()),
+                to: directory.appending(path: "palette-\(id.rawValue)-schedule.png"), appearance: appearance)
+            model.selectedJob = running
+            try render(
+                PopoverView(model: model), to: directory.appending(path: "palette-\(id.rawValue)-running-job.png"),
+                appearance: appearance)
+        }
+        model.selectedJob = nil
+    }
+
+    /// Draws a view offscreen and writes it as a PNG.
+    ///
+    /// - Parameters:
+    ///   - view: The view.
+    ///   - url: The file to write.
+    ///   - size: The view's size in points.
+    ///   - appearance: Light or dark; light unless given, whatever this Mac uses.
+    private static func render(
+        _ view: some View, to url: URL, size: CGSize = CGSize(width: 360, height: 540),
+        appearance: NSAppearance? = NSAppearance(named: .aqua)
+    ) throws {
         let host = NSHostingView(rootView: view)
         host.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.appearance = appearance
         window.contentView = host
         window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
         window.orderBack(nil)
