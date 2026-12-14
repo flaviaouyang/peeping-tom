@@ -64,6 +64,8 @@ struct DottedRule: View {
 /// A job's live state as shape, word and colour together: running, exit N, off or not loaded.
 struct StateTag: View {
     let job: Job
+    /// Drawn on the next job's solid fill, where the state colours don't read; the shape and word still tell it.
+    var isOnFill = false
 
     var body: some View {
         if let state {
@@ -72,7 +74,7 @@ struct StateTag: View {
                 Text(state.word)
             }
             .font(Theme.mono(10))
-            .foregroundStyle(state.color)
+            .foregroundStyle(isOnFill ? Theme.accentInk : state.color)
             .fixedSize()
         }
     }
@@ -129,7 +131,7 @@ struct JobRow: View {
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
-            StateTag(job: job)
+            StateTag(job: job, isOnFill: isNext)
         }
         .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
         .padding(6)
