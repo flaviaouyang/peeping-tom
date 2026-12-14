@@ -175,6 +175,13 @@ final class AppModel {
             hasLoaded: hasLoaded, isLoading: isLoading, visibleCount: groups.count, searchText: searchText)
     }
 
+    /// Whether a file can be opened: a readable regular file, after following links. Snapshots replace it.
+    @ObservationIgnored var isReadableFile: (String) -> Bool = { path in
+        let resolved = URL(filePath: path).resolvingSymlinksInPath().path
+        let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
+        return type == .typeRegular && FileManager.default.isReadableFile(atPath: resolved)
+    }
+
     /// Number of Apple's jobs, for the filter's label.
     var appleJobCount: Int { jobs.count { $0.source.isApple } }
 

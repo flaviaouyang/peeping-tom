@@ -21,15 +21,16 @@ struct JobDetailView: View {
     }
 
     var body: some View {
+        let overview = JobOverview(job: job, now: model.now, calendar: model.calendar)
         VStack(spacing: 0) {
             PageBar(title: "Job details") { model.back() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     identity
-                    overview
+                    band(overview)
                     if let pid = job.status?.pid {
                         HStack {
-                            Text(lastRun).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
+                            Text(overview.lastRun).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
                             Spacer()
                             DestinationLink(title: "Activity Monitor", help: "Open Activity Monitor") {
                                 Self.open(Self.activityMonitor)
@@ -38,13 +39,19 @@ struct JobDetailView: View {
                         }
                         .padding(.top, 9)
                     }
-                    trigger
+                    trigger(following: overview.followingRun)
                     file("Command", Self.commandText(job)) { EmptyView() }
                     definition
                     ForEach(job.logPaths, id: \.self) { path in
                         file("Log", Self.tilde(path)) {
-                            DestinationLink(title: "Console", help: "Open log in Console") { Self.openInConsole(path) }
-                                .disabled(!Self.isRegularFile(path))
+                            // A log that isn't there, or can't be read, has nothing to open.
+                            if model.isReadableFile(path) {
+                                DestinationLink(title: "Console", help: "Open log in Console") {
+                                    Self.openInConsole(path)
+                                }
+                            } else {
+                                Text("File unavailable").font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+                            }
                         }
                     }
                 }
@@ -64,19 +71,22 @@ struct JobDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(job.displayName).font(Theme.display(26, .semibold)).lineLimit(2)
                 Text(job.label).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted).textSelection(.enabled)
-                Text(job.source.kind).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+                    .frame(minHeight: 17)
+                Text(job.source.kind).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted).frame(minHeight: 16.5)
             }
         }
         .padding(.vertical, 14)
     }
 
-    /// Next run and status side by side on the panel band.
-    private var overview: some View {
+    /// The next run, or a job that won't run's schedule, and its status, side by side on the panel band.
+    private func band(_ overview: JobOverview) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            metric("Next run", next.metric) { Text(next.detail).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted) }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            metric(overview.schedule) {
+                Text(overview.schedule.detail).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Rectangle().fill(Theme.line).frame(width: 1)
-            metric("Status", status.metric) {
+            metric(overview.status) {
                 if let pid = job.status?.pid {
                     Button {
                         copy(pid)
@@ -92,9 +102,15 @@ struct JobDetailView: View {
                     .buttonStyle(.plain)
                     .help("Copy process ID")
                     .accessibilityLabel("Copy process ID \(pid)")
+                } else if overview.showsFailure {
+                    HStack(spacing: 4) {
+                        DialIcon.failed.view
+                        Text(overview.status.detail)
+                    }
+                    .font(Theme.mono(12))
+                    .foregroundStyle(Theme.failed)
                 } else {
-                    Text(status.detail).font(Theme.mono(12))
-                        .foregroundStyle(job.lastRunFailed ? Theme.failed : Theme.inkMuted)
+                    Text(overview.status.detail).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
                 }
             }
             .padding(.leading, 14)
@@ -109,28 +125,25 @@ struct JobDetailView: View {
         .padding(.horizontal, -12)
     }
 
-    private func metric<Detail: View>(_ caption: String, _ value: String, @ViewBuilder detail: () -> Detail)
-        -> some View
-    {
+    private func metric<Detail: View>(_ figure: JobOverview.Figure, @ViewBuilder detail: () -> Detail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(caption).font(Theme.mono(12, .semibold))
-            Text(value).font(Theme.mono(21, .medium)).frame(minHeight: 30)
-            detail()
+            // Each line as tall as the design's line height, text centred in it.
+            Text(figure.caption).font(Theme.mono(12, .semibold)).frame(minHeight: 18)
+            Text(figure.value).font(Theme.mono(21, .medium)).frame(minHeight: 30)
+            detail().frame(minHeight: 17)
         }
         .accessibilityElement(children: .combine)
     }
 
     /// Every trigger in one sentence, the run after next, and the definition's own words on request.
-    private var trigger: some View {
-        let fires = job.nextFires(after: model.now, count: 2, in: model.calendar)
-        return VStack(alignment: .leading, spacing: 0) {
+    private func trigger(following: Date?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             Text(job.startSummary).font(Theme.mono(13)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
-            // An interval's runs can't be placed in time, so the following calendar run would mislead.
-            if fires.count == 2, job.intervalSeconds == nil {
+            if let following {
                 Text(
-                    "Following run at \(Self.clock(fires[1], model.calendar)) · "
-                        + TimeText.relativeExact(fires[1], now: model.now)
+                    "Following run at \(Self.clock(following, model.calendar)) · "
+                        + TimeText.relativeExact(following, now: model.now)
                 )
                 .font(Theme.mono(12))
                 .foregroundStyle(Theme.inkMuted)
@@ -160,13 +173,13 @@ struct JobDetailView: View {
             .buttonStyle(.plain)
             .help(job.source == .cron ? "The crontab line" : "The launchd keys that start it")
             if isShown {
-                Text(source)
-                    .font(Theme.mono(12))
+                // launchd's keys one to a line, as the approved frames set them; a crontab line stays whole.
+                Text(job.source == .cron ? source : source.replacingOccurrences(of: "; ", with: "\n"))
+                    .font(Theme.mono(11))
                     .lineSpacing(2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 7)
+                    .padding(7)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.panel, in: .rect(cornerRadius: Theme.controlRadius))
             }
@@ -202,38 +215,6 @@ struct JobDetailView: View {
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
-    private var next: (metric: String, detail: String) {
-        if job.intervalComesFirst(after: model.now, in: model.calendar), let seconds = job.intervalSeconds {
-            return (TimeText.interval(seconds), "Counted from when it loaded")
-        }
-        if let date = job.nextFire(after: model.now, in: model.calendar) {
-            let relative = TimeText.relativeExact(date, now: model.now)
-            return (Self.clock(date, model.calendar), relative.prefix(1).uppercased() + relative.dropFirst())
-        }
-        if let seconds = job.intervalSeconds {
-            return (TimeText.interval(seconds), "Counted from when it loaded")
-        }
-        return ("Not timed", job.triggers.first?.summary ?? "Never started on its own")
-    }
-
-    private var status: (metric: String, detail: String) {
-        if job.isDisabled { return ("Off", "Disabled, so it won't run") }
-        if job.isLoaded == false { return ("Not loaded", "Won't run until launchd loads it") }
-        if job.status?.isRunning == true { return ("Running", "") }
-        if job.source == .cron { return ("Scheduled", "Cron keeps no run state") }
-        return ("Idle", lastRun)
-    }
-
-    /// What the last finished run left. A running job that never exited is on its first run since loading.
-    private var lastRun: String {
-        switch job.status?.lastExitStatus {
-        case nil where job.status?.isRunning == true: "First run since it loaded"
-        case nil: "Hasn't run yet"
-        case 0: "Last run OK"
-        case let code?: "Last run exit \(code)"
-        }
-    }
-
     /// Copies the process ID after reading the job's state again, so a finished process is never copied.
     private func copy(_ pid: Int) {
         let job = job
@@ -260,12 +241,6 @@ struct JobDetailView: View {
     private static func openInConsole(_ path: String) {
         NSWorkspace.shared.open(
             [URL(filePath: path)], withApplicationAt: console, configuration: NSWorkspace.OpenConfiguration())
-    }
-
-    private static func isRegularFile(_ path: String) -> Bool {
-        let resolved = URL(filePath: path).resolvingSymlinksInPath().path
-        let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
-        return type == .typeRegular
     }
 
     /// The command as the user would type it: a cron line's own text, paths in the home folder with `~`.
