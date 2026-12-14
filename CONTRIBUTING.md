@@ -17,7 +17,7 @@ With only the Command Line Tools:
 
 - Use `./scripts/check.sh` rather than a bare `swift test`; it passes the Swift Testing plugin folder, without which an incremental test build fails with "plugin for module 'TestingMacros' not found".
 - The SwiftUI macro plugin is missing, so `@State` doesn't compile. Use the wrapper as a plain property instead: `private let isHovered = State(initialValue: false)`, then `isHovered.wrappedValue`.
-- The linker warns that `/Library/Developer/CommandLineTools/Developer/Library/Frameworks` isn't found. It's harmless.
+- The linker warns that two search paths under `/Library/Developer/CommandLineTools/Developer` aren't found. The warnings are harmless.
 
 ## Rules
 
