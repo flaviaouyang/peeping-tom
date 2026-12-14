@@ -94,6 +94,7 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.horizontal, 12)
+                .padding(.bottom, ResizeGrip.side)
             }
             .scrollIndicators(.never)
         }
@@ -256,6 +257,7 @@ struct ShortcutsView: View {
                         .padding(.top, 18)
                 }
                 .padding(.horizontal, 12)
+                .padding(.bottom, ResizeGrip.side)
             }
             .scrollIndicators(.never)
         }

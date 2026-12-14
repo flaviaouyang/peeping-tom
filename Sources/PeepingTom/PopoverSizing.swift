@@ -114,6 +114,10 @@ private struct GripTarget: NSViewRepresentable {
 
 /// The corner grip that resizes the popover, on the corner facing the larger part of the screen.
 struct ResizeGrip: View {
+    /// The grip's side; pages without a footer leave this much room below their content, so their last control
+    /// can scroll clear of it.
+    static let side: CGFloat = 22
+
     let model: AppModel
 
     var body: some View {
@@ -125,7 +129,7 @@ struct ResizeGrip: View {
         }
         .stroke(Theme.inkMuted, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
         .scaleEffect(x: model.sizing.gripOnLeft ? -1 : 1, y: 1)
-        .frame(width: 22, height: 22)
+        .frame(width: Self.side, height: Self.side)
         .overlay { GripTarget(model: model) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Popover size")
