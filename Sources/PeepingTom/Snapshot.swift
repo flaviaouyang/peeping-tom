@@ -78,6 +78,16 @@ enum Snapshot {
                 PopoverView(model: model, sceneMoment: SceneMoment()),
                 to: directory.appending(path: "settings-\(name).png"), size: size)
         }
+        // A popover dragged wide: the pages keep their content in a centred column.
+        let wide = CGSize(width: 1200, height: 720)
+        model.popoverSize = wide
+        for screen in [AppModel.Screen.settings, .appearance, .shortcuts] {
+            model.screen = screen
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()),
+                to: directory.appending(path: "\(screen)-wide.png"), size: wide)
+        }
+        model.screen = .settings
         model.popoverSize = PopoverSizing.initial
         try writePalettes(model: model, running: running, to: directory)
         try writeAppearance(model: model, to: directory)

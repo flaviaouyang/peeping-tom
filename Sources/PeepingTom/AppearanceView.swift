@@ -41,6 +41,7 @@ struct AppearanceView: View {
                 .padding(.top, 18)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 28)
+                .pageColumn()
             }
             .scrollIndicators(.never)
             .scrollPosition(position.projectedValue)
