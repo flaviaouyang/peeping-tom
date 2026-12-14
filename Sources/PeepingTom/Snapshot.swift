@@ -72,6 +72,8 @@ enum Snapshot {
         }
         model.popoverSize = PopoverSizing.initial
         try writePalettes(model: model, running: running, to: directory)
+        try writeAppearance(model: model, to: directory)
+        try writeNight(model: model, to: directory)
         model.screen = .shortcuts
         try render(PopoverView(model: model), to: directory.appending(path: "shortcuts.png"))
         model.recordingAction = .refresh
@@ -101,6 +103,49 @@ enum Snapshot {
                 appearance: appearance)
         }
         model.selectedJob = nil
+    }
+
+    /// Writes Settings in the dark appearance, and the Appearance page with macOS light, with macOS dark, and
+    /// overriding it.
+    private static func writeAppearance(model: AppModel, to directory: URL) throws {
+        let (light, dark) = (NSAppearance(named: .aqua), NSAppearance(named: .darkAqua))
+        model.screen = .settings
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "settings-dark.png"),
+            appearance: dark)
+        model.screen = .appearance
+        try render(PopoverView(model: model), to: directory.appending(path: "appearance-light.png"), appearance: light)
+        try render(PopoverView(model: model), to: directory.appending(path: "appearance-dark.png"), appearance: dark)
+        model.appearance.mode = .dark
+        try render(
+            PopoverView(model: model), to: directory.appending(path: "appearance-override-dark.png"), appearance: dark)
+        model.appearance = AppearancePreferences()
+        model.screen = .schedule
+    }
+
+    /// Writes the night scene in each dark palette for Tom and the Academic: the schedule while reading, and the
+    /// scene alone looking up at the lit window.
+    private static func writeNight(model: AppModel, to directory: URL) throws {
+        defer {
+            Theme.palettes.choice = PaletteChoice()
+            model.character = .tom
+        }
+        let dark = NSAppearance(named: .darkAqua)
+        for id in PaletteID.all(isNight: true) {
+            Theme.palettes.choice.dark = id
+            for character in [SceneCharacter.tom, .academic] {
+                model.character = character
+                let name = "night-\(id.name.lowercased())-\(character.rawValue)"
+                try render(
+                    PopoverView(model: model, sceneMoment: SceneMoment()),
+                    to: directory.appending(path: "\(name)-schedule.png"), appearance: dark)
+                try render(
+                    ReadingRoomView(
+                        character: character, moment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
+                    to: directory.appending(path: "\(name)-peek.png"), size: CGSize(width: 334, height: 110),
+                    appearance: dark)
+            }
+        }
     }
 
     /// Writes the menu bar icon at four times its size, black on white as a light menu bar tints it.
