@@ -73,6 +73,9 @@ import Testing
                 "On day 1 of the month or Mondays at 03:00"
             ),
             ([.calendar(CalendarSchedule())], "Every minute", "All day, every day"),
+            ([.calendar(CalendarSchedule(months: [6]))], "Every minute", "Every minute, in June"),
+            ([.calendar(CalendarSchedule(minutes: [15], months: [6]))], "Hourly", "Every hour at :15, in June"),
+            ([.calendar(CalendarSchedule(hours: [9]))], "Every minute", "Every day, every minute of hour 09"),
             (
                 [.calendar(CalendarSchedule(minutes: [0], hours: [9], weekdays: [1])), .calendar(hourly)], "Hourly",
                 "At :15, and 1 more"

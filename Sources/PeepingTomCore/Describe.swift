@@ -82,30 +82,36 @@ extension CalendarSchedule {
 }
 
 extension CalendarSchedule {
-    /// How long the schedule's pattern takes to repeat, set by its slowest restricted field.
+    /// How often the schedule fires: every minute, hour, day, week, month or year.
     enum Period: Int, Comparable {
         case minute, hour, day, week, month, year
 
         static func < (lhs: Period, rhs: Period) -> Bool { lhs.rawValue < rhs.rawValue }
     }
 
-    /// The repeating period, or `nil` for a schedule that never fires. Every weekday or every month is no
-    /// restriction, as in ``summary``; days of the month that either weekdays match too recur weekly.
+    /// How often the schedule fires, set by its finest field left open: no minute fires every minute, a minute
+    /// but no hour hourly, and so on, whatever months or days limit it to; `nil` for a schedule that never fires.
+    /// Days of the month that either weekdays match too recur weekly.
     var period: Period? {
         guard !isEmpty else { return nil }
-        let allWeekdays = weekdays?.count == 7
-        let someWeekdays = weekdays != nil && !allWeekdays
-        if let months, months.count < 12 { return .year }
-        if days != nil, !allWeekdays || requiresDayAndWeekday {
-            return someWeekdays && !requiresDayAndWeekday ? .week : .month
-        }
-        if someWeekdays { return .week }
-        if hours != nil { return .day }
-        return minutes == nil ? .minute : .hour
+        if minutes == nil { return .minute }
+        if hours == nil { return .hour }
+        if !dayMatters, !someWeekdays { return .day }
+        if someWeekdays, !dayMatters || !requiresDayAndWeekday { return .week }
+        return someMonths ? .year : .month
     }
 
-    /// How often the pattern repeats, in a word: "Hourly", "Daily", "Weekly", "Monthly", "Yearly", or
-    /// "Every minute"; `nil` for a schedule that never fires.
+    /// Whether some weekdays are set, not every one.
+    private var someWeekdays: Bool { weekdays != nil && weekdays?.count != 7 }
+
+    /// Whether some months are set, not every one.
+    private var someMonths: Bool { months != nil && months?.count != 12 }
+
+    /// Whether the days of the month limit the schedule: not when every weekday is enough on its own.
+    private var dayMatters: Bool { days != nil && (weekdays?.count != 7 || requiresDayAndWeekday) }
+
+    /// How often the schedule fires, in a word: "Every minute", "Hourly", "Daily", "Weekly", "Monthly" or
+    /// "Yearly"; `nil` for a schedule that never fires.
     public var frequency: String? {
         period.map {
             switch $0 {
@@ -119,14 +125,16 @@ extension CalendarSchedule {
         }
     }
 
-    /// When the schedule fires within its period, to go under ``frequency``: "At :15" for an hourly schedule,
-    /// "At 09:00 and 21:00" for a daily one at set times, and the whole ``summary`` otherwise.
+    /// When the schedule fires, to go under ``frequency``: "At :15" for an hourly schedule, "At 09:00 and 21:00"
+    /// for a daily one at set times, and the whole ``summary`` when days, weekdays or months limit it, or
+    /// otherwise.
     public var timing: String {
+        guard !dayMatters, !someWeekdays, !someMonths else { return summary }
         switch (period, hours, minutes) {
         case (.hour?, _, let minutes?): return "At \(list(minutes.map { String(format: ":%02d", $0) }))"
         case (.day?, let hours?, let minutes?) where !isHourlyRange:
             return "At \(list(hours.flatMap { hour in minutes.map { String(format: "%02d:%02d", hour, $0) } }))"
-        case (.minute?, _, _): return "All day, every day"
+        case (.minute?, nil, _): return "All day, every day"
         default: return summary
         }
     }
