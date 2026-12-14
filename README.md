@@ -32,7 +32,7 @@ Login items and background items registered with the Background Task Management 
 - Search by name, label or command.
 - Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
 - A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
-- Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting. Each can be changed in Settings.
+- Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting. You can change each one in Settings.
 - A popover you can resize by dragging its corner; it remembers the size.
 
 Jobs are read when you open the popover and once a minute while it stays open.
@@ -66,7 +66,7 @@ swift run ptom                # command-line listing of the next 24 hours (--hou
 
 ## Privacy
 
-Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks that each job's log files exist without reading them. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences.
+Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. Logs in folders macOS guards with a privacy prompt, such as Documents, are offered without that check, so opening the popover never raises the prompt. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences.
 
 ## Credits
 
@@ -77,4 +77,4 @@ The app bundles two typefaces under the SIL Open Font License 1.1, with their li
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The bundled fonts keep their own licence, the SIL Open Font License 1.1 (see Credits).
+MIT. See [LICENSE](LICENSE). The bundled fonts keep their own licence (see Credits).
