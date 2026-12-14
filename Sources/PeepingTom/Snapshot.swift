@@ -381,6 +381,10 @@ enum Snapshot {
 
 /// Invented jobs that cover every group and state; the first six match the approved v3 frames.
 enum DemoJobs {
+    /// This Mac's home folder, which details show as `~`, so demo paths read as the approved frames do. Sources and
+    /// watched paths, shown as written, stay invented.
+    private static let home = NSHomeDirectory()
+
     static let all: [Job] = [
         Job(
             label: "crontab line 1", source: .cron, command: ["/bin/sh", "-c", "/usr/local/bin/morning-report"],
@@ -389,11 +393,11 @@ enum DemoJobs {
         ),
         Job(
             label: "com.example.sync-notes", source: .userAgent,
-            path: "/Users/you/Library/LaunchAgents/com.example.sync-notes.plist",
-            command: ["/usr/local/bin/notesync", "--quiet", "/Users/you/Notes"],
+            path: "\(home)/Library/LaunchAgents/com.example.sync-notes.plist",
+            command: ["/usr/local/bin/notesync", "--quiet", "\(home)/Notes"],
             triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad],
             status: JobStatus(pid: 4182, lastExitStatus: 0),
-            logPaths: ["/Users/you/Library/Logs/notesync.log"],
+            logPaths: ["\(home)/Library/Logs/notesync.log"],
             triggerSource: "StartCalendarInterval · Minute = 15; RunAtLoad = true"
         ),
         Job(
