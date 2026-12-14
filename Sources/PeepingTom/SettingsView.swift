@@ -325,14 +325,26 @@ struct ShortcutBinding: View {
     let isRecording: Bool
     let toggle: () -> Void
     @FocusState private var isFocused: Bool
+    private let isHovered = State(initialValue: false)
+    /// Whether focus came with a click, which shows no focus: only keyboard focus is drawn, as `:focus-visible`.
+    private let isFocusFromPointer = State(initialValue: false)
 
     var body: some View {
+        let showsFocus = isFocused && !isFocusFromPointer.wrappedValue
         Button(action: toggle) {
             Text(title).font(Theme.mono(13))
         }
-        .buttonStyle(BindingStyle(keys: combo.display, isRecording: isRecording, isFocused: isFocused))
+        .buttonStyle(
+            BindingStyle(
+                keys: combo.display, isRecording: isRecording, isFocused: showsFocus,
+                isHovered: isHovered.wrappedValue)
+        )
         .focused($isFocused)
-        .focusRing(isFocused)
+        .focusRing(showsFocus)
+        .onHover { isHovered.wrappedValue = $0 }
+        .onChange(of: isFocused) { _, focused in
+            if focused { isFocusFromPointer.wrappedValue = isHovered.wrappedValue }
+        }
         .accessibilityLabel(title)
         .accessibilityValue(isRecording ? "Recording" : combo.spoken)
         .accessibilityHint(isRecording ? "Press the new keys, or Escape to cancel" : "Records a new shortcut")
@@ -343,10 +355,12 @@ struct ShortcutBinding: View {
         let keys: String
         let isRecording: Bool
         let isFocused: Bool
+        let isHovered: Bool
 
         func makeBody(configuration: Configuration) -> some View {
             BindingRow(
-                keys: keys, isRecording: isRecording, isFocused: isFocused, isPressed: configuration.isPressed
+                keys: keys, isRecording: isRecording, isFocused: isFocused, isHovered: isHovered,
+                isPressed: configuration.isPressed
             ) {
                 configuration.label
             }
@@ -357,13 +371,12 @@ struct ShortcutBinding: View {
         let keys: String
         let isRecording: Bool
         let isFocused: Bool
+        let isHovered: Bool
         let isPressed: Bool
         @ViewBuilder let label: Label
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        private let isHovered = State(initialValue: false)
 
         var body: some View {
-            let isHovered = isHovered.wrappedValue
             let isFilled = isRecording || isPressed || isFocused
             let fade: Animation? = reduceMotion ? nil : .easeOut(duration: 0.09)
             HStack {
@@ -392,7 +405,6 @@ struct ShortcutBinding: View {
             .animation(fade) { $0.background(isHovered ? Theme.panel : .clear) }
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             .contentShape(.rect)
-            .onHover { self.isHovered.wrappedValue = $0 }
         }
     }
 }
