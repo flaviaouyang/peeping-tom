@@ -10,3 +10,4 @@ xcuserdata/
 DerivedData/
 .claude/settings.local.json
 .netrc
+/dev/
