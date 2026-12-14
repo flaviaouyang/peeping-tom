@@ -21,7 +21,7 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 
 ## Rules
 
-- **Read-only.** Never create, edit, load, unload, start or stop a job. Revealing a file in Finder or opening a log is fine.
+- **Read-only.** Never create, edit, load, unload, start or stop a job. Revealing a file in Finder or opening a log is fine. The one write outside the app's preferences is its own login item (`LoginItem`, `SMAppService.mainApp`), from the Open at login switch in Settings, off by default.
 - **No Xcode.** Only the Command Line Tools are installed: SwiftPM only, no asset catalogs, no `xcodebuild`.
 - **Test fixtures are synthetic** (`com.example.*`). Never put real labels or paths from Flavia's Mac in tests, docs, screenshots or designs: the repo is meant to go public.
 - **Semantics come from the man pages** (`man launchd.plist`, `man 5 crontab`): a missing calendar key is a wildcard, Weekday 0 and 7 are Sunday, Day and Weekday both set means either matches (in cron, both must match when one of the two fields starts with `*`, as Vixie cron does). Dates are always Gregorian, whatever the user's calendar.
