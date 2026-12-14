@@ -55,17 +55,22 @@ import Testing
 
     @Test func combinationsTheSearchFieldUsesAreRefused() {
         var map = ShortcutMap.defaults
-        let editing = [
-            KeyCombo(.left), KeyCombo(.right, .shift), KeyCombo(.left, .option), KeyCombo(.right, .command),
-            KeyCombo(.character("a"), .command), KeyCombo(.character("c"), .command),
-            KeyCombo(.character("v"), .command), KeyCombo(.character("x"), .command),
-            KeyCombo(.character("z"), [.shift, .command]), KeyCombo(.delete, .command),
-        ]
+        let editing =
+            [
+                KeyCombo(.left), KeyCombo(.right, .shift), KeyCombo(.left, .option), KeyCombo(.right, .command),
+                KeyCombo(.character("a"), .command), KeyCombo(.character("c"), .command),
+                KeyCombo(.character("v"), .command), KeyCombo(.character("x"), .command),
+                KeyCombo(.character("z"), [.shift, .command]), KeyCombo(.delete, .command),
+            ] + "aekfbdhnp".map { KeyCombo(.character(String($0)), .control) } + [
+                KeyCombo(.character("e"), [.shift, .control])
+            ]
         for combo in editing {
             #expect(throws: ShortcutProblem.editsSearchField) { try map.assign(combo, to: .refresh) }
         }
         try? map.assign(KeyCombo(.left, .control), to: .previous)
         try? map.assign(KeyCombo(.character("v"), [.option, .command]), to: .refresh)
+        try? map.assign(KeyCombo(.character("j"), .control), to: .next)
+        #expect(map.combo(for: .next) == KeyCombo(.character("j"), .control))
         #expect(map.combo(for: .previous) == KeyCombo(.left, .control))
         #expect(map.combo(for: .refresh) == KeyCombo(.character("v"), [.option, .command]))
         #expect(

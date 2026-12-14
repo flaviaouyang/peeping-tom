@@ -145,13 +145,21 @@ public struct KeyCombo: Hashable, Codable, Sendable {
     /// How VoiceOver should say it, every key spelled out: "Command Shift R", "Up arrow", "Escape".
     public var spoken: String { (modifiers.spokenNames + [key.spoken]).joined(separator: " ") }
 
-    /// Whether the search field uses it to move the cursor or edit: ← and → without ⌃, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z
-    /// (with or without ⇧), and ⌘ with either Delete.
+    /// Keys that move or edit in a text field with ⌃, as Cocoa binds them: start and end of line, kill, forward,
+    /// back, delete, backspace, next and previous line.
+    private static let textFieldControlKeys: Set<String> = ["a", "e", "k", "f", "b", "d", "h", "n", "p"]
+
+    /// Whether the search field uses it to move the cursor or edit: ← and → without ⌃, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z,
+    /// ⌃A, ⌃E, ⌃K, ⌃F, ⌃B, ⌃D, ⌃H, ⌃N and ⌃P (each with or without ⇧), and ⌘ with either Delete.
     public var editsSearchField: Bool {
         switch key {
         case .left, .right: !modifiers.contains(.control)
         case .character(let text):
-            modifiers.subtracting(.shift) == .command && ["a", "c", "v", "x", "z"].contains(text)
+            switch modifiers.subtracting(.shift) {
+            case .command: ["a", "c", "v", "x", "z"].contains(text)
+            case .control: Self.textFieldControlKeys.contains(text)
+            default: false
+            }
         case .delete, .forwardDelete: modifiers.contains(.command)
         default: false
         }
