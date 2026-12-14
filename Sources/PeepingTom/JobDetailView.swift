@@ -43,7 +43,7 @@ struct JobDetailView: View {
                     file("Command", Self.commandText(job)) { EmptyView() }
                     definition
                     ForEach(job.logPaths, id: \.self) { path in
-                        file("Log", Self.tilde(path)) {
+                        file("Log", Self.tilde(path), isPath: true) {
                             // A log that isn't there, or can't be read, has nothing to open.
                             if model.isReadableFile(path) {
                                 DestinationLink(title: "Console", help: "Open log in Console") {
@@ -140,6 +140,7 @@ struct JobDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(job.startSummary).font(Theme.mono(13)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 1.5)
             if let following {
                 Text(
                     "Following run at \(Self.clock(following, model.calendar)) · "
@@ -168,6 +169,7 @@ struct JobDetailView: View {
                     DialIcon.chevron.view.rotationEffect(.degrees(isShown ? 90 : 0))
                 }
                 .font(Theme.mono(12, .medium))
+                .frame(minHeight: 18)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -190,7 +192,7 @@ struct JobDetailView: View {
     @ViewBuilder
     private var definition: some View {
         if let path = job.path {
-            file("Definition", Self.tilde(path)) {
+            file("Definition", Self.tilde(path), isPath: true) {
                 DestinationLink(title: "Finder", help: "Reveal definition in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
                 }
@@ -200,15 +202,32 @@ struct JobDetailView: View {
         }
     }
 
-    private func file<Action: View>(_ title: String, _ text: String, @ViewBuilder action: () -> Action) -> some View {
+    /// A titled field with an action on the right. A path too long for one line breaks after its folder, as the
+    /// design sets it, rather than inside the file's name.
+    private func file<Action: View>(
+        _ title: String, _ text: String, isPath: Bool = false, @ViewBuilder action: () -> Action
+    ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title).font(Theme.mono(13, .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 action()
             }
-            Text(text).font(Theme.mono(12)).lineSpacing(2).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: 18)
+            Group {
+                if isPath, let slash = text.lastIndex(of: "/") {
+                    ViewThatFits(in: .horizontal) {
+                        Text(text).fixedSize()
+                        Text(text[...slash] + "\n" + text[text.index(after: slash)...])
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    Text(text).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(Theme.mono(12))
+            .lineSpacing(2)
+            .textSelection(.enabled)
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
