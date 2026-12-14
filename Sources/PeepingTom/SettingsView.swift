@@ -105,8 +105,11 @@ struct SettingsView: View {
                     }
                     if let opensAtLogin = model.opensAtLogin {
                         line {
-                            Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: model.setOpensAtLogin))
-                                .toggleStyle(InkSwitchStyle())
+                            Toggle(
+                                "Open at login",
+                                isOn: Binding(get: { opensAtLogin }, set: { model.setOpensAtLogin($0) })
+                            )
+                            .toggleStyle(InkSwitchStyle())
                         }
                     }
                     lineButton("Check for updates") {
