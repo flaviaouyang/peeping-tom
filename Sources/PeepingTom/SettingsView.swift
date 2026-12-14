@@ -39,7 +39,8 @@ struct SettingsView: View {
                         moment: sceneMoment ?? (model.isOpen ? nil : SceneMoment())
                     )
                     .padding(.vertical, 6)
-                    heading("Character").padding(.top, 3)
+                    // The design's margins collapse: 9 above this heading after the scene's 6.
+                    PreferenceHeading(title: "Character").padding(.top, 3).padding(.bottom, 6)
                     HStack(spacing: 5) {
                         ForEach(SceneCharacter.allCases) { character in
                             PickerTile(title: character.title, isChosen: model.character == character) {
@@ -50,7 +51,7 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.bottom, 10)
-                    heading("Activity")
+                    PreferenceHeading(title: "Activity").padding(.bottom, 6)
                     HStack(spacing: 5) {
                         ForEach(SceneActivity.allCases) { activity in
                             PickerTile(title: activity.title, isChosen: model.activity == activity) {
@@ -60,7 +61,7 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    .padding(.bottom, 10)
+                    .padding(.bottom, 14)
                     line {
                         Toggle("Show Apple\u{2019}s jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
                             .toggleStyle(InkSwitchStyle())
@@ -75,13 +76,11 @@ struct SettingsView: View {
                     } trailing: {
                         keys(refreshTrailing, systemFont: !model.isLoading && !model.justRefreshed)
                     }
-                    .padding(.vertical, -2)
                     lineButton("Quit Peeping Tom") {
                         model.perform(.quit)
                     } trailing: {
                         keys(model.shortcuts.combo(for: .quit).display)
                     }
-                    .padding(.vertical, -2)
                 }
                 .padding(.horizontal, 12)
             }
@@ -90,17 +89,11 @@ struct SettingsView: View {
         .font(Theme.mono(14))
     }
 
-    private func heading(_ title: String) -> some View {
-        // The design sets this line 20 points tall; Cormorant's own line height is much taller.
-        // The design's margins collapse: 9 above a heading after the scene's 6, none after a row of tiles' 10.
-        Text(title).font(Theme.display(20, .semibold)).frame(height: 20).padding(.bottom, 6)
-            .accessibilityAddTraits(.isHeader)
-    }
-
+    /// A row 33 points tall, its one-point rule included, as the design sets every row.
     private func line<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
+            .padding(.top, 1)
             .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
@@ -130,6 +123,15 @@ struct SettingsView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A preference's title in Cormorant, set 20 points tall as the design sets it (Cormorant's own line is taller).
+struct PreferenceHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title).font(Theme.display(20, .semibold)).frame(height: 20).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -176,7 +178,7 @@ struct MiniArt: View {
         let (size, offset, scale): (CGSize, CGPoint, CGFloat) =
             switch kind {
             case .character: (CGSize(width: 56, height: 42), CGPoint(x: 6, y: 0), 0.5)
-            case .activity: (CGSize(width: 56, height: 32), CGPoint(x: -18, y: -25), 70.0 / 88)
+            case .activity: (CGSize(width: 56, height: 32), CGPoint(x: -8, y: -20), 60.0 / 88)
             }
         Canvas { context, _ in
             context.translateBy(x: offset.x, y: offset.y)
