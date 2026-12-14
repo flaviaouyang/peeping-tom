@@ -10,5 +10,6 @@ let package = Package(
             name: "PeepingTom", dependencies: ["PeepingTomCore"], resources: [.copy("Fonts"), .copy("SceneArt")]),
         .executableTarget(name: "ptom", dependencies: ["PeepingTomCore"]),
         .testTarget(name: "PeepingTomCoreTests", dependencies: ["PeepingTomCore"]),
+        .testTarget(name: "PeepingTomTests", dependencies: ["PeepingTom"]),
     ]
 )

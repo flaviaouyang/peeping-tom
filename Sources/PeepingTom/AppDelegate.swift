@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.appearance = NSAppearance(named: .aqua)
         popover.delegate = self
         let content = NSHostingController(rootView: PopoverView(model: model))
-        // The popover follows the view's size, so a new size from Settings applies at once.
+        popover.animates = false
         content.sizingOptions = .preferredContentSize
         popover.contentViewController = content
 
@@ -41,6 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         // A transient popover closes on the click that reaches this button; don't reopen it.
         guard Date().timeIntervalSince(lastClosed) > 0.3 else { return }
+        if let window = button.window, let screen = window.screen {
+            let anchor = window.convertToScreen(button.convert(button.bounds, to: nil)).midX
+            model.preparePopover(anchor: anchor, screen: screen.visibleFrame)
+        }
         model.popoverDidOpen()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         NSApp.activate()

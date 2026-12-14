@@ -224,7 +224,7 @@ struct PopoverFooter: View {
         }
         .font(Theme.mono(10))
         .foregroundStyle(Theme.inkMuted)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 22)
         .padding(.vertical, 8)
         .overlay(alignment: .top) { Rectangle().fill(Theme.ink).frame(height: 1) }
     }

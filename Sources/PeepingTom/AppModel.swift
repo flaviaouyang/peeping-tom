@@ -37,9 +37,16 @@ final class AppModel {
         didSet { defaults.set(activity.rawValue, forKey: "activity") }
     }
 
-    /// How big the popover is; saved across launches.
-    var popoverSize: PopoverSize {
-        didSet { defaults.set(popoverSize.rawValue, forKey: "popoverSize") }
+    var popoverSize: CGSize
+    var sizing = PopoverSizing()
+
+    func preparePopover(anchor: CGFloat, screen: CGRect) {
+        sizing = PopoverSizing(anchor: anchor, screen: screen)
+        popoverSize = sizing.fit(PopoverSizing.saved(in: defaults))
+    }
+
+    func savePopoverSize() {
+        defaults.set([popoverSize.width, popoverSize.height], forKey: "popoverSize")
     }
 
     /// The page the popover shows when no job is open.
@@ -66,22 +73,6 @@ final class AppModel {
     /// The popover's pages besides a job's details.
     enum Screen { case schedule, settings, shortcuts }
 
-    /// The popover's sizes. Medium is the designed size; the others change the height, and Large the width too.
-    enum PopoverSize: String, CaseIterable, Identifiable {
-        case small, medium, large
-
-        var id: Self { self }
-
-        /// The popover's content size in points.
-        var size: CGSize {
-            switch self {
-            case .small: CGSize(width: 360, height: 440)
-            case .medium: CGSize(width: 360, height: 540)
-            case .large: CGSize(width: 420, height: 720)
-            }
-        }
-    }
-
     let calendar = Calendar.current
     private let loader: @Sendable () -> [Job]
     private let defaults: UserDefaults
@@ -101,7 +92,7 @@ final class AppModel {
             ?? .defaults
         character = defaults.string(forKey: "character").flatMap(SceneCharacter.init) ?? .tom
         activity = defaults.string(forKey: "activity").flatMap(SceneActivity.init) ?? .newspaper
-        popoverSize = defaults.string(forKey: "popoverSize").flatMap(PopoverSize.init) ?? .medium
+        popoverSize = PopoverSizing.saved(in: defaults)
     }
 
     /// Jobs left after the Apple and search filters.

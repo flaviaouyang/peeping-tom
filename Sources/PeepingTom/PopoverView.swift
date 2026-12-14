@@ -22,7 +22,10 @@ struct PopoverView: View {
                 }
             }
         }
-        .frame(width: model.popoverSize.size.width, height: model.popoverSize.size.height)
+        .frame(width: model.popoverSize.width, height: model.popoverSize.height)
+        .overlay(alignment: model.sizing.left ? .bottomLeading : .bottomTrailing) {
+            ResizeGrip(model: model)
+        }
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
         .environment(\.colorScheme, .light)
