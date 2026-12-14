@@ -24,6 +24,14 @@ struct PageBar: View {
     }
 }
 
+extension View {
+    /// Keeps a page's content in a centred column at most 560 points wide, so a wide popover doesn't stretch its
+    /// rows and tiles; the page bar above still spans the popover.
+    func pageColumn() -> some View {
+        frame(maxWidth: 560).frame(maxWidth: .infinity)
+    }
+}
+
 /// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh; Quit;
 /// then opening at login (when the app runs installed) and the version with a link to check for updates, last so
 /// Quit stays in view at the initial size.
@@ -110,6 +118,7 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
+                .pageColumn()
             }
             .scrollIndicators(.never)
         }
@@ -279,6 +288,7 @@ struct ShortcutsView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
+                .pageColumn()
             }
             .scrollIndicators(.never)
         }
