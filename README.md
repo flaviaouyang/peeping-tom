@@ -66,7 +66,7 @@ swift run ptom                # command-line listing of the next 24 hours (--hou
 
 ## Privacy
 
-Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. Logs in folders macOS guards with a privacy prompt, such as Documents, are offered without that check, so opening the popover never raises the prompt. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences.
+Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. Logs in Desktop, Documents, Downloads and iCloud Drive, which macOS guards with a privacy prompt, are offered without that check. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences.
 
 ## Credits
 
