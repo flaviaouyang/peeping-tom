@@ -1,0 +1,35 @@
+name: Bug report
+description: Something shows the wrong time, state or job, or the app misbehaves.
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Job labels and paths can say a lot about your Mac. Replace them with invented ones
+        (such as com.example.backup) unless the real name is needed to show the problem.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: job
+    attributes:
+      label: The job's definition
+      description: The plist keys or crontab line involved, with names changed if you like.
+      render: text
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Commit or build
+      description: The commit you built from.
