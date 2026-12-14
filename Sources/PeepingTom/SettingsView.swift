@@ -232,7 +232,8 @@ struct InkSwitchStyle: ToggleStyle {
     }
 }
 
-/// The app-local shortcuts: click one to record a new combination; conflicts are refused with a reason.
+/// The app-local shortcuts: click one to record a new combination; refused keys are explained above the list,
+/// which keeps its place whatever the hint says.
 struct ShortcutsView: View {
     @Bindable var model: AppModel
 
@@ -241,24 +242,18 @@ struct ShortcutsView: View {
             PageBar(title: "Keyboard shortcuts") { model.back() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(hint)
-                        .font(Theme.mono(12))
-                        .lineSpacing(2)
-                        .frame(minHeight: 34, alignment: .topLeading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 14)
-                        .padding(.bottom, 7)
-                        .accessibilityAddTraits(.updatesFrequently)
-                    ForEach([ShortcutAction.search, .refresh, .previous, .next, .open], id: \.self, content: binding)
-                    Color.clear.frame(height: 12)
-                    ForEach([ShortcutAction.settings, .back, .quit], id: \.self, content: binding)
+                    ShortcutHintView(hint: model.shortcutHint)
+                    ForEach(ShortcutAction.allCases, id: \.self) { action in
+                        ShortcutBinding(
+                            title: action.title, keys: model.shortcuts.combo(for: action).display,
+                            isRecording: model.recordingAction == action
+                        ) {
+                            model.recordingAction = model.recordingAction == action ? nil : action
+                        }
+                    }
                     Button("Restore defaults") { model.restoreDefaultShortcuts() }
-                        .buttonStyle(.plain)
-                        .font(Theme.mono(12))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.ink))
-                        .padding(.top, 20)
+                        .buttonStyle(OutlineButtonStyle())
+                        .padding(.top, 18)
                 }
                 .padding(.horizontal, 12)
             }
@@ -266,49 +261,243 @@ struct ShortcutsView: View {
         }
         .onDisappear { model.recordingAction = nil }
     }
+}
 
-    private var hint: String { model.shortcutHint.spoken }
+/// The hint above the shortcuts: lines 25 points tall with keys drawn as keycaps, in the failed colour when keys
+/// were refused. It keeps room for two lines, so the rows below don't move as it changes.
+struct ShortcutHintView: View {
+    let hint: ShortcutHint
 
-    private func binding(_ action: ShortcutAction) -> some View {
-        ShortcutBinding(
-            title: action.title, keys: model.shortcuts.combo(for: action).display,
-            isRecording: model.recordingAction == action
-        ) {
-            model.recordingAction = model.recordingAction == action ? nil : action
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(hint.lines.enumerated()), id: \.offset) { _, line in
+                WrappingLine(lineHeight: 25, spaceWidth: Self.spaceWidth) {
+                    ForEach(Array(Self.tokens(line).enumerated()), id: \.offset) { _, token in
+                        Group {
+                            if token.isKey { HintKeycap(keys: token.text) } else { Text(token.text) }
+                        }
+                        .layoutValue(key: SpaceBefore.self, value: token.spaceBefore)
+                    }
+                }
+            }
         }
+        .font(Theme.mono(12))
+        .foregroundStyle(hint.isProblem ? Theme.failed : Theme.ink)
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(hint.spoken)
+        .onChange(of: hint) { _, new in
+            guard new != .intro else { return }
+            AccessibilityNotification.Announcement(new.spoken).post()
+        }
+    }
+
+    /// A space in IBM Plex Mono at 12 points: its advance is 600 units of 1,000 to the em.
+    private static let spaceWidth: CGFloat = 7.2
+
+    /// A word or keycap, and whether a space comes before it.
+    private struct Token {
+        let text: String
+        let isKey: Bool
+        let spaceBefore: Bool
+    }
+
+    /// Splits a line into words and keycaps, so a line too long for a narrow popover wraps between words.
+    private static func tokens(_ line: [HintPiece]) -> [Token] {
+        var tokens: [Token] = []
+        var pendingSpace = false
+        for piece in line {
+            switch piece {
+            case .key(let keys):
+                tokens.append(Token(text: keys, isKey: true, spaceBefore: pendingSpace))
+                pendingSpace = false
+            case .text(let text):
+                for (index, word) in text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
+                    if index > 0 { pendingSpace = true }
+                    guard !word.isEmpty else { continue }
+                    tokens.append(Token(text: String(word), isKey: false, spaceBefore: pendingSpace))
+                    pendingSpace = false
+                }
+            }
+        }
+        return tokens
     }
 }
 
-/// One action and its keys; the keys turn ink on hover and while recording.
+/// Whether a space separates a ``WrappingLine`` item from the one before it on the same row.
+private struct SpaceBefore: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// Lays words and keycaps left to right in rows of a fixed height, centred in each row, wrapping between them
+/// when the next would overflow.
+private struct WrappingLine: Layout {
+    let lineHeight: CGFloat
+    let spaceWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let places = arrange(subviews, width: proposal.width ?? .infinity)
+        let rows = (places.map(\.row).max() ?? -1) + 1
+        let widest = zip(places, subviews).map { $0.x + $1.sizeThatFits(.unspecified).width }.max() ?? 0
+        return CGSize(width: proposal.width ?? widest, height: CGFloat(max(rows, 1)) * lineHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (place, subview) in zip(arrange(subviews, width: bounds.width), subviews) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + (CGFloat(place.row) + 0.5) * lineHeight),
+                anchor: .leading, proposal: .unspecified)
+        }
+    }
+
+    /// Each item's row and its offset in that row.
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [(row: Int, x: CGFloat)] {
+        var places: [(row: Int, x: CGFloat)] = []
+        var (row, x) = (0, CGFloat(0))
+        for subview in subviews {
+            let itemWidth = subview.sizeThatFits(.unspecified).width
+            let gap = subview[SpaceBefore.self] && x > 0 ? spaceWidth : 0
+            if x > 0, x + gap + itemWidth > width {
+                (row, x) = (row + 1, 0)
+                places.append((row, 0))
+            } else {
+                places.append((row, x + gap))
+                x += gap
+            }
+            x += itemWidth
+        }
+        return places
+    }
+}
+
+/// A key or combination inside the hint's text, as a small keycap.
+private struct HintKeycap: View {
+    let keys: String
+
+    var body: some View {
+        Text(keys)
+            .font(.system(size: 12, weight: .medium))
+            .tracking(0.48)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            // The design's 5 points of padding inside a one-point border.
+            .padding(.horizontal, 6)
+            .frame(minWidth: 25, minHeight: 20, maxHeight: 20)
+            .background(Theme.panel, in: .rect(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.line))
+    }
+}
+
+/// One action and its keys in a row 42 points tall. The keycap outlines in ink on hover and fills with ink while
+/// recording, pressed or focused.
 struct ShortcutBinding: View {
     let title: String
     let keys: String
     let isRecording: Bool
     let toggle: () -> Void
-    private let isHovered = State(initialValue: false)
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        let isInk = isRecording || isHovered.wrappedValue
         Button(action: toggle) {
+            Text(title).font(Theme.mono(13))
+        }
+        .buttonStyle(BindingStyle(keys: keys, isRecording: isRecording, isFocused: isFocused))
+        .focused($isFocused)
+        .focusRing(isFocused)
+        .accessibilityLabel(title)
+        .accessibilityValue(isRecording ? "Recording" : keys)
+        .accessibilityHint(isRecording ? "Press the new keys, or Escape to cancel" : "Records a new shortcut")
+    }
+
+    /// The row's look, which needs the pressed state.
+    private struct BindingStyle: ButtonStyle {
+        let keys: String
+        let isRecording: Bool
+        let isFocused: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            BindingRow(
+                keys: keys, isRecording: isRecording, isFocused: isFocused, isPressed: configuration.isPressed
+            ) {
+                configuration.label
+            }
+        }
+    }
+
+    private struct BindingRow<Label: View>: View {
+        let keys: String
+        let isRecording: Bool
+        let isFocused: Bool
+        let isPressed: Bool
+        @ViewBuilder let label: Label
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        private let isHovered = State(initialValue: false)
+
+        var body: some View {
+            let isHovered = isHovered.wrappedValue
+            let isFilled = isRecording || isPressed || isFocused
+            let fade: Animation? = reduceMotion ? nil : .easeOut(duration: 0.09)
             HStack {
-                Text(title).font(Theme.mono(13))
+                label
                 Spacer()
                 Text(isRecording ? "Press keys\u{2026}" : keys)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isInk ? Theme.ground : Theme.ink)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .frame(minWidth: 50)
-                    .background(isInk ? Theme.ink : Theme.panel, in: .rect(cornerRadius: Theme.controlRadius))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.line))
+                    .font(isRecording ? Theme.mono(12, .medium) : .system(size: 13, weight: .medium))
+                    .tracking(isRecording ? 0 : 0.52)
+                    .lineLimit(1)
+                    // The design's 6 points of padding inside a one-point border.
+                    .padding(.horizontal, 7)
+                    .frame(minWidth: 66, minHeight: 25, maxHeight: 25)
+                    .animation(fade) { keycap in
+                        keycap
+                            .foregroundStyle(isFilled ? Theme.ground : Theme.ink)
+                            .background(
+                                isFilled ? Theme.ink : isHovered ? Theme.ground : Theme.panel,
+                                in: .rect(cornerRadius: 3)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 3).strokeBorder(isHovered ? Theme.ink : Theme.line))
+                    }
             }
-            .frame(height: 40)
+            .frame(height: 41)
+            .padding(.bottom, 1)
+            .animation(fade) { $0.background(isHovered ? Theme.panel : .clear) }
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             .contentShape(.rect)
+            .onHover { self.isHovered.wrappedValue = $0 }
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered.wrappedValue = $0 }
-        .accessibilityLabel("\(title), \(keys)")
-        .accessibilityHint(isRecording ? "Press the new keys, or activate again to cancel" : "Records a new shortcut")
+    }
+}
+
+/// The design's outlined text button: an ink border, panel on hover and ink with ground text while pressed.
+struct OutlineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        OutlineButtonFace(isPressed: configuration.isPressed) { configuration.label }
+    }
+
+    private struct OutlineButtonFace<Label: View>: View {
+        let isPressed: Bool
+        @ViewBuilder let label: Label
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        private let isHovered = State(initialValue: false)
+
+        var body: some View {
+            label
+                .font(Theme.mono(12))
+                // The design's 6 by 10 points of padding inside a one-point border.
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.09)) { face in
+                    face
+                        .foregroundStyle(isPressed ? Theme.ground : Theme.ink)
+                        .background(
+                            isPressed ? Theme.ink : isHovered.wrappedValue ? Theme.panel : .clear,
+                            in: .rect(cornerRadius: Theme.controlRadius))
+                }
+                .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.ink))
+                .contentShape(.rect)
+                .onHover { isHovered.wrappedValue = $0 }
+        }
     }
 }
