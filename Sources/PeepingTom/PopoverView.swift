@@ -264,7 +264,7 @@ struct ScheduleView: View {
 /// rows and not the whole schedule.
 private struct ScheduleRow: View {
     /// The scrolled content's coordinate space, where rows report their frames.
-    static let content = "ScheduleContent"
+    nonisolated static let content = "ScheduleContent"
 
     let model: AppModel
     let job: Job
