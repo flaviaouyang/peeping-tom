@@ -24,8 +24,8 @@ struct PageBar: View {
     }
 }
 
-/// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh and
-/// Quit.
+/// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh,
+/// Quit, and the version with a link to check for updates, last so Quit stays in view at the initial size.
 struct SettingsView: View {
     @Bindable var model: AppModel
     var sceneMoment: SceneMoment?
@@ -89,18 +89,17 @@ struct SettingsView: View {
                     } trailing: {
                         keys(refreshTrailing, systemFont: !model.isLoading && !model.justRefreshed)
                     }
+                    lineButton("Quit Peeping Tom") {
+                        model.perform(.quit)
+                    } trailing: {
+                        keys(model.shortcuts.combo(for: .quit).display)
+                    }
                     lineButton("Check for updates") {
                         NSWorkspace.shared.open(Self.releasesPage)
                     } trailing: {
                         if let version = Self.version { Text(version).foregroundStyle(Theme.inkMuted) }
                     }
                     .help("Opens the releases page in your browser")
-                    .accessibilityHint("Opens the releases page in your browser")
-                    lineButton("Quit Peeping Tom") {
-                        model.perform(.quit)
-                    } trailing: {
-                        keys(model.shortcuts.combo(for: .quit).display)
-                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
