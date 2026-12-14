@@ -28,4 +28,4 @@ A release is a signed and notarized disk image on GitHub Releases, with its SHA-
 
 6. On another Mac, download the image from the release page, drag the app to Applications and open it. macOS should only ask whether to open an app downloaded from the internet, with no warning about an unidentified developer or malware.
 
-`./scripts/release.sh --unsigned` packages the ad-hoc signed app in an unsigned image, without the certificate or notarization, to test the packaging. Never publish it: Gatekeeper blocks it on other Macs.
+`./scripts/release.sh --unsigned` packages the ad-hoc signed app in an unsigned image, `PeepingTom-<version>-unsigned.dmg`, without the certificate or notarization, to test the packaging. Never publish it: Gatekeeper blocks it on other Macs.

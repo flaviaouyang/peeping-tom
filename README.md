@@ -56,7 +56,7 @@ Peeping Tom never checks for updates on its own, since it makes no network conne
 ```sh
 git clone https://github.com/flaviaouyang/peeping-tom.git
 cd peeping-tom
-./scripts/bundle.sh           # builds build/PeepingTom.app for Apple silicon and Intel, signed ad hoc
+./scripts/bundle.sh           # builds build/PeepingTom.app, signed ad hoc (--universal adds Intel)
 open build/PeepingTom.app
 ```
 

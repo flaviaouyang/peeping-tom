@@ -15,7 +15,7 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 - `docs/screenshots/`: the README's screenshots, copied from `--snapshot` output: `schedule.png` as `schedule-indigo-light.png`, `night-press-tom-schedule.png` as `schedule-press-dark.png`, `palette-pine-day-running-job.png` as `job-details-pine-light.png`, `appearance-light.png` as `appearance.png`. Regenerate them after a visible change.
 - `Sources/ptom/`: a command-line listing used to check the core against the real machine.
 - `Tests/PeepingTomCoreTests/` and `Tests/PeepingTomTests/` (the app's model): Swift Testing.
-- `scripts/check.sh`: lint, then build and test. `scripts/bundle.sh`: builds a universal `build/PeepingTom.app`, ad-hoc signed unless `PEEPING_TOM_SIGN_IDENTITY` names a certificate. `scripts/release.sh`: the signed, notarized disk image and its checksum (`docs/releasing.md`).
+- `scripts/check.sh`: lint, then build and test. `scripts/bundle.sh`: builds `build/PeepingTom.app` (universal with `--universal`), ad-hoc signed unless `PEEPING_TOM_SIGN_IDENTITY` names a certificate. `scripts/release.sh`: the signed, notarized disk image and its checksum (`docs/releasing.md`).
 
 ## Rules
 
