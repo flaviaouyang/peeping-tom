@@ -1,6 +1,6 @@
 # Peeping Tom
 
-Peeping Tom is a macOS menu bar app that shows what your Mac runs in the background and when: launchd agents and daemons, and cron jobs, laid out on a timeline of what fires next.
+Peeping Tom is a macOS menu bar app that shows what your Mac runs in the background and when: launchd agents and daemons, and cron jobs, listed in the order they fire next.
 
 It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
@@ -28,7 +28,7 @@ Login items and background items registered with the Background Task Management 
 ## Features
 
 - A schedule of what runs next, with each job's time, plain-English schedule and state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, on events, and off.
-- Job details: next and following runs, status and process ID, the schedule as written in the plist or crontab, the command, the definition file and its logs. From there you can reveal the file in Finder, open a log in Console, start Activity Monitor for a running job, and copy a path or process ID.
+- Job details: next and following runs, status and process ID, the schedule as written in the plist or crontab, the command, the definition file and its logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
 - Search by name, label or command.
 - Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
 - A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
