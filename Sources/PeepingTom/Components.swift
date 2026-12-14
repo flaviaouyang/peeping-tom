@@ -100,19 +100,30 @@ struct StateTag: View {
 }
 
 /// One job in a list: when, its name, why it runs, and its live state.
+///
+/// The next job keeps its solid fill whatever happens. Under the pointer the name is underlined and an ordinary
+/// row takes a light ink tint; picked with the arrow keys a small marker shows in the gutter and an ordinary row
+/// takes a stronger tint. No outline, so a picked row never looks like the next job's.
 struct JobRow: View {
     let job: Job
     let when: String
     let why: String
     var isNext = false
-    /// Picked with the arrow keys: a ring, so it never looks like the next job's filled row.
-    var isHighlighted = false
+    /// Under the pointer.
+    var isPointed = false
+    /// Picked with the arrow keys.
+    var isFocused = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
             Text(when).font(Theme.mono(11)).frame(width: 52, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {
                 Text(job.displayName).font(Theme.display(14, italic: false))
+                    .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                        // An underline 3 pt below the baseline, clear of descenders, as in the design.
+                        if isPointed { Rectangle().frame(height: 1).offset(y: 4) }
+                    }
                 Text(why).font(Theme.mono(11)).foregroundStyle(isNext ? Theme.accentInk : Theme.inkMuted)
             }
             .lineLimit(1)
@@ -122,17 +133,50 @@ struct JobRow: View {
         }
         .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
         .padding(6)
-        .background(
-            isNext ? Theme.accent : isHighlighted ? Theme.panel : .clear, in: .rect(cornerRadius: Theme.controlRadius)
-        )
-        .overlay {
-            if isHighlighted {
-                RoundedRectangle(cornerRadius: Theme.controlRadius)
-                    .strokeBorder(isNext ? Theme.accentInk : Theme.ink, lineWidth: 1.5)
-                    .padding(isNext ? 2 : 0)
-            }
+        .background {
+            RoundedRectangle(cornerRadius: Theme.controlRadius)
+                .fill(isNext ? Theme.accent : Theme.ink.opacity(tint))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: tint)
+        }
+        .overlay(alignment: .leading) {
+            if isFocused { FocusMarker().offset(x: -8) }
         }
         .contentShape(.rect)
+    }
+
+    /// Ink over the ground for an ordinary row: 12% when picked with the keys, 6% under the pointer.
+    private var tint: Double {
+        if isNext { return 0 }
+        return isFocused ? 0.12 : isPointed ? 0.06 : 0
+    }
+
+    /// A small ink triangle pointing at the row picked with the arrow keys.
+    private struct FocusMarker: View {
+        var body: some View {
+            Path { path in
+                path.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 5, y: 5), CGPoint(x: 0, y: 10)])
+                path.closeSubpath()
+            }
+            .fill(Theme.ink)
+            .frame(width: 5, height: 10)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A row's source, the definition's own words, in ink with ground text.
+struct SourceTip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(Theme.mono(12))
+            .lineSpacing(1)
+            .foregroundStyle(Theme.ground)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
     }
 }
 

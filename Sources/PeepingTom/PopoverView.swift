@@ -38,6 +38,17 @@ struct PopoverView: View {
 struct ScheduleView: View {
     @Bindable var model: AppModel
     var sceneMoment: SceneMoment?
+    /// Where the list is scrolled; set to bring the keyboard's row into view.
+    private let scroll = State(initialValue: ScrollPosition(edge: .top))
+    /// Row frames and scroll geometry, kept out of observation so scrolling doesn't redraw the list.
+    private let layout = State(initialValue: ListLayout())
+    /// The list's visible height, which sizes the room below the last row.
+    private let viewport = State(initialValue: CGFloat(0))
+    @AccessibilityFocusState private var spokenRow: String?
+
+    /// Where the list starts to fade, as a share of its visible height.
+    private static let fadeStart: CGFloat = 0.86
+    private static let content = "ScheduleContent"
 
     var body: some View {
         let groups = model.groups
@@ -103,34 +114,72 @@ struct ScheduleView: View {
     }
 
     private func list(_ groups: JobGroups) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    upcomingSection("Next up", groups.nextUp, marksNext: true)
-                    upcomingSection("Later", groups.later, marksNext: false)
-                    section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
-                    section("Always on", groups.alwaysOn) { _ in "on" }
-                    section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
-                    section("On events", groups.onEvents) { _ in "event" }
-                    section(
-                        "Off", groups.disabled,
-                        note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd."
-                    ) { _ in "off" }
-                }
-                .padding(.top, 10)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 44)
+        let reveal = RowReveal(fade: viewport.wrappedValue * (1 - Self.fadeStart))
+        let firstID = groups.ordered.first?.id
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                upcomingSection("Next up", groups.nextUp, marksNext: true)
+                upcomingSection("Later", groups.later, marksNext: false)
+                section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
+                section("Always on", groups.alwaysOn) { _ in "on" }
+                section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
+                section("On events", groups.onEvents) { _ in "event" }
+                section(
+                    "Off", groups.disabled,
+                    note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd."
+                ) { _ in "off" }
             }
-            .scrollIndicators(.never)
-            .onChange(of: model.highlightedJobID) { _, id in
-                if let id { proxy.scrollTo(id) }
-            }
+            .padding(.top, 10)
+            .padding(.horizontal, 12)
+            // Room for the last row to rise clear of the fade.
+            .padding(.bottom, max(44, reveal.fade + reveal.clearance))
+            .coordinateSpace(.named(Self.content))
+        }
+        .scrollIndicators(.never)
+        .scrollPosition(scroll.projectedValue)
+        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, new in
+            layout.wrappedValue.geometry = new
+            if new.containerSize.height != viewport.wrappedValue { viewport.wrappedValue = new.containerSize.height }
+        }
+        .onScrollPhaseChange { _, phase in
+            if phase.isScrolling { model.listDidScroll() }
+        }
+        .onChange(of: model.rowFocus.keyboard) { _, id in
+            guard let id else { return }
+            spokenRow = id
+            bringIntoView(id, isFirst: id == firstID, by: reveal)
         }
         .mask(
             LinearGradient(
-                stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)],
+                stops: [.init(color: .black, location: Self.fadeStart), .init(color: .clear, location: 1)],
                 startPoint: .top, endPoint: .bottom)
         )
+        .overlay { sourceTip(groups) }
+    }
+
+    /// Scrolls just enough to show the keyboard's row whole, clear of the top edge and of the fade.
+    private func bringIntoView(_ id: String, isFirst: Bool, by reveal: RowReveal) {
+        guard let row = layout.wrappedValue.rows[id], let geometry = layout.wrappedValue.geometry else { return }
+        let target = reveal.offset(
+            for: row.minY...row.maxY, isFirst: isFirst, offset: geometry.contentOffset.y,
+            viewport: geometry.containerSize.height, content: geometry.contentSize.height)
+        if let target { scroll.wrappedValue.scrollTo(y: target) }
+    }
+
+    /// The definition's own words for the row the pointer rests on, below the row or above it near the bottom.
+    @ViewBuilder
+    private func sourceTip(_ groups: JobGroups) -> some View {
+        if let id = model.sourceTipJobID, id == model.rowFocus.pointer,
+            let source = groups.ordered.first(where: { $0.id == id })?.triggerSource,
+            let row = layout.wrappedValue.rows[id]
+        {
+            let offset = layout.wrappedValue.geometry?.contentOffset.y ?? 0
+            TipLayout(row: row.offsetBy(dx: 0, dy: -offset)) {
+                SourceTip(text: source)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder
@@ -186,20 +235,32 @@ struct ScheduleView: View {
     private func rows(_ items: [(job: Job, when: String, why: String, isNext: Bool)]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
-                VStack(spacing: 0) {
-                    if index > 0 { DottedRule() }
-                    Button {
-                        model.selectedJob = item.job
-                    } label: {
-                        JobRow(
-                            job: item.job, when: item.when, why: item.why,
-                            isNext: item.isNext, isHighlighted: item.job.id == model.highlightedJobID)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(item.job.id == model.highlightedJobID ? .isSelected : [])
-                    .accessibilityHint("Shows the job's details")
+                let id = item.job.id
+                let isFocused = id == model.rowFocus.keyboard
+                if index > 0 { DottedRule() }
+                Button {
+                    model.selectedJob = item.job
+                } label: {
+                    JobRow(
+                        job: item.job, when: item.when, why: item.why, isNext: item.isNext,
+                        isPointed: id == model.rowFocus.pointer, isFocused: isFocused)
                 }
-                .id(item.job.id)
+                .buttonStyle(.plain)
+                .onContinuousHover { phase in
+                    if case .active = phase {
+                        model.pointer(over: id, isInside: true)
+                    } else {
+                        model.pointer(over: id, isInside: false)
+                    }
+                }
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named(Self.content))
+                } action: {
+                    layout.wrappedValue.rows[id] = $0
+                }
+                .accessibilityAddTraits(isFocused ? .isSelected : [])
+                .accessibilityHint("Shows the job's details")
+                .accessibilityFocused($spokenRow, equals: id)
             }
         }
     }
@@ -221,5 +282,30 @@ struct ScheduleView: View {
                 timeZone: calendar.timeZone
             )
             .weekday(.abbreviated).day(.defaultDigits).month(.abbreviated))
+    }
+}
+
+/// Where the schedule's rows sit in the scrolled content, and how far it is scrolled. A reference type held in
+/// view state, so recording them never redraws the list.
+private final class ListLayout {
+    var rows: [String: CGRect] = [:]
+    var geometry: ScrollGeometry?
+}
+
+/// Places one tip at a row's leading edge, below the row or, near the bottom of the list, above it.
+private struct TipLayout: Layout {
+    /// The row, in the list's visible coordinates.
+    let row: CGRect
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let tip = subviews.first else { return }
+        let fitting = ProposedViewSize(width: row.width, height: nil)
+        let height = tip.sizeThatFits(fitting).height
+        let top = TipPlacement.top(for: row.minY...row.maxY, height: height, bottom: bounds.height)
+        tip.place(at: CGPoint(x: bounds.minX + row.minX, y: bounds.minY + top), proposal: fitting)
     }
 }

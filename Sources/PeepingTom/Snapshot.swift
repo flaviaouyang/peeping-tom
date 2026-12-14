@@ -35,12 +35,11 @@ enum Snapshot {
         try render(
             ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
             size: CGSize(width: 334, height: 110))
-        let upcoming = model.groups.nextUp.map(\.job.id)
-        for (name, id) in zip(["highlight-next.png", "highlight.png"], upcoming) {
-            model.highlightedJobID = id
+        for name in ["focus-next.png", "focus-running.png"] {
+            model.perform(.next)
             try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))
         }
-        model.highlightedJobID = nil
+        model.rowFocus = RowFocus()
         model.searchText = "vpn"
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "off.png"))
         model.searchText = ""
