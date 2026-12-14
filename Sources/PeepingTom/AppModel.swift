@@ -181,10 +181,16 @@ final class AppModel {
     /// The jobs' log files that can be opened, checked off the main thread with each load; snapshots set it.
     var readableLogs: Set<String> = []
 
-    /// The logs among the jobs that are readable regular files, after following links.
+    /// Home folders macOS guards with a privacy prompt; logs there are offered without probing them, so opening the
+    /// popover never raises the prompt.
+    nonisolated private static let guardedFolders = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents"]
+        .map { FileManager.default.homeDirectoryForCurrentUser.appending(path: $0).path + "/" }
+
+    /// The logs among the jobs that are readable regular files, after following links, plus any in a guarded folder.
     nonisolated private static func readableLogs(in jobs: [Job]) -> Set<String> {
         Set(
             jobs.flatMap(\.logPaths).filter { path in
+                if guardedFolders.contains(where: path.hasPrefix) { return true }
                 let resolved = URL(filePath: path).resolvingSymlinksInPath().path
                 let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
                 return type == .typeRegular && FileManager.default.isReadableFile(atPath: resolved)
