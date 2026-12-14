@@ -180,9 +180,11 @@ struct PaintedNight {
         dim = letters("dim")
         invert = letters("invert")
         glow = night.glow
-        glowShading = .radialGradient(
-            Gradient(colors: [Theme.readerMix(night.glow.centre), Theme.readerPaper]).colorSpace(.perceptual),
-            center: .zero, startRadius: 0, endRadius: 1)
+        // A shape style, since GraphicsContext's own AnyGradient shading needs the macOS 27 SDK.
+        glowShading = .style(
+            .radialGradient(
+                Gradient(colors: [Theme.readerMix(night.glow.centre), Theme.readerPaper]).colorSpace(.perceptual),
+                startRadius: 0, endRadius: 1))
         halo = night.halo
         haloColor = Theme.readerInk.opacity(night.halo.opacity)
     }
