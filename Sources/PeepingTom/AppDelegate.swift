@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         popover.behavior = .transient
-        // The palette is light only for now, so the popover's own chrome stays light too.
+        // Light until the Appearance setting arrives; the theme already resolves dark palettes under `.darkAqua`.
         popover.appearance = NSAppearance(named: .aqua)
         popover.delegate = self
         let content = NSHostingController(rootView: PopoverView(model: model))

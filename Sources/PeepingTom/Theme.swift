@@ -1,38 +1,79 @@
 import AppKit
 import CoreText
+import PeepingTomCore
 import SwiftUI
+import Synchronization
 
-/// The Morning Paper look: colours and type from the approved v3 design (Doop canvas, theme `hours`).
-/// Colours are not final; keep every colour here so a later palette is a one-file change.
+/// The palettes chosen for each appearance: one for light (day), one for dark (night).
+struct PaletteChoice: Hashable, Sendable {
+    var light = PaletteID.indigoDay
+    var dark = PaletteID.pressNight
+}
+
+/// Holds the palette choice for views to observe; every ``Theme`` colour reads it when it resolves.
+@MainActor
+@Observable
+final class PaletteStore {
+    /// The palettes in use. Views that must recolour when it changes take it as their identity.
+    var choice = PaletteChoice() {
+        didSet { Theme.resolvedChoice.withLock { $0 = choice } }
+    }
+}
+
+/// The Morning Paper look: colours and type from the approved design. Each colour
+/// takes the chosen light or dark palette by the appearance it is drawn in, so keep every colour here.
 enum Theme {
+    /// The chosen palettes, Indigo by day and Press by night unless changed.
+    @MainActor static let palettes = PaletteStore()
+
+    /// A copy of the choice that colours can read from any thread while resolving.
+    fileprivate static let resolvedChoice = Mutex(PaletteChoice())
+
     /// Page colour of the popover.
-    static let ground = Color(hex: 0xF2F0EA)
+    static let ground = color(\.ground)
     /// Fields, buttons and the overview band.
-    static let panel = Color(hex: 0xE9E8F1)
+    static let panel = color(\.panel)
     /// Text and lines.
-    static let ink = Color(hex: 0x2230C8)
+    static let ink = color(\.ink)
     /// Secondary text.
-    static let inkMuted = Color(hex: 0x4F57B8)
+    static let inkMuted = color(\.inkMuted)
     /// Hairlines between rows.
-    static let line = Color(hex: 0xB9BCE0)
+    static let line = color(\.line)
     /// The next job's row.
-    static let accent = Color(hex: 0x2230C8)
+    static let accent = color(\.accent)
     /// Text on the accent.
-    static let accentInk = Color(hex: 0xF2F0EA)
+    static let accentInk = color(\.accentInk)
+    /// A selected row or control.
+    static let selected = color(\.selected)
+    /// Text on the selected colour.
+    static let selectedInk = color(\.selectedInk)
     /// A running job.
-    static let running = Color(hex: 0x2F6B3A)
+    static let running = color(\.running)
     /// A failed last run.
-    static let failed = Color(hex: 0xB3261E)
+    static let failed = color(\.failed)
     /// Lamp and lit windows in the scene.
-    static let glow = Color(hex: 0xFFCD63)
-    /// The sky in the scene's window by day.
-    static let haze = Color(hex: 0xE0E4F6)
-    /// Light ink at night.
-    static let nightInk = Color(hex: 0xE2E5FF)
-    /// Paper at night.
-    static let nightPaper = Color(hex: 0x191D52)
-    /// Sky at night.
-    static let nightSky = Color(hex: 0x30377C)
+    static let glow = color(\.glow)
+    /// The sky in the scene's window by day; the lamp's light at night.
+    static let haze = color(\.haze)
+    /// The reader's ink in the scene.
+    static let readerInk = color(\.readerInk)
+    /// The reader's paper in the scene.
+    static let readerPaper = color(\.readerPaper)
+    /// The sky in the scene's window.
+    static let sky = color(\.sky)
+
+    /// A colour that takes one role from the chosen light or dark palette, by the appearance it is resolved in.
+    private static func color(_ role: KeyPath<Palette, UInt32> & Sendable) -> Color {
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                let choice = resolvedChoice.withLock { $0 }
+                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                let rgb = (isDark ? choice.dark : choice.light).palette[keyPath: role]
+                return NSColor(
+                    srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                    blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+            })
+    }
 
     /// Corner radius of fields and buttons.
     static let controlRadius: CGFloat = 2
@@ -111,18 +152,4 @@ func resourceFolder(_ name: String) -> URL? {
     if let inApp = Bundle.main.url(forResource: name, withExtension: nil) { return inApp }
     let built = Bundle.main.bundleURL.appending(path: "PeepingTom_PeepingTom.bundle")
     return Bundle(url: built)?.url(forResource: name, withExtension: nil)
-}
-
-extension Color {
-    /// A colour from a 24-bit RGB value such as `0x2230C8`.
-    ///
-    /// - Parameter hex: Red, green and blue, 8 bits each.
-    init(hex: UInt32) {
-        self.init(
-            .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
 }

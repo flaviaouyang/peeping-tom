@@ -28,7 +28,8 @@ struct PopoverView: View {
         }
         .background(Theme.ground)
         .foregroundStyle(Theme.ink)
-        .environment(\.colorScheme, .light)
+        // Theme colours read the palette choice as they resolve; a new identity makes every one resolve again.
+        .id(Theme.palettes.choice)
     }
 }
 
