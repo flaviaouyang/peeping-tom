@@ -83,11 +83,13 @@ enum Snapshot {
         let syncNotes = model.jobs.first { $0.label == "com.example.sync-notes" }?.id
         var hovered = RowFocus()
         hovered.hover(syncNotes, pointerAt: .zero)
-        model.rowFocus = hovered
-        try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "hover.png"))
-        model.sourceTipJobID = syncNotes
-        try render(
-            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "hover-source.png"))
+        // Hovered once the list is laid out, since its first layout counts as a scroll, which dismisses hover.
+        for (name, showsSource) in [("hover.png", false), ("hover-source.png", true)] {
+            try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name)) {
+                model.rowFocus = hovered
+                if showsSource { model.sourceTipJobID = syncNotes }
+            }
+        }
         for name in ["focus-next.png", "focus-running.png"] {
             model.perform(.next)
             try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name))

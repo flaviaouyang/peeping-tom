@@ -137,12 +137,11 @@ struct ScheduleView: View {
         }
         .scrollIndicators(.never)
         .scrollPosition(scroll.projectedValue)
-        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, new in
+        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { old, new in
             layout.wrappedValue.geometry = new
             if new.containerSize.height != viewport.wrappedValue { viewport.wrappedValue = new.containerSize.height }
-        }
-        .onScrollPhaseChange { _, phase in
-            if phase.isScrolling { model.listDidScroll() }
+            // Any scroll, by wheel, bar or key, hides the pointer's row and its tip, which don't follow the list.
+            if new.contentOffset.y != old.contentOffset.y { model.listDidScroll() }
         }
         .onChange(of: model.rowFocus.keyboard) { _, id in
             guard let id else { return }
