@@ -39,18 +39,24 @@ Jobs are read when you open the popover and once a minute while it stays open.
 
 ## Requirements
 
-Built for macOS 15 or later; tested on macOS 27. Building needs the Swift 6 toolchain; the Xcode Command Line Tools are enough.
+macOS 15 or later, on Apple silicon or Intel; tested on macOS 27 on Apple silicon. Building needs the Swift 6 toolchain; the Xcode Command Line Tools are enough.
 
 ## Install
 
-There are no prebuilt, signed builds yet. Build it from source as below.
+Download `PeepingTom-<version>.dmg` from the [latest release](https://github.com/flaviaouyang/peeping-tom/releases/latest), open it and drag Peeping Tom to Applications. The app is signed with a Developer ID and notarized by Apple. It lives in the menu bar and has no Dock icon.
+
+To check the download, save the release's `.sha256` file in the same folder and run, from that folder, `shasum -a 256 -c PeepingTom-<version>.dmg.sha256`. It should print `OK`.
+
+## Updates
+
+Peeping Tom never checks for updates on its own, since it makes no network connections. Settings shows the installed version, and Check for updates opens the latest release in your browser. To hear about new versions, watch the repository on GitHub for releases only (Watch, then Custom, then Releases). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
 
 ```sh
 git clone https://github.com/flaviaouyang/peeping-tom.git
 cd peeping-tom
-./scripts/bundle.sh           # builds build/PeepingTom.app, signed ad hoc
+./scripts/bundle.sh           # builds build/PeepingTom.app for Apple silicon and Intel, signed ad hoc
 open build/PeepingTom.app
 ```
 
@@ -61,8 +67,10 @@ Other commands:
 ```sh
 ./scripts/check.sh            # format lint, build, tests
 swift run ptom                # command-line listing of the next 24 hours (--hours N, --all)
-swift run PeepingTom --snapshot /tmp/peeping-tom   # renders the popover with invented jobs to PNG files
+swift run PeepingTom --snapshot /tmp/peeping-tom   # renders every screen with invented jobs to PNG files
 ```
+
+Maintainers: [docs/releasing.md](docs/releasing.md) describes how a release is built, notarized and published.
 
 ## Privacy
 
