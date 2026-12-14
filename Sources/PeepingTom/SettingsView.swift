@@ -24,7 +24,8 @@ struct PageBar: View {
     }
 }
 
-/// Settings: who reads and what they hold, with a live preview; Apple's jobs; shortcuts; Refresh and Quit.
+/// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh and
+/// Quit.
 struct SettingsView: View {
     @Bindable var model: AppModel
     var sceneMoment: SceneMoment?
@@ -62,6 +63,16 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.bottom, 14)
+                    lineButton("Appearance") {
+                        model.appearanceFocus = nil
+                        model.screen = .appearance
+                    } trailing: {
+                        HStack(spacing: 8) {
+                            Text(model.appearance.mode.title).foregroundStyle(Theme.inkMuted)
+                            DialIcon.chevron.view
+                        }
+                    }
+                    .accessibilityValue(model.appearance.mode.title)
                     line {
                         Toggle("Show Apple\u{2019}s jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
                             .toggleStyle(InkSwitchStyle())

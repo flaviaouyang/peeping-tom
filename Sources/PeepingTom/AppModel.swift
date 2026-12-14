@@ -67,6 +67,8 @@ final class AppModel {
 
     /// The page the popover shows when no job is open.
     var screen = Screen.schedule
+    /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
+    var appearanceFocus: AppearanceControl?
     /// The row picked with the arrow keys, if any.
     var highlightedJobID: String?
     /// Whether the search field should take focus when it next appears or now; it clears this once focused.
@@ -89,7 +91,7 @@ final class AppModel {
     var applyAppearanceMode: (AppearanceMode) -> Void = { _ in }
 
     /// The popover's pages besides a job's details.
-    enum Screen { case schedule, settings, shortcuts }
+    enum Screen { case schedule, settings, shortcuts, appearance }
 
     let calendar = Calendar.current
     private let loader: @Sendable () -> [Job]
@@ -155,14 +157,14 @@ final class AppModel {
         }
     }
 
-    /// Goes back one page: from a job or Settings to the schedule, from shortcuts to Settings; from the schedule
-    /// it closes the popover.
+    /// Goes back one page: from a job or Settings to the schedule, from shortcuts or Appearance to Settings; from
+    /// the schedule it closes the popover.
     func back() {
         if recordingAction != nil {
             recordingAction = nil
         } else if selectedJob != nil {
             selectedJob = nil
-        } else if screen == .shortcuts {
+        } else if screen == .shortcuts || screen == .appearance {
             screen = .settings
         } else if screen == .settings {
             screen = .schedule

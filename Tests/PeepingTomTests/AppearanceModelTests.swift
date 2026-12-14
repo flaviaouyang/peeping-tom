@@ -30,6 +30,18 @@ import Testing
 }
 
 @MainActor
+@Test func backFromAppearanceReturnsToSettings() {
+    let model = AppModel(loader: { [] }, defaults: UserDefaults(suiteName: "com.example.appearance.back") ?? .standard)
+    defer { UserDefaults.standard.removePersistentDomain(forName: "com.example.appearance.back") }
+    model.screen = .appearance
+    model.back()
+    #expect(model.screen == .settings)
+    model.screen = .appearance
+    #expect(model.handle(KeyCombo(.escape)))
+    #expect(model.screen == .settings)
+}
+
+@MainActor
 @Test func appearanceModesMapToThePopoverAppearance() {
     #expect(AppearanceMode.system.appearance == nil)
     #expect(AppearanceMode.light.appearance?.name == .aqua)

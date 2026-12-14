@@ -19,6 +19,7 @@ struct PopoverView: View {
                 case .schedule: ScheduleView(model: model, sceneMoment: sceneMoment)
                 case .settings: SettingsView(model: model, sceneMoment: sceneMoment)
                 case .shortcuts: ShortcutsView(model: model)
+                case .appearance: AppearanceView(model: model)
                 }
             }
         }
