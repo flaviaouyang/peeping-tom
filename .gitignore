@@ -3,3 +3,10 @@ build/
 .swiftpm/
 .DS_Store
 .vscode/
+*.dSYM/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+.claude/settings.local.json
+.netrc
