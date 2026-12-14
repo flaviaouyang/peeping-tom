@@ -179,6 +179,22 @@ import Testing
             triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad, .keepAlive])
         #expect(job.startSummary == "Every hour at :15, when loaded and kept running")
         #expect(Job(label: "com.example.idle", source: .userAgent).startSummary == "Never started on its own")
+        let weekly = Job(
+            label: "com.example.weekly", source: .userAgent,
+            triggers: [
+                .interval(seconds: 3_600), .calendar(CalendarSchedule(minutes: [30], hours: [8], weekdays: [1])),
+            ])
+        #expect(weekly.startSummary == "Every hour and Mondays at 08:30")
+    }
+
+    @Test func midSentenceKeepsDayAndMonthNamesCapitalised() {
+        #expect("Every hour at :15".midSentence == "every hour at :15")
+        #expect("When loaded (at login or boot)".midSentence == "when loaded (at login or boot)")
+        #expect("Mondays at 08:30".midSentence == "Mondays at 08:30")
+        #expect("Sunday".midSentence == "Sunday")
+        #expect("March 1 at 09:00".midSentence == "March 1 at 09:00")
+        #expect("Mayfly".midSentence == "mayfly")
+        #expect("".midSentence == "")
     }
 
     static let relativeCases: [(TimeInterval, String)] = [

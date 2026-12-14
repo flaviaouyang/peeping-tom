@@ -1,8 +1,10 @@
 import Foundation
 
 extension CalendarSchedule {
-    private static let weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    private static let monthNames = [
+    fileprivate static let weekdayNames = [
+        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+    ]
+    fileprivate static let monthNames = [
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     ]
@@ -224,6 +226,16 @@ extension CalendarSchedule {
     }
 }
 
+extension String {
+    /// A summary as it reads after the start of a sentence: its first letter in lower case, unless it starts with
+    /// the name of a weekday or month, as "Mondays at 08:30" does.
+    public var midSentence: String {
+        let word = String(prefix { $0.isLetter })
+        let names = CalendarSchedule.weekdayNames.flatMap { [$0, $0 + "s"] } + CalendarSchedule.monthNames
+        return names.contains(word) ? self : prefix(1).lowercased() + dropFirst()
+    }
+}
+
 extension Trigger {
     /// Plain-English summary of the trigger.
     public var summary: String {
@@ -273,7 +285,7 @@ extension Job {
         let parts = describedTriggers.enumerated().map { index, trigger in
             guard index > 0 else { return trigger.summary }
             if trigger == .atLoad { return "when loaded" }
-            return trigger.summary.prefix(1).lowercased() + trigger.summary.dropFirst()
+            return trigger.summary.midSentence
         }
         guard let last = parts.last else { return "Never started on its own" }
         return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
