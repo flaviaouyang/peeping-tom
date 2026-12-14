@@ -261,6 +261,12 @@ extension Trigger {
 }
 
 extension Job {
+    /// The title of each of ``logPaths``: "Output log" and "Error log" for separate standard output and error
+    /// logs, else "Log".
+    public var logTitles: [String] {
+        logPaths.count == 2 ? ["Output log", "Error log"] : logPaths.map { _ in "Log" }
+    }
+
     /// The calendar triggers merged into as few schedules as say the same thing, for describing them.
     public var describedCalendarSchedules: [CalendarSchedule] { CalendarSchedule.merged(calendarSchedules) }
 

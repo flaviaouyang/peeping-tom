@@ -82,8 +82,21 @@ import Testing
         #expect(
             job.triggers == [.calendar(CalendarSchedule(minutes: [0], hours: [9])), .interval(seconds: 600), .atLoad])
         #expect(job.logPaths == ["/tmp/report.log"])
+        #expect(job.logTitles == ["Log"])
         #expect(job.intervalSeconds == 600)
         #expect(job.isTimed)
+    }
+
+    @Test func separateLogsAreTitledByStream() {
+        func job(_ logs: [String: String]) -> Job {
+            LaunchdPlist.job(
+                from: logs.merging(["Label": "com.example.logs"]) { $1 }, path: "/x/a.plist", source: .userAgent)
+        }
+        let both = job(["StandardOutPath": "/tmp/example.out", "StandardErrorPath": "/tmp/example.err"])
+        #expect(both.logPaths == ["/tmp/example.out", "/tmp/example.err"])
+        #expect(both.logTitles == ["Output log", "Error log"])
+        #expect(job(["StandardErrorPath": "/tmp/example.err"]).logTitles == ["Log"])
+        #expect(job([:]).logTitles.isEmpty)
     }
 
     @Test func calendarArrayGivesOneScheduleEach() {

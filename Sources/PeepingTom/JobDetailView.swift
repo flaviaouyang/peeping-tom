@@ -42,8 +42,8 @@ struct JobDetailView: View {
                     trigger(following: overview.followingRun)
                     file("Command", Self.commandText(job)) { EmptyView() }
                     definition
-                    ForEach(job.logPaths, id: \.self) { path in
-                        file("Log", Self.tilde(path), path: path) {
+                    ForEach(Array(zip(job.logTitles, job.logPaths)), id: \.1) { title, path in
+                        file(title, Self.tilde(path), path: path) {
                             // A log that isn't there, or can't be read, has nothing to open.
                             if model.readableLogs.contains(path) {
                                 DestinationLink(title: "Console", help: "Open log in Console") {
