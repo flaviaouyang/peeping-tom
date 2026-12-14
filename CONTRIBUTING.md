@@ -1,0 +1,26 @@
+# Contributing
+
+Open an issue before starting a large change, so we can agree on it first.
+
+## Build and test
+
+You need macOS 15 or later and the Swift 6 toolchain; the Xcode Command Line Tools are enough. The project uses SwiftPM only: no Xcode project or asset catalogs.
+
+```sh
+./scripts/check.sh                        # swift format lint, build, tests
+.build/debug/PeepingTom --snapshot /tmp/pt   # renders every screen with invented jobs to PNG files
+```
+
+Run `./scripts/check.sh` before you open a pull request. For UI changes, attach the snapshots that changed.
+
+## Rules
+
+- The app is read-only. It never creates, edits, loads, unloads, starts or stops a job. Revealing a file in Finder or opening a log is fine.
+- Test fixtures, screenshots and examples use invented jobs (`com.example.*`). Don't commit real labels or paths from your Mac.
+- Schedule semantics follow the man pages (`man launchd.plist`, `man 5 crontab`). Dates are always Gregorian.
+- `launchctl print` output is undocumented, so parsers skip lines they don't recognise.
+- Format with `swift format` and the repository's `.swift-format`. Public API gets DocC comments. Times in the UI use the 24-hour clock.
+- The reading-room art in `Sources/PeepingTom/SceneArt/scene.json` is generated from the approved designs. Don't edit it by hand.
+- Keep `Sources/PeepingTom` thin; logic that can be tested goes in `Sources/PeepingTomCore` with tests in `Tests/PeepingTomCoreTests`.
+
+By contributing, you agree that your contribution is licensed under the MIT licence in [LICENSE](LICENSE).
