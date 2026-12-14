@@ -272,6 +272,19 @@ public enum ShortcutHint: Equatable, Sendable {
         }
     }
 
+    /// The same hint worded shorter where a long combination makes the first line too wide: a refusal names
+    /// only the keys, and a saved shortcut drops the action, which its row shows.
+    public var compactLines: [[HintPiece]] {
+        var lines = lines
+        switch self {
+        case .refused(let combo, .taken, _): lines[0] = [.key(combo), .text(" is in use.")]
+        case .refused(let combo, _, _): lines[0] = [.key(combo), .text(" can't be a shortcut.")]
+        case .saved(let combo, _): lines[0] = [.text("Now uses "), .key(combo)]
+        case .intro, .recording, .restored: break
+        }
+        return lines
+    }
+
     /// The hint as one sentence for VoiceOver, every key spelled out.
     public var spoken: String {
         lines.map { $0.map(\.spoken).joined() }.joined(separator: " ")

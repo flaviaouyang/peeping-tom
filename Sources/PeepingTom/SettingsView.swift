@@ -263,108 +263,39 @@ struct ShortcutsView: View {
     }
 }
 
-/// The hint above the shortcuts: lines 25 points tall with keys drawn as keycaps, in the failed colour when keys
-/// were refused. It keeps room for two lines, so the rows below don't move as it changes.
+/// The hint above the shortcuts: two lines 25 points tall with keys drawn as keycaps, in the failed colour when
+/// keys were refused. Its height is fixed, so the rows below never move: where a long combination won't fit on a
+/// line, the shorter wording is used.
 struct ShortcutHintView: View {
     let hint: ShortcutHint
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(hint.lines.enumerated()), id: \.offset) { _, line in
-                WrappingLine(lineHeight: 25, spaceWidth: Self.spaceWidth) {
-                    ForEach(Array(Self.tokens(line).enumerated()), id: \.offset) { _, token in
-                        Group {
-                            if token.isKey { HintKeycap(keys: token.text) } else { Text(token.text) }
-                        }
-                        .layoutValue(key: SpaceBefore.self, value: token.spaceBefore)
-                    }
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            lines(hint.lines)
+            lines(hint.compactLines)
         }
         .font(Theme.mono(12))
         .foregroundStyle(hint.isProblem ? Theme.failed : Theme.ink)
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50, alignment: .topLeading)
+        .clipped()
         .padding(.top, 12)
         .padding(.bottom, 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hint.spoken)
     }
 
-    /// A space in IBM Plex Mono at 12 points: its advance is 600 units of 1,000 to the em.
-    private static let spaceWidth: CGFloat = 7.2
-
-    /// A word or keycap, and whether a space comes before it.
-    private struct Token {
-        let text: String
-        let isKey: Bool
-        let spaceBefore: Bool
-    }
-
-    /// Splits a line into words and keycaps, so a line too long for a narrow popover wraps between words.
-    private static func tokens(_ line: [HintPiece]) -> [Token] {
-        var tokens: [Token] = []
-        var pendingSpace = false
-        for piece in line {
-            switch piece {
-            case .key, .modifiers:
-                tokens.append(Token(text: piece.display, isKey: true, spaceBefore: pendingSpace))
-                pendingSpace = false
-            case .text(let text):
-                for (index, word) in text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
-                    if index > 0 { pendingSpace = true }
-                    guard !word.isEmpty else { continue }
-                    tokens.append(Token(text: String(word), isKey: false, spaceBefore: pendingSpace))
-                    pendingSpace = false
+    private func lines(_ lines: [[HintPiece]]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                HStack(spacing: 0) {
+                    ForEach(Array(line.enumerated()), id: \.offset) { _, piece in
+                        if case .text(let text) = piece { Text(text) } else { HintKeycap(keys: piece.display) }
+                    }
                 }
+                .frame(height: 25)
+                .fixedSize()
             }
         }
-        return tokens
-    }
-}
-
-/// Whether a space separates a ``WrappingLine`` item from the one before it on the same row.
-private struct SpaceBefore: LayoutValueKey {
-    static let defaultValue = false
-}
-
-/// Lays words and keycaps left to right in rows of a fixed height, centred in each row, wrapping between them
-/// when the next would overflow.
-private struct WrappingLine: Layout {
-    let lineHeight: CGFloat
-    let spaceWidth: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let places = arrange(subviews, width: proposal.width ?? .infinity)
-        let rows = (places.map(\.row).max() ?? -1) + 1
-        let widest = zip(places, subviews).map { $0.x + $1.sizeThatFits(.unspecified).width }.max() ?? 0
-        return CGSize(width: proposal.width ?? widest, height: CGFloat(max(rows, 1)) * lineHeight)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (place, subview) in zip(arrange(subviews, width: bounds.width), subviews) {
-            subview.place(
-                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + (CGFloat(place.row) + 0.5) * lineHeight),
-                anchor: .leading, proposal: .unspecified)
-        }
-    }
-
-    /// Each item's row and its offset in that row.
-    private func arrange(_ subviews: Subviews, width: CGFloat) -> [(row: Int, x: CGFloat)] {
-        var places: [(row: Int, x: CGFloat)] = []
-        var (row, x) = (0, CGFloat(0))
-        for subview in subviews {
-            let itemWidth = subview.sizeThatFits(.unspecified).width
-            let gap = subview[SpaceBefore.self] && x > 0 ? spaceWidth : 0
-            if x > 0, x + gap + itemWidth > width {
-                (row, x) = (row + 1, 0)
-                places.append((row, 0))
-            } else {
-                places.append((row, x + gap))
-                x += gap
-            }
-            x += itemWidth
-        }
-        return places
     }
 }
 

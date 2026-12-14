@@ -139,6 +139,16 @@ import Testing
                 == "Refresh now uses Shift Command R")
     }
 
+    @Test func compactHintsShortenOnlyTheFirstLine() {
+        let long = KeyCombo(.returnKey, [.control, .option, .shift, .command])
+        let taken = ShortcutHint.refused(long, .taken(by: .open), recording: .refresh)
+        #expect(taken.compactLines == [[.key(long), .text(" is in use.")], taken.lines[1]])
+        let bare = ShortcutHint.refused(KeyCombo(.space, [.option, .shift]), .needsModifier, recording: .open)
+        #expect(bare.compactLines[0] == [.key(KeyCombo(.space, [.option, .shift])), .text(" can't be a shortcut.")])
+        #expect(ShortcutHint.saved(long, for: .open).compactLines == [[.text("Now uses "), .key(long)]])
+        #expect(ShortcutHint.recording(.open).compactLines == ShortcutHint.recording(.open).lines)
+    }
+
     @Test func hintsKnowWhatIsBeingRecordedAndWhatWentWrong() {
         let refused = ShortcutHint.refused(KeyCombo(.character("r")), .needsModifier, recording: .refresh)
         #expect(refused.recordingAction == .refresh && refused.isProblem)
