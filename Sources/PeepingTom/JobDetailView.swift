@@ -43,7 +43,7 @@ struct JobDetailView: View {
                     file("Command", Self.commandText(job)) { EmptyView() }
                     definition
                     ForEach(job.logPaths, id: \.self) { path in
-                        file("Log", Self.tilde(path), isPath: true) {
+                        file("Log", Self.tilde(path), path: path) {
                             // A log that isn't there, or can't be read, has nothing to open.
                             if model.isReadableFile(path) {
                                 DestinationLink(title: "Console", help: "Open log in Console") {
@@ -196,7 +196,7 @@ struct JobDetailView: View {
     @ViewBuilder
     private var definition: some View {
         if let path = job.path {
-            file("Definition", Self.tilde(path), isPath: true) {
+            file("Definition", Self.tilde(path), path: path) {
                 DestinationLink(title: "Finder", help: "Reveal definition in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
                 }
@@ -206,9 +206,10 @@ struct JobDetailView: View {
         }
     }
 
-    /// A titled field with an action on the right; a path is set as ``PathText`` sets it.
+    /// A titled field with an action on the right. Given the file's path, the text is that path as shown, set as
+    /// ``PathText`` sets it.
     private func file<Action: View>(
-        _ title: String, _ text: String, isPath: Bool = false, @ViewBuilder action: () -> Action
+        _ title: String, _ text: String, path: String? = nil, @ViewBuilder action: () -> Action
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -218,8 +219,8 @@ struct JobDetailView: View {
             }
             .frame(minHeight: 18)
             Group {
-                if isPath {
-                    PathText(path: text)
+                if let path {
+                    PathText(text: text, path: path)
                 } else {
                     Text(text).font(Theme.mono(12)).lineSpacing(2).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -275,9 +276,12 @@ struct JobDetailView: View {
 }
 
 /// A path as the approved frames set it: whole when it fits, else its folder, then the file's name (see
-/// ``PathLines``). Selectable while whole; once split, its context menu copies the exact path, since selecting
+/// ``PathLines``). Selectable while whole; once split, its context menu copies the full path, since selecting
 /// across lines would copy a line break, and VoiceOver reads it once.
 private struct PathText: View {
+    /// The path as shown, with `~` for the home folder.
+    let text: String
+    /// The path in full, which copying gives.
     let path: String
     /// Characters that fit on a line, once measured.
     private let columns = State(initialValue: Int?.none)
@@ -287,22 +291,25 @@ private struct PathText: View {
         NSFont(name: "IBMPlexMono-Regular", size: 12).map { ("0" as NSString).size(withAttributes: [.font: $0]).width }
         ?? 7.2
 
+    /// Puts the full path on the pasteboard.
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+    }
+
     var body: some View {
-        let lines = columns.wrappedValue.map { PathLines.lines(path, columns: $0) } ?? [path]
+        let lines = columns.wrappedValue.map { PathLines.lines(text, columns: $0) } ?? [text]
         Group {
             if lines.count == 1 {
-                Text(path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(path)
+                .accessibilityLabel(text)
                 .contextMenu {
-                    Button("Copy Path") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(path, forType: .string)
-                    }
+                    Button("Copy Path", action: copy)
                 }
             }
         }
