@@ -159,8 +159,9 @@ struct PickerTile<Art: View>: View {
                 art
                 Text(title).font(Theme.mono(10)).lineLimit(1)
             }
-            .padding(.top, 3)
-            .padding(.bottom, 5)
+            // The design's 3 and 5 points inside a one-point border that adds to the tile's height.
+            .padding(.top, 4)
+            .padding(.bottom, 6)
             .frame(maxWidth: .infinity)
             .background(isChosen ? Theme.panel : .clear, in: .rect(cornerRadius: 4))
             .overlay(
