@@ -6,7 +6,7 @@ import SwiftUI
 /// screen and for screenshots that show nothing from this Mac.
 @MainActor
 enum Snapshot {
-    /// Writes one PNG per approved screen, plus the scene alone and a shortcut conflict, into `directory`.
+    /// Writes one PNG per approved screen and state, plus the scene alone, into `directory`.
     ///
     /// - Parameter directory: Output folder; created if missing.
     /// - Throws: If the folder or a file cannot be written.
@@ -69,12 +69,30 @@ enum Snapshot {
         try writePalettes(model: model, running: running, to: directory)
         try writeAppearance(model: model, to: directory)
         try writeNight(model: model, to: directory)
+        try writeShortcuts(model: model, to: directory)
+    }
+
+    /// Writes the shortcuts page in each approved state: as it opens, recording Refresh, keys in use, keys that
+    /// need a modifier, the same refusal at night, and a saved shortcut.
+    private static func writeShortcuts(model: AppModel, to directory: URL) throws {
+        defer {
+            model.restoreDefaultShortcuts()
+            model.recordingAction = nil
+            model.screen = .schedule
+        }
         model.screen = .shortcuts
         try render(PopoverView(model: model), to: directory.appending(path: "shortcuts.png"))
         model.recordingAction = .refresh
-        try render(PopoverView(model: model), to: directory.appending(path: "record-shortcut.png"))
+        try render(PopoverView(model: model), to: directory.appending(path: "shortcuts-record.png"))
         _ = model.handle(KeyCombo(.character("f"), .command))
-        try render(PopoverView(model: model), to: directory.appending(path: "shortcut-conflict.png"))
+        try render(PopoverView(model: model), to: directory.appending(path: "shortcuts-in-use.png"))
+        _ = model.handle(KeyCombo(.character("r")))
+        try render(PopoverView(model: model), to: directory.appending(path: "shortcuts-modifier.png"))
+        try render(
+            PopoverView(model: model), to: directory.appending(path: "shortcuts-modifier-dark.png"),
+            appearance: NSAppearance(named: .darkAqua))
+        _ = model.handle(KeyCombo(.character("r"), [.shift, .command]))
+        try render(PopoverView(model: model), to: directory.appending(path: "shortcuts-saved.png"))
     }
 
     /// Writes the schedule with a row under the pointer, with and without its source (also by night), then with rows picked with
