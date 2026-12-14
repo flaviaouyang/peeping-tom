@@ -143,7 +143,7 @@ enum Snapshot {
         model.rowFocus = RowFocus()
     }
 
-    /// Writes the schedule empty, without search matches and before its first scan, then Sync notes failed,
+    /// Writes the schedule empty, with only Apple's jobs, without search matches and before its first scan, then Sync notes failed,
     /// disabled, not loaded and running, each with its source hidden and shown, and the details of jobs off, on an
     /// interval and untimed; the empty schedule and the failed and not loaded details by night too.
     private static func writeStates(model: AppModel, defaults: UserDefaults, to directory: URL) throws {
@@ -155,6 +155,11 @@ enum Snapshot {
                 PopoverView(model: empty, sceneMoment: SceneMoment()), to: directory.appending(path: name),
                 appearance: appearance)
         }
+        // Only Apple's jobs, which the filter hides by default.
+        empty.show([Job(label: "com.example.apple-only", source: .systemAgent, triggers: [.atLoad])], at: model.now)
+        try render(
+            PopoverView(model: empty, sceneMoment: SceneMoment()), to: directory.appending(path: "state-only-apple.png")
+        )
         model.searchText = "billing"
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "state-no-matches.png")
