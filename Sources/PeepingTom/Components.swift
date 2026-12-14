@@ -9,7 +9,7 @@ struct IconButtonStyle: ButtonStyle {
     }
 }
 
-/// The look of ``IconButtonStyle``, also used for the label of a menu.
+/// The look of ``IconButtonStyle``.
 struct IconButtonFace<Label: View>: View {
     var isPressed = false
     @ViewBuilder let label: Label
