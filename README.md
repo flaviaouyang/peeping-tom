@@ -39,7 +39,7 @@ Jobs are read when you open the popover and once a minute while it stays open.
 
 ## Requirements
 
-macOS 15 or later. Building needs the Swift 6 toolchain; the Xcode Command Line Tools are enough.
+Built for macOS 15 or later; tested on macOS 27. Building needs the Swift 6 toolchain; the Xcode Command Line Tools are enough.
 
 ## Install
 
