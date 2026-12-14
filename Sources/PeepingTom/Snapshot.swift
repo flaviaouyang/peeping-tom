@@ -78,7 +78,8 @@ enum Snapshot {
     }
 
     /// Writes the schedule with a row under the pointer, with and without its source, then with rows picked with
-    /// the arrow keys: the next job, a running job, and one that had to scroll into view in the smallest popover.
+    /// the arrow keys: the next job, a running job, and one that had to scroll into view in the smallest popover,
+    /// before and after the list is rebuilt; last, a source too long for either side of its row.
     private static func writeRowStates(model: AppModel, to directory: URL) throws {
         let syncNotes = model.jobs.first { $0.label == "com.example.sync-notes" }?.id
         var hovered = RowFocus()
@@ -101,8 +102,37 @@ enum Snapshot {
         ) {
             for _ in 0..<4 { model.perform(.next) }
         }
+        // A fresh list starts at the top, as on coming back from a job; the picked row must show again.
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "focus-return.png"),
+            size: model.popoverSize)
+        try writeLongSource(model: model, to: directory)
         model.popoverSize = PopoverSizing.initial
         model.rowFocus = RowFocus()
+    }
+
+    /// Writes a source too long for the room above or below its row, which must be cut to fit inside the list.
+    private static func writeLongSource(model: AppModel, to directory: URL) throws {
+        let entries = (0..<24).map { "Hour = \($0), Minute = 30" }.joined(separator: "; ")
+        let jobs = DemoJobs.all.map { job in
+            var long = job
+            if job.label == "com.example.nightly-backup" { long.triggerSource = "StartCalendarInterval · \(entries)" }
+            return long
+        }
+        let now = model.now
+        model.show(jobs, at: now)
+        defer { model.show(DemoJobs.all, at: now) }
+        let id = jobs.first { $0.label == "com.example.nightly-backup" }?.id
+        var hovered = RowFocus()
+        hovered.hover(id, pointerAt: .zero)
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()),
+            to: directory.appending(path: "hover-long-source.png"),
+            size: model.popoverSize
+        ) {
+            model.rowFocus = hovered
+            model.sourceTipJobID = id
+        }
     }
 
     /// Writes the schedule and the running job in each of the six palettes, in the appearance each is for.
