@@ -267,12 +267,7 @@ struct ShortcutsView: View {
         .onDisappear { model.recordingAction = nil }
     }
 
-    private var hint: String {
-        guard let action = model.recordingAction else {
-            return "Select an action to change its shortcut. Shortcuts work while Peeping Tom is active."
-        }
-        return model.shortcutProblem ?? "Press a new shortcut for \(action.title). Click again to cancel."
-    }
+    private var hint: String { model.shortcutHint.spoken }
 
     private func binding(_ action: ShortcutAction) -> some View {
         ShortcutBinding(

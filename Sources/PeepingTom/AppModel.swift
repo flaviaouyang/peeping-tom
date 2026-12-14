@@ -109,12 +109,14 @@ final class AppModel {
     private(set) var shortcuts: ShortcutMap {
         didSet { defaults.set(try? JSONEncoder().encode(shortcuts), forKey: "shortcuts") }
     }
-    /// The action whose shortcut is being recorded, if any.
+    /// What the shortcuts page says, and so which action's shortcut is being recorded.
+    private(set) var shortcutHint = ShortcutHint.intro
+    /// The action whose shortcut is being recorded, if any. Setting it starts recording, or with `nil` stops and
+    /// puts the hint back to its introduction.
     var recordingAction: ShortcutAction? {
-        didSet { shortcutProblem = nil }
+        get { shortcutHint.recordingAction }
+        set { shortcutHint = newValue.map(ShortcutHint.recording) ?? .intro }
     }
-    /// Why the last recorded combination wasn't kept, if it wasn't.
-    private(set) var shortcutProblem: String?
     /// Closes the popover; set by the app delegate.
     var closePopover: () -> Void = {}
     /// Gives the popover the light or dark appearance, or the system's; set by the app delegate.
@@ -222,9 +224,9 @@ final class AppModel {
             do {
                 try updated.assign(combo, to: action)
                 shortcuts = updated
-                recordingAction = nil
+                shortcutHint = .saved(combo, for: action)
             } catch {
-                shortcutProblem = error.message(for: combo)
+                shortcutHint = .refused(combo, error, recording: action)
             }
             return true
         }
@@ -235,8 +237,8 @@ final class AppModel {
 
     /// Puts every shortcut back to its default.
     func restoreDefaultShortcuts() {
-        recordingAction = nil
         shortcuts = .defaults
+        shortcutHint = .restored
     }
 
     private func moveHighlight(by step: Int) {

@@ -106,15 +106,95 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     case taken(by: ShortcutAction)
     /// A typing key, Tab or Delete without ⌘ or ⌃.
     case needsModifier
+}
 
-    /// What to tell the person recording it.
-    ///
-    /// - Parameter combo: The combination they pressed.
-    /// - Returns: A sentence saying why it wasn't kept.
-    public func message(for combo: KeyCombo) -> String {
+/// A run of the shortcuts page's hint: words, or a key drawn as a keycap.
+public enum HintPiece: Equatable, Sendable {
+    /// Plain words, spaces and punctuation included.
+    case text(String)
+    /// A key or combination, such as "⌘F" or "Esc".
+    case key(String)
+}
+
+/// What the shortcuts page says above its list, which also tells whether a shortcut is being recorded.
+public enum ShortcutHint: Equatable, Sendable {
+    /// How the page works; nothing is being recorded.
+    case intro
+    /// Waiting for new keys for an action.
+    case recording(ShortcutAction)
+    /// The keys pressed for an action were refused; still recording it.
+    case refused(KeyCombo, ShortcutProblem, recording: ShortcutAction)
+    /// An action has new keys.
+    case saved(KeyCombo, for: ShortcutAction)
+    /// Every shortcut is back to its default.
+    case restored
+
+    /// The action whose shortcut is being recorded, if any.
+    public var recordingAction: ShortcutAction? {
         switch self {
-        case .taken(let action): "\(combo.display) is already \(action.title). Press another, or click again to cancel."
-        case .needsModifier: "\(combo.display) would type in the search field or move focus. Add ⌘ or ⌃."
+        case .recording(let action), .refused(_, _, let action): action
+        case .intro, .saved, .restored: nil
+        }
+    }
+
+    /// Whether the hint says why keys were refused, which the page shows in the failed colour.
+    public var isProblem: Bool {
+        if case .refused = self { return true }
+        return false
+    }
+
+    /// The hint's lines as the approved frames break them, each a run of words and keycaps.
+    public var lines: [[HintPiece]] {
+        let cancel: [HintPiece] = [.key("Esc"), .text(" to cancel.")]
+        switch self {
+        case .intro:
+            return [
+                [.text("Choose an action to change its shortcut.")],
+                [.text("Shortcuts work while Peeping Tom is active.")],
+            ]
+        case .recording(let action):
+            return [[.text("Press new keys for \(action.title).")], [.text("Press ")] + cancel]
+        case .refused(let combo, .taken(let owner), _):
+            return [
+                [.key(combo.display), .text(" is assigned to \(owner.title).")],
+                [.text("Try another shortcut or press ")] + cancel,
+            ]
+        case .refused(let combo, .needsModifier, _):
+            return [
+                // "alone" only when nothing is held, which also keeps ⌥⇧Space's line to one row at 360 points.
+                [
+                    .key(combo.display),
+                    .text("\(combo.modifiers.isEmpty ? " alone" : "") would \(Self.effect(of: combo.key))."),
+                ],
+                [.text("Add "), .key("⌘"), .text(" or "), .key("⌃"), .text(", or press ")] + cancel,
+            ]
+        case .saved(let combo, let action):
+            // The approved frame ends on the keycap, with no full stop after it.
+            return [[.text("\(action.title) now uses "), .key(combo.display)]]
+        case .restored:
+            return [[.text("Default shortcuts restored.")]]
+        }
+    }
+
+    /// The hint as one sentence for VoiceOver, keys written as macOS writes them.
+    public var spoken: String {
+        lines.map { line in
+            line.map { piece in
+                switch piece {
+                case .text(let text), .key(let text): text
+                }
+            }
+            .joined()
+        }
+        .joined(separator: " ")
+    }
+
+    /// What a key without ⌘ or ⌃ would do instead of running a shortcut.
+    private static func effect(of key: KeyCombo.Key) -> String {
+        switch key {
+        case .tab: "move focus"
+        case .delete: "edit the search field"
+        default: "type in the search field"
         }
     }
 }

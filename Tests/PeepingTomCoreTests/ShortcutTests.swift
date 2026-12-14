@@ -35,9 +35,59 @@ import Testing
             try map.assign(KeyCombo(.character("e"), .option), to: .search)
         }
         #expect(map == .defaults)
+    }
+
+    @Test func onlyArrowsReturnAndEscWorkWithoutCommandOrControl() {
+        for key in [KeyCombo.Key.up, .down, .left, .right, .returnKey, .escape] {
+            #expect(KeyCombo(key).isUsable)
+        }
+        for key in [KeyCombo.Key.character("r"), .space, .tab, .delete] {
+            #expect(!KeyCombo(key, [.option, .shift]).isUsable)
+            #expect(KeyCombo(key, .control).isUsable)
+        }
+    }
+
+    @Test func hintsUseTheApprovedWordingWithKeycaps() {
+        let refresh = KeyCombo(.character("r"), [.shift, .command])
         #expect(
-            ShortcutProblem.taken(by: .search).message(for: KeyCombo(.character("f"), .command)).hasPrefix(
-                "⌘F is already Search jobs."))
+            ShortcutHint.intro.spoken
+                == "Choose an action to change its shortcut. Shortcuts work while Peeping Tom is active.")
+        #expect(
+            ShortcutHint.recording(.refresh).lines == [
+                [.text("Press new keys for Refresh.")], [.text("Press "), .key("Esc"), .text(" to cancel.")],
+            ])
+        #expect(
+            ShortcutHint.refused(KeyCombo(.character("f"), .command), .taken(by: .search), recording: .refresh).lines
+                == [
+                    [.key("⌘F"), .text(" is assigned to Search jobs.")],
+                    [.text("Try another shortcut or press "), .key("Esc"), .text(" to cancel.")],
+                ])
+        #expect(
+            ShortcutHint.refused(KeyCombo(.character("r")), .needsModifier, recording: .refresh).lines == [
+                [.key("R"), .text(" alone would type in the search field.")],
+                [
+                    .text("Add "), .key("⌘"), .text(" or "), .key("⌃"), .text(", or press "), .key("Esc"),
+                    .text(" to cancel."),
+                ],
+            ])
+        #expect(
+            ShortcutHint.refused(KeyCombo(.tab), .needsModifier, recording: .next).spoken.hasPrefix(
+                "Tab alone would move focus."))
+        #expect(
+            ShortcutHint.refused(KeyCombo(.space, [.option, .shift]), .needsModifier, recording: .open).lines.first
+                == [.key("⌥⇧Space"), .text(" would type in the search field.")])
+        #expect(ShortcutHint.saved(refresh, for: .refresh).lines == [[.text("Refresh now uses "), .key("⇧⌘R")]])
+        #expect(ShortcutHint.restored.spoken == "Default shortcuts restored.")
+    }
+
+    @Test func hintsKnowWhatIsBeingRecordedAndWhatWentWrong() {
+        let refused = ShortcutHint.refused(KeyCombo(.character("r")), .needsModifier, recording: .refresh)
+        #expect(refused.recordingAction == .refresh && refused.isProblem)
+        #expect(ShortcutHint.recording(.open).recordingAction == .open)
+        #expect(!ShortcutHint.recording(.open).isProblem)
+        for hint in [ShortcutHint.intro, .saved(KeyCombo(.up), for: .next), .restored] {
+            #expect(hint.recordingAction == nil && !hint.isProblem)
+        }
     }
 
     @Test func reassigningAnActionItsOwnComboIsFine() throws {
