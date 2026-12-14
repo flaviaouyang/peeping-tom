@@ -43,7 +43,7 @@ struct JobDetailView: View {
                     file("Command", Self.commandText(job)) { EmptyView() }
                     definition
                     ForEach(job.logPaths, id: \.self) { path in
-                        file("Log", Self.tilde(path), isPath: true) {
+                        file("Log", Self.tilde(path)) {
                             // A log that isn't there, or can't be read, has nothing to open.
                             if model.isReadableFile(path) {
                                 DestinationLink(title: "Console", help: "Open log in Console") {
@@ -192,7 +192,7 @@ struct JobDetailView: View {
     @ViewBuilder
     private var definition: some View {
         if let path = job.path {
-            file("Definition", Self.tilde(path), isPath: true) {
+            file("Definition", Self.tilde(path)) {
                 DestinationLink(title: "Finder", help: "Reveal definition in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
                 }
@@ -202,11 +202,8 @@ struct JobDetailView: View {
         }
     }
 
-    /// A titled field with an action on the right. A path too long for one line breaks after its folder, as the
-    /// design sets it, rather than inside the file's name.
-    private func file<Action: View>(
-        _ title: String, _ text: String, isPath: Bool = false, @ViewBuilder action: () -> Action
-    ) -> some View {
+    /// A titled field with an action on the right.
+    private func file<Action: View>(_ title: String, _ text: String, @ViewBuilder action: () -> Action) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title).font(Theme.mono(13, .semibold)).accessibilityAddTraits(.isHeader)
@@ -214,20 +211,9 @@ struct JobDetailView: View {
                 action()
             }
             .frame(minHeight: 18)
-            Group {
-                if isPath, let slash = text.lastIndex(of: "/") {
-                    ViewThatFits(in: .horizontal) {
-                        Text(text).fixedSize()
-                        Text(text[...slash] + "\n" + text[text.index(after: slash)...])
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                } else {
-                    Text(text).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .font(Theme.mono(12))
-            .lineSpacing(2)
-            .textSelection(.enabled)
+            Text(text).font(Theme.mono(12)).lineSpacing(2).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 0.7)
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
