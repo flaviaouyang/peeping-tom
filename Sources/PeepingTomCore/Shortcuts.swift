@@ -33,6 +33,10 @@ public struct KeyCombo: Hashable, Codable, Sendable {
         case up, down, left, right
         /// Return, Escape, Tab, the space bar and Delete.
         case returnKey, escape, tab, space, delete
+        /// Forward delete (⌦), Home, End, Page Up and Page Down.
+        case forwardDelete, home, end, pageUp, pageDown
+        /// A function key, F1 to F20.
+        case function(Int)
     }
 
     /// Modifier keys, in the order macOS writes them: ⌃ ⌥ ⇧ ⌘.
@@ -90,15 +94,21 @@ public struct KeyCombo: Hashable, Codable, Sendable {
             case .tab: "Tab"
             case .space: "Space"
             case .delete: "⌫"
+            case .forwardDelete: "⌦"
+            case .home: "↖"
+            case .end: "↘"
+            case .pageUp: "⇞"
+            case .pageDown: "⇟"
+            case .function(let number): "F\(number)"
             }
         return prefix + name
     }
 
-    /// Whether it can be a shortcut. A typing key, Tab or Delete needs ⌘ or ⌃: alone it would type in the search
+    /// Whether it can be a shortcut. A typing key, Tab or either Delete needs ⌘ or ⌃: alone it would type in the search
     /// field or take keyboard focus, and with only ⌥ it would take the dead keys that type accents.
     public var isUsable: Bool {
         switch key {
-        case .character, .space, .delete, .tab: !modifiers.isDisjoint(with: [.command, .control])
+        case .character, .space, .delete, .forwardDelete, .tab: !modifiers.isDisjoint(with: [.command, .control])
         default: true
         }
     }
@@ -197,7 +207,7 @@ public enum ShortcutHint: Equatable, Sendable {
     private static func effect(of key: KeyCombo.Key) -> String {
         switch key {
         case .tab: "move focus"
-        case .delete: "edit the search field"
+        case .delete, .forwardDelete: "edit the search field"
         default: "type in the search field"
         }
     }

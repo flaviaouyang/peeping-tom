@@ -91,24 +91,35 @@ extension AppearanceMode {
 extension KeyCombo {
     /// The combination a key press makes, or `nil` for a press with no usable key.
     ///
+    /// Keys are named by key code where they have no character of their own, and characters are read without
+    /// Shift, so ⇧⌘1 is stored and shown as such rather than as ⇧⌘!.
+    ///
     /// - Parameter event: A key-down event.
     init?(_ event: NSEvent) {
-        let named: [UInt16: Key] = [
-            126: .up, 125: .down, 123: .left, 124: .right, 36: .returnKey, 76: .returnKey, 53: .escape, 48: .tab,
-            49: .space, 51: .delete,
-        ]
         let flags = event.modifierFlags
         var modifiers: Modifiers = []
         if flags.contains(.control) { modifiers.insert(.control) }
         if flags.contains(.option) { modifiers.insert(.option) }
         if flags.contains(.shift) { modifiers.insert(.shift) }
         if flags.contains(.command) { modifiers.insert(.command) }
-        if let key = named[event.keyCode] {
+        if let key = Self.named[event.keyCode] {
             self.init(key, modifiers)
-        } else if let text = event.charactersIgnoringModifiers, !text.isEmpty {
-            self.init(.character(text), modifiers)
-        } else {
-            return nil
+            return
         }
+        // Keys without a name of their own here, such as Help, type a private-use character: refuse them.
+        guard let text = event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers,
+            !text.isEmpty, !text.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) })
+        else { return nil }
+        self.init(.character(text), modifiers)
     }
+
+    /// Keys known by their key code, as `Events.h` numbers them.
+    private static let named: [UInt16: Key] = [
+        126: .up, 125: .down, 123: .left, 124: .right, 36: .returnKey, 76: .returnKey, 53: .escape, 48: .tab,
+        49: .space, 51: .delete, 117: .forwardDelete, 115: .home, 119: .end, 116: .pageUp, 121: .pageDown,
+        122: .function(1), 120: .function(2), 99: .function(3), 118: .function(4), 96: .function(5),
+        97: .function(6), 98: .function(7), 100: .function(8), 101: .function(9), 109: .function(10),
+        103: .function(11), 111: .function(12), 105: .function(13), 107: .function(14), 113: .function(15),
+        106: .function(16), 64: .function(17), 79: .function(18), 80: .function(19), 90: .function(20),
+    ]
 }

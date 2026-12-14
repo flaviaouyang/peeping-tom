@@ -15,6 +15,22 @@ import Testing
         #expect(combo == KeyCombo(.character("f"), [.option, .command, .shift, .control]))
     }
 
+    @Test func keysWithoutCharactersReadAsMacOSWritesThem() {
+        let keys: [KeyCombo.Key] = [.function(5), .home, .end, .pageUp, .pageDown, .forwardDelete]
+        #expect(keys.map { KeyCombo($0, .shift).display } == ["⇧F5", "⇧↖", "⇧↘", "⇧⇞", "⇧⇟", "⇧⌦"])
+        #expect(KeyCombo(.function(12)).isUsable && KeyCombo(.pageDown).isUsable)
+        #expect(!KeyCombo(.forwardDelete).isUsable && KeyCombo(.forwardDelete, .control).isUsable)
+    }
+
+    @Test func bindingsSavedBeforeNewKeysStillDecode() throws {
+        let saved = Data(
+            #"{"bindings":["search",{"modifiers":8,"key":{"character":{"_0":"k"}}},"back",{"modifiers":4,"key":{"escape":{}}}]}"#
+                .utf8)
+        let map = try JSONDecoder().decode(ShortcutMap.self, from: saved)
+        #expect(map.combo(for: .search) == KeyCombo(.character("k"), .command))
+        #expect(map.combo(for: .back) == KeyCombo(.escape, .shift))
+    }
+
     @Test func assigningMovesTheBindingAndFindsTheAction() throws {
         var map = ShortcutMap.defaults
         try map.assign(KeyCombo(.character("l"), .command), to: .refresh)
