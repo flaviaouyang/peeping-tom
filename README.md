@@ -1,29 +1,26 @@
-# Peeping Tom
+<p align="center">
+  <img src="docs/icon.svg" width="104" alt="">
+</p>
+
+<h1 align="center">Peeping Tom</h1>
+
+<p align="center"><em>See what runs in the background on your Mac.</em></p>
+
+<p align="center">
+  <a href="https://github.com/flaviaouyang/peeping-tom/releases/latest"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp; macOS 15 or later &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a>
+</p>
 
 Peeping Tom is a macOS menu bar app that shows what your Mac runs in the background and when: launchd agents and daemons, and cron jobs, listed in the order they fire next.
 
 It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
-<p>
-  <img src="docs/screenshots/schedule-indigo-light.png" width="360" alt="The schedule in the Indigo light palette: the reading-room scene above a search field and the jobs that run next, with times, schedules and states">
-  <img src="docs/screenshots/schedule-indigo-dark.png" width="360" alt="The same schedule at night in the Indigo dark palette, with a lamp lit beside the reader">
-</p>
-<p>
-  <img src="docs/screenshots/job-details-indigo-light.png" width="360" alt="Details of a running job in the Indigo light palette: next run, status and process ID, schedule, command, definition file and log">
-  <img src="docs/screenshots/appearance.png" width="360" alt="The Appearance page: System, Light or Dark, and a choice of three light and three dark palettes">
+<p align="center">
+  <img src="docs/readme/schedule.png" width="880" alt="The schedule in Indigo, by day and by night: the reading-room scene above a search field and the jobs that run next, with times, schedules and states">
+  <img src="docs/readme/details.png" width="880" alt="Details of a running job (next run, status and process ID, schedule, command, definition file and log) and the Appearance page with System, Light or Dark and three light and three dark palettes">
 </p>
 
-The screenshots show invented jobs (`com.example.*`), rendered by the app's snapshot mode.
-
-## What it reads
-
-- Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (hidden by default).
-- Your crontab (`crontab -l`).
-- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so over SSH every agent shows as not loaded.
-
-Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval jobs (`StartInterval`) count from when launchd loaded them, which macOS doesn't report, so they show as "every N minutes" without a clock time.
-
-Login items and background items registered with the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered yet.
+<p align="center"><sub>Invented jobs (<code>com.example.*</code>), rendered by the app's snapshot mode.</sub></p>
 
 ## Features
 
@@ -36,6 +33,16 @@ Login items and background items registered with the Background Task Management 
 - A popover you can resize by dragging its corner; it remembers the size.
 
 Jobs are read when you open the popover and once a minute while it stays open.
+
+## What it reads
+
+- Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (hidden by default).
+- Your crontab (`crontab -l`).
+- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so over SSH every agent shows as not loaded.
+
+Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval jobs (`StartInterval`) count from when launchd loaded them, which macOS doesn't report, so they show as "every N minutes" without a clock time.
+
+Login items and background items registered with the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered yet.
 
 ## Requirements
 
