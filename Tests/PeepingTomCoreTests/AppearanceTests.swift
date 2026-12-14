@@ -84,4 +84,10 @@ import Testing
         #expect(Palette.mix(0x123456, over: 0xABCDEF, share: 0) == 0xABCDEF)
         #expect(Palette.mix(0x123456, over: 0xABCDEF, share: 1) == 0x123456)
     }
+
+    @Test func mixClampsTheShare() {
+        #expect(Palette.mix(0x000000, over: 0xFFFFFF, share: 2) == 0x000000)
+        #expect(Palette.mix(0x000000, over: 0xFFFFFF, share: -1) == 0xFFFFFF)
+        #expect(Palette.mix(0xFFFFFF, over: 0x000000, share: .infinity) == 0xFFFFFF)
+    }
 }

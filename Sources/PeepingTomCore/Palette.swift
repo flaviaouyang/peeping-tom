@@ -140,13 +140,14 @@ public struct Palette: Hashable, Sendable {
     /// - Parameters:
     ///   - top: The colour mixed in, a 24-bit RGB value.
     ///   - bottom: The colour under it.
-    ///   - share: How much of `top` to take, from 0 (none) to 1 (all).
+    ///   - share: How much of `top` to take, from 0 (none) to 1 (all); values outside are clamped.
     /// - Returns: `round(bottom + share × (top − bottom))` in each channel.
     ///
     /// For example, the Indigo night scene dims its lines with `mix(0xE2E5FF, over: 0x191D52, share: 0.63)`,
     /// which is `0x989BBF`.
     public static func mix(_ top: UInt32, over bottom: UInt32, share: Double) -> UInt32 {
-        [16, 8, 0].reduce(0) { result, shift in
+        let share = min(max(share, 0), 1)
+        return [16, 8, 0].reduce(0) { result, shift in
             let (upper, lower) = (Double((top >> shift) & 0xFF), Double((bottom >> shift) & 0xFF))
             return result | UInt32((lower + share * (upper - lower)).rounded()) << shift
         }
