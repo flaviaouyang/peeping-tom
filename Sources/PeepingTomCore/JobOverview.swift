@@ -69,18 +69,20 @@ public struct JobOverview: Hashable, Sendable {
         return Figure(caption: "Next run", value: "Not timed", detail: untimed(job))
     }
 
-    /// The schedule as configured, without a time it will run: the most frequent calendar schedule, else the
-    /// interval, else what starts it.
+    /// The schedule as configured, without a time it will run: the most frequent of the calendar schedules and
+    /// the interval, counting the rest as "and N more", else what starts it.
     private static func configured(_ job: Job) -> Figure {
         let schedules = job.describedCalendarSchedules.filter { $0.period != nil }
-        if let first = schedules.min(by: { $0.period! < $1.period! }), let frequency = first.frequency {
-            let others = schedules.count - 1
-            let detail = others == 0 ? first.timing : "\(first.timing), and \(others) more"
-            return Figure(caption: "Schedule", value: frequency, detail: detail)
-        }
-        if let seconds = job.intervalSeconds {
+        let others = schedules.count + (job.intervalSeconds == nil ? 0 : 1) - 1
+        func more(_ detail: String) -> String { others > 0 ? "\(detail), and \(others) more" : detail }
+        let first = schedules.min { $0.period! < $1.period! }
+        if let seconds = job.intervalSeconds, seconds < first?.period?.seconds ?? .max {
             return Figure(
-                caption: "Schedule", value: "Every \(TimeText.interval(seconds))", detail: "Counted from when it loads")
+                caption: "Schedule", value: "Every \(TimeText.interval(seconds))",
+                detail: more("Counted from when it loads"))
+        }
+        if let first, let frequency = first.frequency {
+            return Figure(caption: "Schedule", value: frequency, detail: more(first.timing))
         }
         return Figure(caption: "Schedule", value: "Not timed", detail: untimed(job))
     }

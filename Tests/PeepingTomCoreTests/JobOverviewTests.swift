@@ -81,6 +81,11 @@ import Testing
                 "At :15, and 1 more"
             ),
             ([.interval(seconds: 600), .atLoad], "Every 10 min", "Counted from when it loads"),
+            (
+                [.calendar(CalendarSchedule(minutes: [0], hours: [9])), .interval(seconds: 600)], "Every 10 min",
+                "Counted from when it loads, and 1 more"
+            ),
+            ([.calendar(hourly), .interval(seconds: 86_400)], "Hourly", "At :15, and 1 more"),
             ([.keepAlive], "Not timed", "Kept running"),
             ([.calendar(CalendarSchedule(hours: [25]))], "Not timed", "Never (a value is out of range)"),
             ([], "Not timed", "Never started on its own"),

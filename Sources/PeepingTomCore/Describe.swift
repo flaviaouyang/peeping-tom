@@ -86,6 +86,18 @@ extension CalendarSchedule {
     enum Period: Int, Comparable {
         case minute, hour, day, week, month, year
 
+        /// The period's length, roughly for a month or a year, for comparing it with an interval.
+        var seconds: Int {
+            switch self {
+            case .minute: 60
+            case .hour: 3_600
+            case .day: 86_400
+            case .week: 604_800
+            case .month: 2_592_000
+            case .year: 31_536_000
+            }
+        }
+
         static func < (lhs: Period, rhs: Period) -> Bool { lhs.rawValue < rhs.rawValue }
     }
 
