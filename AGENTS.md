@@ -4,14 +4,14 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 
 ## Start here
 
-1. Read `dev/` (git-ignored): `plan.md` (milestones), `todo.md`, `progress.md`, `HUMAN.md` (items waiting on Flavia), `designs/`.
+1. If `dev/` exists, read it first. It holds the maintainer's local notes, git-ignored and not in the repository: `plan.md` (milestones), `todo.md`, `progress.md`, `HUMAN.md` (items waiting on Flavia), `designs/`.
 2. Run `./scripts/check.sh` before and after changes.
 
 ## Layout
 
 - `Sources/PeepingTomCore/`: everything testable. Plist parsing (`LaunchdPlist`), cron parsing (`Crontab`), the shared schedule model and next-fire search (`CalendarSchedule`), `launchctl` output parsers (`Launchctl`), discovery (`JobCatalog`), the timeline (`Timeline`), plain-English summaries (`Describe.swift`), time labels (`TimeText`), app-local shortcuts (`Shortcuts`), SVG path data with curves and arcs for the Dial icons (`PathData`), the six approved palettes, colour mixing and a WCAG contrast check (`Palette`), the saved appearance mode and light and dark palette choices (`Appearance`), the schedule rows under the pointer and the keyboard (`RowFocus`), the scroll that shows a picked row clear of the fade (`RowReveal`) and where a row's source tip goes (`TipPlacement`).
 - `Sources/PeepingTom/`: the menu bar app (AppKit status item with a SwiftUI popover). Keep it thin. `Theme.swift` holds every colour and font (colours resolve from the chosen light or dark palette by appearance); `Icons.swift` the Dial icons, drawn from the frames' SVG paths; `AppearanceView.swift` the Appearance page (the popover alone takes its Light or Dark override, never the status item); `ReadingRoom.swift` the scene, by day in light and by night in dark; `Fonts/` the bundled OFL fonts.
-- `Sources/PeepingTom/SceneArt/scene.json`: the reading-room art as colour-role grids, day keys plus a `night` key, generated from the approved Doop frames by `dev/designs/build-spec/scene-art.cjs` (git-ignored, needs Chrome; run it with no argument). Never edit or draw it by hand; regenerate it. The night drawing follows `dev/designs/build-spec/night-scene.md`.
+- `Sources/PeepingTom/SceneArt/scene.json`: the reading-room art as colour-role grids, day keys plus a `night` key, generated from the approved Doop frames by the maintainer's local script `dev/designs/build-spec/scene-art.cjs` (not in the repository; needs Chrome; run it with no argument). Never edit or draw it by hand; regenerate it, or without the script, open an issue for art changes. The night drawing follows `dev/designs/build-spec/night-scene.md` (local too).
 - `Sources/ptom/`: a command-line listing used to check the core against the real machine.
 - `Tests/PeepingTomCoreTests/` and `Tests/PeepingTomTests/` (the app's model): Swift Testing.
 - `scripts/check.sh`: lint, then build and test. `scripts/bundle.sh`: builds `build/PeepingTom.app`, ad-hoc signed.
@@ -24,7 +24,7 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 - **Semantics come from the man pages** (`man launchd.plist`, `man 5 crontab`): a missing calendar key is a wildcard, Weekday 0 and 7 are Sunday, Day and Weekday both set means either matches (in cron, both must match when one of the two fields starts with `*`, as Vixie cron does). Dates are always Gregorian, whatever the user's calendar.
 - **`launchctl print` output is undocumented**: parsers skip lines they don't recognize.
 - Swift style: `swift format` with `.swift-format` (4 spaces, 120 columns); DocC comments (`- Parameters:`, `- Returns:`) on public API; 24-hour times in the UI.
-- No hosted CI and no paid service without Flavia's yes (see `dev/HUMAN.md`).
+- No hosted CI and no paid service without Flavia's yes (the maintainer tracks these in the local `dev/HUMAN.md`).
 - Git: branch, pull request, Flavia merges. No attribution trailers in commits or pull requests.
 
 ## Known issues
