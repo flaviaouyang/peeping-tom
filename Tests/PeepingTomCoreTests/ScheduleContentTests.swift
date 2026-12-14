@@ -5,19 +5,19 @@ import Testing
 
 @Suite struct ScheduleContentTests {
     @Test func loadingShowsUntilTheFirstScanEnds() {
-        #expect(ScheduleContent(hasLoaded: false, isLoading: true, visibleCount: 0, searchText: "") == .loading)
-        #expect(ScheduleContent(hasLoaded: false, isLoading: false, visibleCount: 0, searchText: "x") == .loading)
+        #expect(ScheduleContent(hasLoaded: false, isRefreshing: true, visibleCount: 0, searchText: "") == .loading)
+        #expect(ScheduleContent(hasLoaded: false, isRefreshing: false, visibleCount: 0, searchText: "x") == .loading)
     }
 
-    @Test func anEmptyScheduleShowsLoadingWhileScanningAgain() {
-        #expect(ScheduleContent(hasLoaded: true, isLoading: false, visibleCount: 0, searchText: " ") == .empty)
-        #expect(ScheduleContent(hasLoaded: true, isLoading: true, visibleCount: 0, searchText: "") == .loading)
+    @Test func anEmptyScheduleShowsLoadingOnlyForARefreshAsked() {
+        #expect(ScheduleContent(hasLoaded: true, isRefreshing: false, visibleCount: 0, searchText: " ") == .empty)
+        #expect(ScheduleContent(hasLoaded: true, isRefreshing: true, visibleCount: 0, searchText: "") == .loading)
     }
 
     @Test func aSearchWithoutMatchesStaysPutWhileScanning() {
         #expect(
-            ScheduleContent(hasLoaded: true, isLoading: true, visibleCount: 0, searchText: " billing ")
+            ScheduleContent(hasLoaded: true, isRefreshing: true, visibleCount: 0, searchText: " billing ")
                 == .noMatches(query: "billing"))
-        #expect(ScheduleContent(hasLoaded: true, isLoading: true, visibleCount: 3, searchText: "") == .list)
+        #expect(ScheduleContent(hasLoaded: true, isRefreshing: true, visibleCount: 3, searchText: "") == .list)
     }
 }

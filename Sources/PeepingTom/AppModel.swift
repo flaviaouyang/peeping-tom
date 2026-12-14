@@ -13,6 +13,8 @@ final class AppModel {
     private(set) var now = Date()
     /// Whether a load is in progress.
     private(set) var isLoading = false
+    /// Whether a load the user asked for is in progress.
+    private(set) var isRefreshing = false
     /// Whether a load has finished, so an empty list means no jobs rather than none read yet.
     private(set) var hasLoaded = false
     /// Set for a moment after a refresh the user asked for, so the footer can say it happened.
@@ -172,7 +174,7 @@ final class AppModel {
     /// What the schedule shows under the search field.
     var scheduleContent: ScheduleContent {
         ScheduleContent(
-            hasLoaded: hasLoaded, isLoading: isLoading, visibleCount: groups.count, searchText: searchText)
+            hasLoaded: hasLoaded, isRefreshing: isRefreshing, visibleCount: groups.count, searchText: searchText)
     }
 
     /// Whether a file can be opened: a readable regular file, after following links. Snapshots replace it.
@@ -344,6 +346,7 @@ final class AppModel {
     func reload(acknowledged: Bool = false) {
         guard !isLoading else { return }
         isLoading = true
+        isRefreshing = acknowledged
         justRefreshed = false
         let loader = loader
         let started = ContinuousClock.now
@@ -352,6 +355,7 @@ final class AppModel {
             if acknowledged { try? await Task.sleep(until: started + .milliseconds(600), clock: .continuous) }
             show(loaded, at: Date())
             isLoading = false
+            isRefreshing = false
             guard acknowledged else { return }
             justRefreshed = true
             try? await Task.sleep(for: .seconds(2))

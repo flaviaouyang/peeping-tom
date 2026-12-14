@@ -4,7 +4,8 @@ import Foundation
 public enum ScheduleContent: Equatable, Sendable {
     /// The jobs, grouped.
     case list
-    /// A notice that jobs are being read: before the first scan, or during one with nothing to show.
+    /// A notice that jobs are being read: before the first scan, or during a refresh the user asked for with
+    /// nothing to show. A background scan keeps what shows, so the notice never flickers.
     case loading
     /// A notice that no jobs were found, with a way to look again.
     case empty
@@ -15,10 +16,10 @@ public enum ScheduleContent: Equatable, Sendable {
     ///
     /// - Parameters:
     ///   - hasLoaded: Whether a scan has finished.
-    ///   - isLoading: Whether a scan is in progress.
+    ///   - isRefreshing: Whether a scan the user asked for is in progress.
     ///   - visibleCount: Jobs left after the filters.
     ///   - searchText: The search field's text.
-    public init(hasLoaded: Bool, isLoading: Bool, visibleCount: Int, searchText: String) {
+    public init(hasLoaded: Bool, isRefreshing: Bool, visibleCount: Int, searchText: String) {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         if !hasLoaded {
             self = .loading
@@ -27,7 +28,7 @@ public enum ScheduleContent: Equatable, Sendable {
         } else if !query.isEmpty {
             self = .noMatches(query: query)
         } else {
-            self = isLoading ? .loading : .empty
+            self = isRefreshing ? .loading : .empty
         }
     }
 }
