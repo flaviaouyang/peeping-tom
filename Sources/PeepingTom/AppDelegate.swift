@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var systemAppearance: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = Self.mainMenu()
         popover.behavior = .transient
         popover.delegate = self
         let content = NSHostingController(rootView: PopoverView(model: model))
@@ -37,6 +38,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         statusItem = item
+    }
+
+    /// A main menu with only an Edit menu, so the search field gets ⌘X, ⌘C, ⌘V, ⌘A, ⌘Z and ⇧⌘Z. An accessory app
+    /// never shows it. The app's own shortcuts stay in the key monitor, which sees keys first, and can't be set to
+    /// these keys.
+    private static func mainMenu() -> NSMenu {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let menu = NSMenu()
+        // The first item is the application menu; it holds nothing, so ⌘Q stays the key monitor's.
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = NSMenu()
+        menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        return menu
     }
 
     /// Gives the popover the chosen appearance. System mode takes the app's, which is macOS's own setting with
