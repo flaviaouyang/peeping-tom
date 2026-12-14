@@ -73,6 +73,10 @@ struct ScheduleView: View {
                     DottedLink(title: "Refresh") { model.perform(.refresh) }
                         .help("Read every job again (\(model.shortcuts.combo(for: .refresh).display))")
                 }
+            case .onlyHidden:
+                Notice(title: "Nothing to watch", detail: "Only Apple\u{2019}s jobs were found.") {
+                    DottedLink(title: "Show Apple\u{2019}s jobs") { model.showsAppleJobs = true }
+                }
             case .noMatches(let query):
                 Notice(
                     title: "No matches for \u{201C}\(query)\u{201D}",

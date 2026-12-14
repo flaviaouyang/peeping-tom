@@ -174,7 +174,8 @@ final class AppModel {
     /// What the schedule shows under the search field.
     var scheduleContent: ScheduleContent {
         ScheduleContent(
-            hasLoaded: hasLoaded, isRefreshing: isRefreshing, visibleCount: groups.count, searchText: searchText)
+            hasLoaded: hasLoaded, isRefreshing: isRefreshing, visibleCount: groups.count,
+            hiddenCount: showsAppleJobs ? 0 : appleJobCount, searchText: searchText)
     }
 
     /// Whether a file can be opened: a readable regular file, after following links. Snapshots replace it.

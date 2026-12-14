@@ -9,6 +9,8 @@ public enum ScheduleContent: Equatable, Sendable {
     case loading
     /// A notice that no jobs were found, with a way to look again.
     case empty
+    /// A notice that only Apple's jobs were found, which the filter hides, with a way to show them.
+    case onlyHidden
     /// A notice that no job matches the search, with a way to clear it.
     case noMatches(query: String)
 
@@ -18,8 +20,9 @@ public enum ScheduleContent: Equatable, Sendable {
     ///   - hasLoaded: Whether a scan has finished.
     ///   - isRefreshing: Whether a scan the user asked for is in progress.
     ///   - visibleCount: Jobs left after the filters.
+    ///   - hiddenCount: Jobs the Apple filter hides.
     ///   - searchText: The search field's text.
-    public init(hasLoaded: Bool, isRefreshing: Bool, visibleCount: Int, searchText: String) {
+    public init(hasLoaded: Bool, isRefreshing: Bool, visibleCount: Int, hiddenCount: Int = 0, searchText: String) {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         if !hasLoaded {
             self = .loading
@@ -28,7 +31,7 @@ public enum ScheduleContent: Equatable, Sendable {
         } else if !query.isEmpty {
             self = .noMatches(query: query)
         } else {
-            self = isRefreshing ? .loading : .empty
+            self = isRefreshing ? .loading : hiddenCount > 0 ? .onlyHidden : .empty
         }
     }
 }

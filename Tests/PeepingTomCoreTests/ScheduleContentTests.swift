@@ -14,6 +14,15 @@ import Testing
         #expect(ScheduleContent(hasLoaded: true, isRefreshing: true, visibleCount: 0, searchText: "") == .loading)
     }
 
+    @Test func aScheduleOfHiddenJobsSaysSo() {
+        #expect(
+            ScheduleContent(hasLoaded: true, isRefreshing: false, visibleCount: 0, hiddenCount: 4, searchText: "")
+                == .onlyHidden)
+        #expect(
+            ScheduleContent(hasLoaded: true, isRefreshing: false, visibleCount: 0, hiddenCount: 4, searchText: "x")
+                == .noMatches(query: "x"))
+    }
+
     @Test func aSearchWithoutMatchesStaysPutWhileScanning() {
         #expect(
             ScheduleContent(hasLoaded: true, isRefreshing: true, visibleCount: 0, searchText: " billing ")
