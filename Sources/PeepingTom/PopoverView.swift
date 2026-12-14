@@ -50,8 +50,9 @@ struct ScheduleView: View {
 
     var body: some View {
         let groups = model.groups
+        let content = model.scheduleContent
         VStack(spacing: 0) {
-            header(count: groups.count)
+            header(badge: content == .loading ? "All jobs" : groups.count == 1 ? "1 job" : "\(groups.count) jobs")
             ReadingRoomView(
                 character: model.character, activity: model.activity,
                 moment: sceneMoment ?? (model.isOpen ? nil : SceneMoment())
@@ -61,10 +62,27 @@ struct ScheduleView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             Rectangle().fill(Theme.line).frame(height: 1)
-            if groups.count == 0 {
-                emptyState
-            } else {
-                list(groups)
+            switch content {
+            case .list: list(groups)
+            case .loading:
+                Notice(title: "Reading job definitions\u{2026}", detail: "Launch agents, daemons and cron jobs") {
+                    EmptyView()
+                }
+            case .empty:
+                Notice(title: "Nothing to watch", detail: "No launch agents, daemons or cron jobs were found.") {
+                    DottedLink(title: "Refresh") { model.perform(.refresh) }
+                        .help("Read every job again (\(model.shortcuts.combo(for: .refresh).display))")
+                }
+            case .noMatches(let query):
+                Notice(
+                    title: "No matches for \u{201C}\(query)\u{201D}",
+                    detail: "Search checks job names, labels and commands."
+                ) {
+                    DottedLink(title: "Clear search") {
+                        model.searchText = ""
+                        model.wantsSearchFocus = true
+                    }
+                }
             }
             PopoverFooter(
                 isLoading: model.isLoading,
@@ -75,7 +93,8 @@ struct ScheduleView: View {
         }
     }
 
-    private func header(count: Int) -> some View {
+    /// The title and settings, then a badge with the number of jobs and the date.
+    private func header(badge: String) -> some View {
         VStack(spacing: 6) {
             HStack {
                 Text("Peeping Tom").font(Theme.display(26, .semibold)).accessibilityAddTraits(.isHeader)
@@ -83,7 +102,7 @@ struct ScheduleView: View {
                 settingsButton
             }
             HStack {
-                Text(count == 1 ? "1 job" : "\(count) jobs")
+                Text(badge)
                     .foregroundStyle(Theme.ground)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 1)
@@ -173,25 +192,6 @@ struct ScheduleView: View {
         guard let id = layout.pendingRow, layout.rows[id] != nil, layout.geometry != nil else { return }
         layout.pendingRow = nil
         bringIntoView(id)
-    }
-
-    @ViewBuilder
-    private var emptyState: some View {
-        let query = model.searchText.trimmingCharacters(in: .whitespaces)
-        VStack(spacing: 6) {
-            Text(query.isEmpty ? "Nothing to watch" : "No job matches \u{201C}\(query)\u{201D}")
-                .font(Theme.display(18))
-            Text(
-                query.isEmpty
-                    ? "No launch agents, daemons or cron jobs were found."
-                    : "Search looks at names, labels and commands."
-            )
-            .font(Theme.mono(11))
-            .foregroundStyle(Theme.inkMuted)
-            .multilineTextAlignment(.center)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder

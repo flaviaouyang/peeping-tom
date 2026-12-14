@@ -231,7 +231,8 @@ struct SearchField: View {
     }
 }
 
-/// The popover's footer: "read-only" on the left, a spinner while loading and a time on the right.
+/// The popover's footer: "read-only" on the left; on the right a time, or a spinner and "refreshing" while
+/// jobs are read.
 struct PopoverFooter: View {
     let isLoading: Bool
     let trailing: String
@@ -242,12 +243,16 @@ struct PopoverFooter: View {
         HStack {
             Text("read-only")
             Spacer()
-            if isLoading {
-                Spinner()
+            HStack(spacing: 6) {
+                if isLoading {
+                    Spinner()
+                    Text("refreshing")
+                } else {
+                    Text(trailing)
+                        .foregroundStyle(emphasizesTrailing ? Theme.ink : Theme.inkMuted)
+                        .fontWeight(emphasizesTrailing ? .semibold : .regular)
+                }
             }
-            Text(trailing)
-                .foregroundStyle(emphasizesTrailing ? Theme.ink : Theme.inkMuted)
-                .fontWeight(emphasizesTrailing ? .semibold : .regular)
         }
         .font(Theme.mono(10))
         .foregroundStyle(Theme.inkMuted)
@@ -267,5 +272,54 @@ struct PopoverFooter: View {
             }
             .accessibilityLabel("Loading")
         }
+    }
+}
+
+/// A notice in place of the schedule's list: an italic title, a muted line, and a way on if there is one.
+struct Notice<Action: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 8) {
+                Text(title).font(Theme.display(21, .semibold)).accessibilityAddTraits(.isHeader)
+                Text(detail).font(Theme.mono(11)).lineSpacing(3).foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: 255)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            action
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// A text button with a dotted underline that turns solid under the pointer: "Refresh", "Clear search".
+struct DottedLink: View {
+    let title: String
+    let action: () -> Void
+    private let isHovered = State(initialValue: false)
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.mono(12, .medium))
+                .overlay(alignment: .bottom) {
+                    Group {
+                        if isHovered.wrappedValue {
+                            Rectangle().fill(Theme.ink).frame(height: 1)
+                        } else {
+                            DottedRule(color: Theme.ink)
+                        }
+                    }
+                    .offset(y: 2)
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered.wrappedValue = $0 }
     }
 }

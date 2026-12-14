@@ -13,6 +13,8 @@ final class AppModel {
     private(set) var now = Date()
     /// Whether a load is in progress.
     private(set) var isLoading = false
+    /// Whether a load has finished, so an empty list means no jobs rather than none read yet.
+    private(set) var hasLoaded = false
     /// Set for a moment after a refresh the user asked for, so the footer can say it happened.
     private(set) var justRefreshed = false
     /// Whether to include jobs Apple ships with macOS; saved across launches.
@@ -165,6 +167,12 @@ final class AppModel {
 
     private func regroup() {
         groups = JobGroups(jobs: visibleJobs, now: now, calendar: calendar)
+    }
+
+    /// What the schedule shows under the search field.
+    var scheduleContent: ScheduleContent {
+        ScheduleContent(
+            hasLoaded: hasLoaded, isLoading: isLoading, visibleCount: groups.count, searchText: searchText)
     }
 
     /// Number of Apple's jobs, for the filter's label.
@@ -352,6 +360,7 @@ final class AppModel {
     func show(_ loaded: [Job], at moment: Date) {
         jobs = loaded
         now = moment
+        hasLoaded = true
         regroup()
         changeRowFocus { $0.keep(Set(groups.ordered.map(\.id))) }
         if let selected = selectedJob {
