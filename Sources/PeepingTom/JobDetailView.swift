@@ -283,7 +283,7 @@ private struct PathText: View {
     private let columns = State(initialValue: Int?.none)
 
     /// The width of one character of the path's monospaced face.
-    private static let advance: CGFloat =
+    nonisolated private static let advance: CGFloat =
         NSFont(name: "IBMPlexMono-Regular", size: 12).map { ("0" as NSString).size(withAttributes: [.font: $0]).width }
         ?? 7.2
 
