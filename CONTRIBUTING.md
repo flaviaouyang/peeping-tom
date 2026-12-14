@@ -26,7 +26,7 @@ With only the Command Line Tools:
 - Schedule semantics follow the man pages (`man launchd.plist`, `man 5 crontab`). Dates are always Gregorian.
 - `launchctl print` output is undocumented, so parsers skip lines they don't recognise.
 - Format with `swift format` and the repository's `.swift-format`. Public API gets DocC comments. Times in the UI use the 24-hour clock.
-- The reading-room art in `Sources/PeepingTom/SceneArt/scene.json` is generated from the approved designs. Don't edit it by hand.
+- The reading-room art in `Sources/PeepingTom/SceneArt/scene.json` is generated from design files that aren't published. Treat it as a fixed asset and open an issue for art changes.
 - Keep `Sources/PeepingTom` thin; logic that can be tested goes in `Sources/PeepingTomCore` with tests in `Tests/PeepingTomCoreTests`.
 
 By contributing, you agree that your contribution is licensed under the MIT licence in [LICENSE](LICENSE).
