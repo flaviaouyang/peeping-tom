@@ -150,7 +150,11 @@ struct PaintedNight {
     /// Inverts the characters and activities.
     let invert: [Character: Character]
     let glow: SceneArt.Night.Glow
+    /// The glow's fill, over a unit square scaled to the glow's radii: the centre colour out to the paper.
+    let glowShading: GraphicsContext.Shading
     let halo: SceneArt.Night.Halo
+    /// The halo's colour: the reader's ink at the halo's opacity.
+    let haloColor: Color
 
     init(_ night: SceneArt.Night) {
         sky = PaintedLayer(night.sky)
@@ -176,7 +180,11 @@ struct PaintedNight {
         dim = letters("dim")
         invert = letters("invert")
         glow = night.glow
+        glowShading = .radialGradient(
+            Gradient(colors: [Theme.readerMix(night.glow.centre), Theme.readerPaper]).colorSpace(.perceptual),
+            center: .zero, startRadius: 0, endRadius: 1)
         halo = night.halo
+        haloColor = Theme.readerInk.opacity(night.halo.opacity)
     }
 }
 
@@ -270,10 +278,35 @@ struct ReadingRoomView: View {
         }
     }
 
+    /// The scene at one moment, redrawn only when what it shows changes, not on every tick of the loop.
     private func canvas(_ scene: PaintedScene, _ moment: SceneMoment) -> some View {
+        let isNight = colorScheme == .dark
+        // The night sky has no cloud, so cloud steps don't redraw it.
+        let shown = isNight ? SceneMoment(isLit: moment.isLit, isPeeking: moment.isPeeking) : moment
+        return SceneCanvas(
+            scene: scene, moment: shown, character: character, activity: activity, isNight: isNight
+        )
+        .equatable()
+    }
+}
+
+/// The reading room drawn at one moment, by day or by night.
+struct SceneCanvas: View, Equatable {
+    let scene: PaintedScene
+    let moment: SceneMoment
+    let character: SceneCharacter
+    let activity: SceneActivity
+    let isNight: Bool
+
+    nonisolated static func == (lhs: SceneCanvas, rhs: SceneCanvas) -> Bool {
+        lhs.scene === rhs.scene && lhs.moment == rhs.moment && lhs.character == rhs.character
+            && lhs.activity == rhs.activity && lhs.isNight == rhs.isNight
+    }
+
+    var body: some View {
         Canvas { context, _ in
-            if colorScheme == .dark {
-                drawNight(scene, moment, in: context)
+            if isNight {
+                drawNight(in: context)
                 return
             }
             scene.back.forEach { $0.draw(in: context) }
@@ -290,9 +323,12 @@ struct ReadingRoomView: View {
         }
     }
 
+    /// A square from -1 to 1, which the glow's radii scale into its ellipse.
+    private static let unitSquare = Path(CGRect(x: -1, y: -1, width: 2, height: 2))
+
     /// The night scene, in the order of `night-scene.md`: paper, glow, dimmed back, night sky, lamp light, the
     /// window, the dimmed side table, then the seat, reader, armrest and activity, each with its own halo.
-    private func drawNight(_ scene: PaintedScene, _ moment: SceneMoment, in context: GraphicsContext) {
+    private func drawNight(in context: GraphicsContext) {
         let night = scene.night
         let bounds = CGRect(origin: .zero, size: scene.size)
         context.fill(Path(bounds), with: .color(Theme.readerPaper))
@@ -300,11 +336,7 @@ struct ReadingRoomView: View {
         glow.clip(to: Path(bounds))
         glow.translateBy(x: night.glow.x, y: night.glow.y)
         glow.scaleBy(x: night.glow.radiusX, y: night.glow.radiusY)
-        glow.fill(
-            Path(CGRect(x: -1, y: -1, width: 2, height: 2)),
-            with: .radialGradient(
-                Gradient(colors: [Theme.readerMix(night.glow.centre), Theme.readerPaper]).colorSpace(.perceptual),
-                center: .zero, startRadius: 0, endRadius: 1))
+        glow.fill(Self.unitSquare, with: night.glowShading)
         scene.back.forEach { $0.draw(in: context, colors: night.colors, swap: night.dim) }
         night.sky.draw(in: context, colors: night.colors)
         night.lampLight.draw(in: context, colors: night.colors)
@@ -318,10 +350,9 @@ struct ReadingRoomView: View {
         if let held = scene.activities[activity] {
             lit.append((moment.isPeeking ? held.peek : held.idle, night.invert))
         }
-        let halo = Theme.readerInk.opacity(night.halo.opacity)
         for (layer, swap) in lit {
             context.drawLayer { haloed in
-                haloed.addFilter(.shadow(color: halo, radius: night.halo.blur))
+                haloed.addFilter(.shadow(color: night.haloColor, radius: night.halo.blur))
                 layer.draw(in: haloed, colors: night.colors, swap: swap)
             }
         }
