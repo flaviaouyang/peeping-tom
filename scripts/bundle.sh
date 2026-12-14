@@ -23,7 +23,7 @@ if [ -n "$archs" ]; then
 fi
 cp Resources/Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
-cp -R Sources/PeepingTom/Fonts Sources/PeepingTom/SceneArt "$app/Contents/Resources/"
+cp -R Sources/PeepingTom/Fonts Sources/PeepingTom/SceneArt Resources/AppIcon.icns "$app/Contents/Resources/"
 if [ -n "${PEEPING_TOM_SIGN_IDENTITY:-}" ]; then
     codesign --force --options runtime --timestamp --sign "$PEEPING_TOM_SIGN_IDENTITY" "$app"
 else
