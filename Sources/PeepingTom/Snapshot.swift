@@ -228,6 +228,43 @@ enum Snapshot {
             model.selectedJob = model.jobs.first { $0.label == label }
             try render(PopoverView(model: model), to: directory.appending(path: "state-\(name).png"))
         }
+        try writeGroups(model: model, to: directory)
+    }
+
+    /// Writes the groups the demo jobs leave out, Later and At login or boot, beside the other untimed and off
+    /// groups, and the details of a job in each.
+    private static func writeGroups(model: AppModel, to directory: URL) throws {
+        let home = NSHomeDirectory()
+        let weekly = Job(
+            label: "com.example.weekly-review", source: .userAgent,
+            path: "\(home)/Library/LaunchAgents/com.example.weekly-review.plist",
+            command: ["/usr/local/bin/weekly-review"],
+            triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [8], weekdays: [1]))],
+            status: JobStatus(lastExitStatus: 0),
+            triggerSource: "StartCalendarInterval · Weekday = 1, Hour = 8, Minute = 30")
+        let atLogin = Job(
+            label: "com.example.mount-shares", source: .userAgent,
+            path: "\(home)/Library/LaunchAgents/com.example.mount-shares.plist",
+            command: ["/usr/local/bin/mount-shares"], triggers: [.atLoad], status: JobStatus(lastExitStatus: 0),
+            triggerSource: "RunAtLoad = true")
+        let others = ["com.example.database", "com.example.watch-inbox", "com.example.mail-fetcher"]
+        let now = model.now
+        model.show([weekly, atLogin] + DemoJobs.all.filter { others.contains($0.label) }, at: now)
+        model.selectedJob = nil
+        defer {
+            model.show(DemoJobs.all, at: now)
+            model.selectedJob = nil
+        }
+        // Tall enough to show every group.
+        model.popoverSize = CGSize(width: 360, height: 800)
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "state-groups.png"),
+            size: model.popoverSize)
+        model.popoverSize = PopoverSizing.initial
+        for (name, job) in [("later", weekly), ("at-login", atLogin)] {
+            model.selectedJob = job
+            try render(PopoverView(model: model), to: directory.appending(path: "state-\(name).png"))
+        }
     }
 
     /// Writes a source too long for the room above or below its row, which must be cut to fit inside the list.
