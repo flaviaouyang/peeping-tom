@@ -9,8 +9,8 @@ Peeping Tom: a read-only macOS menu bar app that shows what runs in the backgrou
 
 ## Layout
 
-- `Sources/PeepingTomCore/`: everything testable. Plist parsing (`LaunchdPlist`), cron parsing (`Crontab`), the shared schedule model and next-fire search (`CalendarSchedule`), `launchctl` output parsers (`Launchctl`), discovery (`JobCatalog`), the timeline (`Timeline`), plain-English summaries (`Describe.swift`), time labels (`TimeText`), app-local shortcuts (`Shortcuts`), straight-line SVG paths for icons (`PathData`).
-- `Sources/PeepingTom/`: the menu bar app (AppKit status item with a SwiftUI popover). Keep it thin. `Theme.swift` holds every colour and font; `Fonts/` the bundled OFL fonts.
+- `Sources/PeepingTomCore/`: everything testable. Plist parsing (`LaunchdPlist`), cron parsing (`Crontab`), the shared schedule model and next-fire search (`CalendarSchedule`), `launchctl` output parsers (`Launchctl`), discovery (`JobCatalog`), the timeline (`Timeline`), plain-English summaries (`Describe.swift`), time labels (`TimeText`), app-local shortcuts (`Shortcuts`), SVG path data with curves and arcs for the Dial icons (`PathData`), the six approved palettes and a WCAG contrast check (`Palette`).
+- `Sources/PeepingTom/`: the menu bar app (AppKit status item with a SwiftUI popover). Keep it thin. `Theme.swift` holds every colour and font (colours resolve from the chosen light or dark palette by appearance); `Icons.swift` the Dial icons, drawn from the frames' SVG paths; `Fonts/` the bundled OFL fonts.
 - `Sources/PeepingTom/SceneArt/scene.json`: the reading-room art as colour-role grids, generated from the approved Doop frames by `dev/designs/build-spec/scene-art.cjs` (git-ignored, needs Chrome). Never edit or draw it by hand; regenerate it.
 - `Sources/ptom/`: a command-line listing used to check the core against the real machine.
 - `Tests/PeepingTomCoreTests/`: Swift Testing.
