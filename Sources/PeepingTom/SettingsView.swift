@@ -39,6 +39,8 @@ struct SettingsView: View {
                         character: model.character, activity: model.activity,
                         moment: sceneMoment ?? (model.isOpen ? nil : SceneMoment())
                     )
+                    // Centred in a wider popover, as on the schedule.
+                    .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                     // The design's margins collapse: 9 above this heading after the scene's 6.
                     PreferenceHeading(title: "Character").padding(.top, 3).padding(.bottom, 6)
