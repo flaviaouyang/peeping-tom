@@ -1,19 +1,6 @@
 import PeepingTomCore
 import SwiftUI
 
-/// A shape drawn from SVG path data in a view box, scaled to fill the frame it is given.
-struct PathShape: Shape {
-    let data: String
-    let viewBox: CGRect
-
-    func path(in rect: CGRect) -> Path {
-        let scale = CGAffineTransform(translationX: rect.minX, y: rect.minY)
-            .scaledBy(x: rect.width / viewBox.width, y: rect.height / viewBox.height)
-            .translatedBy(x: -viewBox.minX, y: -viewBox.minY)
-        return Path(svg: data).applying(scale)
-    }
-}
-
 extension Path {
     /// A path from SVG path data, in the data's own coordinates; empty if the data can't be read.
     ///
@@ -33,78 +20,75 @@ extension Path {
     }
 }
 
-/// The design's line icons, drawn at their size in points with their stroke widths.
-enum LineIcon {
-    case gear, calendar, copy, arrow
+/// The Dial icons from the approved frames, drawn at their design size in points, where one view box unit is one
+/// point, with the design's stroke widths and round caps and joins.
+enum DialIcon: CaseIterable {
+    case settings, calendar, back, search, clear, copy, open, chevron, spinner
+    /// State marks: a filled dot, a triangle, a ring and four corners.
+    case running, failed, off, notLoaded
+    /// The index card that marks a job on its details page.
+    case index
+    /// The stopwatch in the menu bar.
+    case watch
 
-    private var spec: (data: String, box: CGFloat, size: CGSize, stroke: CGFloat) {
+    /// The path data, its view box size, and its stroke width, or `nil` for a filled shape.
+    var spec: (data: String, size: CGSize, stroke: CGFloat?) {
         switch self {
-        case .gear:
+        case .settings:
             (
-                "M8 2h4l.6 2.3 2 .9 2.1-1 2 3.5-1.9 1.6v1.6l1.9 1.5-2 3.4-2.2-1-1.9 1L12 18H8l-.6-2.2-2-1-2 1-2-3.4"
-                    + " 1.9-1.5V9.3L1.4 7.7l2-3.5 2 1 2-.9Z", 20, CGSize(width: 16, height: 16), 1.5
+                "M1.5 5H4M8 5H14.5M1.5 11H8M12 11H14.5M8 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0M12 11a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+                CGSize(width: 16, height: 16), 1.6
             )
-        case .calendar: ("M1 3H13V13H1ZM1 6H13M4 1V5M10 1V5", 14, CGSize(width: 14, height: 14), 1.3)
-        case .copy: ("M3.5 3.5H10.5V11.5H3.5ZM2 8H.5V.5H7V2", 11, CGSize(width: 11, height: 12), 1)
-        case .arrow: ("M1 9L9 1M2 1H9V8", 10, CGSize(width: 10, height: 10), 1.3)
+        case .calendar:
+            (
+                "M3 2.5H11Q13 2.5 13 4.5V11Q13 13 11 13H3Q1 13 1 11V4.5Q1 2.5 3 2.5ZM4 1V4M10 1V4M1 6H13M4 9H6",
+                CGSize(width: 14, height: 14), 1.6
+            )
+        case .back: ("M6 1L1 6L6 11M1 6H11", CGSize(width: 12, height: 12), 1.6)
+        case .search: ("M9 5A4 4 0 1 1 1 5A4 4 0 1 1 9 5M8 8L11 11", CGSize(width: 12, height: 12), 1.6)
+        case .clear: ("M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5", CGSize(width: 10, height: 10), 1.6)
+        case .copy: ("M1 8V2Q1 1 2 1H7M4 4H10V11H4Z", CGSize(width: 11, height: 12), 1.35)
+        case .open: ("M1 9L9 1M2 1H9V8", CGSize(width: 10, height: 10), 1.35)
+        case .chevron: ("M3 1L7 5L3 9", CGSize(width: 10, height: 10), 1.6)
+        case .spinner: ("M9 5A4 4 0 1 1 5 1", CGSize(width: 10, height: 10), 1.35)
+        case .running: ("M3 1A2 2 0 1 1 3 5A2 2 0 1 1 3 1Z", CGSize(width: 6, height: 6), nil)
+        case .failed: ("M4 .8L7.4 6.4H.6Z", CGSize(width: 8, height: 7), 1.15)
+        case .off: ("M3 .75A2.25 2.25 0 1 1 3 5.25A2.25 2.25 0 1 1 3 .75Z", CGSize(width: 6, height: 6), 1.15)
+        case .notLoaded: ("M1 2V1H2M5 1H6V2M6 5V6H5M2 6H1V5", CGSize(width: 7, height: 7), 1.15)
+        case .index:
+            (
+                "M4 14Q4 11 7 11H33Q36 11 36 14V31Q36 34 33 34H7Q4 34 4 31ZM9 6H31M10 18H16M10 23H29M10 28H23",
+                CGSize(width: 40, height: 40), 2.5
+            )
+        case .watch:
+            (
+                "M5.5 1H10.5M8 1V3M12.5 4.5L14 3M14 9A6 6 0 1 1 2 9A6 6 0 1 1 14 9ZM8 5.5V9L10.5 10.5",
+                CGSize(width: 16, height: 16), 1.6
+            )
         }
     }
 
-    /// The icon as a view in the current foreground style.
-    var view: some View {
+    /// The outline in view box coordinates, stroked if the icon has a stroke width.
+    var outline: Path {
         let spec = spec
-        let height = self == .copy ? 12.0 : spec.box
-        let scale = spec.size.width / spec.box
-        return PathShape(data: spec.data, viewBox: CGRect(x: 0, y: 0, width: spec.box, height: height))
-            .stroke(style: StrokeStyle(lineWidth: spec.stroke * scale))
+        let path = Path(svg: spec.data)
+        guard let stroke = spec.stroke else { return path }
+        return path.strokedPath(StrokeStyle(lineWidth: stroke, lineCap: .round, lineJoin: .round))
+    }
+
+    /// The icon as a view in the current foreground style, at its design size.
+    var view: some View {
+        let isFilled = spec.stroke == nil
+        return IconShape(outline: outline)
+            .fill(style: FillStyle(eoFill: isFilled))
             .frame(width: spec.size.width, height: spec.size.height)
-            .overlay {
-                if self == .gear {
-                    Circle().stroke(lineWidth: spec.stroke * scale).frame(width: 6 * scale, height: 6 * scale)
-                }
-            }
             .accessibilityHidden(true)
     }
-}
 
-/// The design's pixel icons: whole-pixel rectangles on a small grid, some faded.
-enum PixelIcon {
-    case glass, clear, back, spinner
+    /// A ready-made outline placed at the top left of the frame it is given.
+    private struct IconShape: Shape {
+        let outline: Path
 
-    private var spec: (grid: CGFloat, size: CGFloat, rects: [(CGFloat, CGFloat, CGFloat, CGFloat, Double)]) {
-        switch self {
-        case .glass:
-            (
-                6, 12,
-                [(1, 0, 2, 1, 1), (0, 1, 1, 2, 1), (3, 1, 1, 2, 1), (1, 3, 2, 1, 1), (4, 4, 1, 1, 1), (5, 5, 1, 1, 1)]
-            )
-        case .clear:
-            (
-                5, 10,
-                [
-                    (0, 0, 1, 1, 1), (4, 0, 1, 1, 1), (1, 1, 1, 1, 1), (3, 1, 1, 1, 1), (2, 2, 1, 1, 1),
-                    (1, 3, 1, 1, 1),
-                    (3, 3, 1, 1, 1), (0, 4, 1, 1, 1), (4, 4, 1, 1, 1),
-                ]
-            )
-        case .back: (6, 12, [(3, 0, 1, 1, 1), (2, 1, 1, 1, 1), (1, 2, 1, 2, 1), (2, 4, 1, 1, 1), (3, 5, 1, 1, 1)])
-        case .spinner: (5, 10, [(1, 0, 3, 1, 1), (4, 1, 1, 2, 1), (0, 1, 1, 1, 0.4), (1, 4, 2, 1, 0.6)])
-        }
-    }
-
-    /// The icon as a view in the current foreground style.
-    var view: some View {
-        let spec = spec
-        let unit = spec.size / spec.grid
-        return ZStack(alignment: .topLeading) {
-            ForEach(Array(spec.rects.enumerated()), id: \.offset) { _, rect in
-                Rectangle()
-                    .frame(width: rect.2 * unit, height: rect.3 * unit)
-                    .opacity(rect.4)
-                    .offset(x: rect.0 * unit, y: rect.1 * unit)
-            }
-        }
-        .frame(width: spec.size, height: spec.size, alignment: .topLeading)
-        .accessibilityHidden(true)
+        func path(in rect: CGRect) -> Path { outline.offsetBy(dx: rect.minX, dy: rect.minY) }
     }
 }

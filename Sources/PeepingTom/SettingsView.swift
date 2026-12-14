@@ -8,7 +8,7 @@ struct PageBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: back) { PixelIcon.back.view }
+            Button(action: back) { DialIcon.back.view }
                 .buttonStyle(IconButtonStyle())
                 .help("Back")
                 .accessibilityLabel("Back")
@@ -62,17 +62,21 @@ struct SettingsView: View {
                         Toggle("Show Apple\u{2019}s jobs (\(model.appleJobCount))", isOn: $model.showsAppleJobs)
                             .toggleStyle(InkSwitchStyle())
                     }
-                    lineButton("Keyboard shortcuts", trailing: "\u{203A}", systemFont: false) {
+                    lineButton("Keyboard shortcuts") {
                         model.screen = .shortcuts
+                    } trailing: {
+                        DialIcon.chevron.view
                     }
-                    lineButton(
-                        "Refresh", trailing: refreshTrailing, systemFont: !model.isLoading && !model.justRefreshed
-                    ) {
+                    lineButton("Refresh") {
                         model.perform(.refresh)
+                    } trailing: {
+                        keys(refreshTrailing, systemFont: !model.isLoading && !model.justRefreshed)
                     }
                     .padding(.vertical, -2)
-                    lineButton("Quit Peeping Tom", trailing: model.shortcuts.combo(for: .quit).display) {
+                    lineButton("Quit Peeping Tom") {
                         model.perform(.quit)
+                    } trailing: {
+                        keys(model.shortcuts.combo(for: .quit).display)
                     }
                     .padding(.vertical, -2)
                 }
@@ -104,15 +108,20 @@ struct SettingsView: View {
         return model.shortcuts.combo(for: .refresh).display
     }
 
-    private func lineButton(_ title: String, trailing: String, systemFont: Bool = true, action: @escaping () -> Void)
-        -> some View
-    {
+    /// Keys in the system font, as the design sets them, or a word about a refresh in the body font.
+    private func keys(_ text: String, systemFont: Bool = true) -> some View {
+        Text(text).font(systemFont ? .system(size: 12) : Theme.mono(14)).tracking(systemFont ? 1 : 0)
+    }
+
+    private func lineButton<Trailing: View>(
+        _ title: String, action: @escaping () -> Void, @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
         Button(action: action) {
             line {
                 HStack {
                     Text(title)
                     Spacer()
-                    Text(trailing).font(systemFont ? .system(size: 12) : Theme.mono(14)).tracking(systemFont ? 1 : 0)
+                    trailing()
                 }
                 .contentShape(.rect)
             }

@@ -93,26 +93,12 @@ struct StateTag: View {
         return nil
     }
 
-    @ViewBuilder
     private func shape(_ kind: Kind) -> some View {
         switch kind {
-        case .running: Rectangle().frame(width: 6, height: 6)
-        case .failed: Triangle().frame(width: 8, height: 7)
-        case .off: Rectangle().strokeBorder(lineWidth: 1).frame(width: 6, height: 6)
-        case .notLoaded:
-            Rectangle().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [2, 1])).frame(width: 7, height: 7)
-        }
-    }
-
-    private struct Triangle: Shape {
-        func path(in rect: CGRect) -> Path {
-            Path {
-                $0.addLines([
-                    CGPoint(x: rect.midX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY),
-                    CGPoint(x: rect.minX, y: rect.maxY),
-                ])
-                $0.closeSubpath()
-            }
+        case .running: DialIcon.running.view
+        case .failed: DialIcon.failed.view
+        case .off: DialIcon.off.view
+        case .notLoaded: DialIcon.notLoaded.view
         }
     }
 }
@@ -164,7 +150,7 @@ struct SearchField: View {
     var body: some View {
         let isFilled = !text.isEmpty
         HStack(spacing: 6) {
-            PixelIcon.glass.view
+            DialIcon.search.view
             // A custom prompt, since a text field's own prompt ignores the font and colour given to it.
             TextField("Search jobs", text: $text)
                 .labelsHidden()
@@ -183,7 +169,7 @@ struct SearchField: View {
                     text = ""
                     isFocused = true
                 } label: {
-                    PixelIcon.clear.view.frame(width: 16, height: 16).contentShape(.rect)
+                    DialIcon.clear.view.frame(width: 16, height: 16).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
@@ -229,14 +215,14 @@ struct PopoverFooter: View {
         .overlay(alignment: .top) { Rectangle().fill(Theme.ink).frame(height: 1) }
     }
 
-    /// The pixel spinner, turning in four steps a second, still under reduced motion.
+    /// The arc spinner, turning a quarter in each of four steps a second, still under reduced motion.
     private struct Spinner: View {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 let step = reduceMotion ? 0 : Int(context.date.timeIntervalSinceReferenceDate * 4) % 4
-                PixelIcon.spinner.view.rotationEffect(.degrees(Double(step) * 90))
+                DialIcon.spinner.view.rotationEffect(.degrees(Double(step) * 90))
             }
             .accessibilityLabel("Loading")
         }

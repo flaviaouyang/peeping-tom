@@ -70,7 +70,7 @@ struct ScheduleView: View {
             HStack {
                 Text("Peeping Tom").font(Theme.display(26, .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                gearButton
+                settingsButton
             }
             HStack {
                 Text(count == 1 ? "1 job" : "\(count) jobs")
@@ -80,7 +80,7 @@ struct ScheduleView: View {
                     .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
                 Spacer()
                 HStack(spacing: 7) {
-                    LineIcon.calendar.view
+                    DialIcon.calendar.view
                     Text(Self.dateLabel(model.now, calendar: model.calendar))
                 }
             }
@@ -90,11 +90,11 @@ struct ScheduleView: View {
         .padding(.vertical, 9)
     }
 
-    private var gearButton: some View {
+    private var settingsButton: some View {
         Button {
             model.perform(.settings)
         } label: {
-            LineIcon.gear.view
+            DialIcon.settings.view
         }
         .buttonStyle(IconButtonStyle())
         .help("Settings (\(model.shortcuts.combo(for: .settings).display))")

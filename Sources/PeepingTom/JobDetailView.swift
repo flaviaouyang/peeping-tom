@@ -60,7 +60,7 @@ struct JobDetailView: View {
 
     private var identity: some View {
         HStack(spacing: 10) {
-            BuildingIcon().frame(width: 40, height: 40)
+            DialIcon.index.view
             VStack(alignment: .leading, spacing: 0) {
                 Text(job.displayName).font(Theme.display(26, .semibold)).lineLimit(2)
                 Text(job.label).font(Theme.mono(12)).foregroundStyle(Theme.inkMuted).textSelection(.enabled)
@@ -84,7 +84,7 @@ struct JobDetailView: View {
                         HStack(spacing: 4) {
                             Text("PID \(String(pid))")
                                 .overlay(alignment: .bottom) { DottedRule(color: Theme.ink).offset(y: 2) }
-                            LineIcon.copy.view
+                            DialIcon.copy.view
                         }
                         .font(Theme.mono(12))
                         .contentShape(.rect)
@@ -150,9 +150,12 @@ struct JobDetailView: View {
             Button {
                 showsSource.wrappedValue.toggle()
             } label: {
-                Text(isShown ? "Hide as written" : "Show as written \u{203A}")
-                    .font(Theme.mono(12, .medium))
-                    .contentShape(.rect)
+                HStack(spacing: 4) {
+                    Text(isShown ? "Hide as written" : "Show as written")
+                    DialIcon.chevron.view.rotationEffect(.degrees(isShown ? 90 : 0))
+                }
+                .font(Theme.mono(12, .medium))
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .help(job.source == .cron ? "The crontab line" : "The launchd keys that start it")
@@ -290,7 +293,7 @@ struct DestinationLink: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Text(title).underline(isHovered.wrappedValue)
-                LineIcon.arrow.view
+                DialIcon.open.view
             }
             .font(Theme.mono(12, .medium))
             .foregroundStyle(Theme.ink)
@@ -299,27 +302,5 @@ struct DestinationLink: View {
         .buttonStyle(.plain)
         .onHover { isHovered.wrappedValue = $0 }
         .help(help)
-    }
-}
-
-/// The building from the design's job icon: a block with an arched top, one four-pane window and a ground line.
-struct BuildingIcon: View {
-    var body: some View {
-        Canvas { context, size in
-            let unit = size.width / 20
-            func rect(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ color: Color) {
-                context.fill(
-                    Path(CGRect(x: x * unit, y: y * unit, width: width * unit, height: height * unit)),
-                    with: .color(color))
-            }
-            let block = PathShape(data: "M4 18V5H6V3H16V5H18V18Z", viewBox: CGRect(x: 0, y: 0, width: 20, height: 20))
-            context.fill(block.path(in: CGRect(origin: .zero, size: size)), with: .color(Theme.ink))
-            rect(7, 7, 8, 9, Theme.ink)
-            rect(8, 8, 6, 7, Theme.ground)
-            rect(8, 11, 6, 1, Theme.ink)
-            rect(11, 8, 1, 7, Theme.ink)
-            rect(2, 18, 18, 1, Theme.ink)
-        }
-        .accessibilityHidden(true)
     }
 }
