@@ -1,7 +1,8 @@
 import PeepingTomCore
 import SwiftUI
 
-/// The design's square button: panel fill, ink border and a hard one-point shadow that disappears when pressed.
+/// The design's flat square button: panel fill and ink border, ground on hover, and ink with a ground glyph while
+/// pressed. No shadow and no movement.
 struct IconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         IconButtonFace(isPressed: configuration.isPressed) { configuration.label }
@@ -17,16 +18,11 @@ struct IconButtonFace<Label: View>: View {
 
     var body: some View {
         label
-            .foregroundStyle(Theme.ink)
+            .foregroundStyle(isPressed ? Theme.ground : Theme.ink)
             .frame(width: 22, height: 22)
-            .background(isHovered.wrappedValue ? Theme.ground : Theme.panel)
+            .background(isPressed ? Theme.ink : isHovered.wrappedValue ? Theme.ground : Theme.panel)
             .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.ink))
             .clipShape(.rect(cornerRadius: Theme.controlRadius))
-            .background(
-                RoundedRectangle(cornerRadius: Theme.controlRadius).fill(Theme.ink).offset(x: 1, y: 1)
-                    .opacity(isPressed ? 0 : 1)
-            )
-            .offset(x: isPressed ? 1 : 0, y: isPressed ? 1 : 0)
             .contentShape(.rect)
             .onHover { isHovered.wrappedValue = $0 }
     }
