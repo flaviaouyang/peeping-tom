@@ -43,7 +43,7 @@ struct JobDetailView: View {
                     file("Command", Self.commandText(job)) { EmptyView() }
                     definition
                     ForEach(job.logPaths, id: \.self) { path in
-                        file("Log", Self.tilde(path)) {
+                        file("Log", Self.tilde(path), isPath: true) {
                             // A log that isn't there, or can't be read, has nothing to open.
                             if model.isReadableFile(path) {
                                 DestinationLink(title: "Console", help: "Open log in Console") {
@@ -192,7 +192,7 @@ struct JobDetailView: View {
     @ViewBuilder
     private var definition: some View {
         if let path = job.path {
-            file("Definition", Self.tilde(path)) {
+            file("Definition", Self.tilde(path), isPath: true) {
                 DestinationLink(title: "Finder", help: "Reveal definition in Finder") {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
                 }
@@ -202,8 +202,10 @@ struct JobDetailView: View {
         }
     }
 
-    /// A titled field with an action on the right.
-    private func file<Action: View>(_ title: String, _ text: String, @ViewBuilder action: () -> Action) -> some View {
+    /// A titled field with an action on the right; a path is set as ``PathText`` sets it.
+    private func file<Action: View>(
+        _ title: String, _ text: String, isPath: Bool = false, @ViewBuilder action: () -> Action
+    ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title).font(Theme.mono(13, .semibold)).accessibilityAddTraits(.isHeader)
@@ -211,9 +213,15 @@ struct JobDetailView: View {
                 action()
             }
             .frame(minHeight: 18)
-            Text(text).font(Theme.mono(12)).lineSpacing(2).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 0.7)
+            Group {
+                if isPath {
+                    PathText(path: text)
+                } else {
+                    Text(text).font(Theme.mono(12)).lineSpacing(2).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, 0.7)
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -259,6 +267,49 @@ struct JobDetailView: View {
 
     private static func clock(_ date: Date, _ calendar: Calendar) -> String {
         TimeText.clock(date, now: date, calendar: calendar)
+    }
+}
+
+/// A path as the approved frames set it: whole when it fits, else its folder, then the file's name (see
+/// ``PathLines``). Selectable while whole; once split, its context menu copies the exact path, since selecting
+/// across lines would copy a line break, and VoiceOver reads it once.
+private struct PathText: View {
+    let path: String
+    /// Characters that fit on a line, once measured.
+    private let columns = State(initialValue: Int?.none)
+
+    /// The width of one character of the path's monospaced face.
+    private static let advance: CGFloat =
+        NSFont(name: "IBMPlexMono-Regular", size: 12).map { ("0" as NSString).size(withAttributes: [.font: $0]).width }
+        ?? 7.2
+
+    var body: some View {
+        let lines = columns.wrappedValue.map { PathLines.lines(path, columns: $0) } ?? [path]
+        Group {
+            if lines.count == 1 {
+                Text(path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(path)
+                .contextMenu {
+                    Button("Copy Path") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(path, forType: .string)
+                    }
+                }
+            }
+        }
+        .font(Theme.mono(12))
+        .lineSpacing(2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: Int.self) {
+            Int(($0.size.width + 0.01) / Self.advance)
+        } action: {
+            columns.wrappedValue = $0
+        }
     }
 }
 
