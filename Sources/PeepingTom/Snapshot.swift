@@ -26,6 +26,8 @@ enum Snapshot {
         defaults.removePersistentDomain(forName: suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = AppModel(loader: { [] }, defaults: defaults)
+        // The demo logs aren't on this Mac; show them as there, as the approved frames do.
+        model.isReadableFile = { _ in true }
         model.show(DemoJobs.all, at: now)
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
         try render(
@@ -36,6 +38,7 @@ enum Snapshot {
             ReadingRoomView(moment: SceneMoment()).background(Theme.ground), to: directory.appending(path: "scene.png"),
             size: CGSize(width: 334, height: 110))
         try writeRowStates(model: model, to: directory)
+        try writeStates(model: model, defaults: defaults, to: directory)
         model.searchText = "vpn"
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "off.png"))
         model.searchText = ""
@@ -138,6 +141,93 @@ enum Snapshot {
         try writeLongSource(model: model, to: directory)
         model.popoverSize = PopoverSizing.initial
         model.rowFocus = RowFocus()
+    }
+
+    /// Writes the schedule empty, without search matches and before its first scan, then Sync notes failed,
+    /// disabled, not loaded and running, each with its source hidden and shown, and the details of jobs off, on an
+    /// interval and untimed; the empty schedule and the failed and not loaded details by night too.
+    private static func writeStates(model: AppModel, defaults: UserDefaults, to directory: URL) throws {
+        let dark = NSAppearance(named: .darkAqua)
+        let empty = AppModel(loader: { [] }, defaults: defaults)
+        empty.show([], at: model.now)
+        for (name, appearance) in [("state-empty.png", NSAppearance(named: .aqua)), ("state-empty-dark.png", dark)] {
+            try render(
+                PopoverView(model: empty, sceneMoment: SceneMoment()), to: directory.appending(path: name),
+                appearance: appearance)
+        }
+        model.searchText = "billing"
+        try render(
+            PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "state-no-matches.png")
+        )
+        model.searchText = ""
+        // A scan held open until the render is done.
+        let gate = DispatchSemaphore(value: 0)
+        let loading = AppModel(
+            loader: {
+                gate.wait()
+                return []
+            }, defaults: defaults)
+        loading.reload()
+        try render(
+            PopoverView(model: loading, sceneMoment: SceneMoment()), to: directory.appending(path: "state-loading.png"))
+        gate.signal()
+        try writeJobStates(model: model, to: directory)
+    }
+
+    /// Writes the job states of ``writeStates(model:defaults:to:)``.
+    private static func writeJobStates(model: AppModel, to directory: URL) throws {
+        guard let syncNotes = model.jobs.first(where: { $0.label == "com.example.sync-notes" }) else { return }
+        let dark = NSAppearance(named: .darkAqua)
+        func variant(_ change: (inout Job) -> Void) -> Job {
+            var job = syncNotes
+            change(&job)
+            return job
+        }
+        let states: [(name: String, job: Job, logIsThere: Bool, isDarkToo: Bool)] = [
+            ("running", syncNotes, true, false),
+            ("failed", variant { $0.status = JobStatus(lastExitStatus: 1) }, true, true),
+            (
+                "disabled",
+                variant {
+                    $0.isDisabled = true
+                    $0.status = nil
+                }, true, false
+            ),
+            (
+                "unloaded",
+                variant {
+                    $0.isLoaded = false
+                    $0.status = nil
+                }, false, true
+            ),
+        ]
+        defer {
+            model.isReadableFile = { _ in true }
+            model.selectedJob = nil
+        }
+        for state in states {
+            model.selectedJob = state.job
+            model.isReadableFile = { _ in state.logIsThere }
+            for showsSource in [false, true] {
+                try render(
+                    PopoverView(model: model, showsSource: showsSource),
+                    to: directory.appending(path: "state-\(state.name)\(showsSource ? "-source" : "").png"))
+            }
+            if state.isDarkToo {
+                try render(
+                    PopoverView(model: model), to: directory.appending(path: "state-\(state.name)-dark.png"),
+                    appearance: dark)
+            }
+        }
+        model.isReadableFile = { _ in true }
+        for (name, label) in [
+            ("off-interval", "com.example.mail-fetcher"), ("off-untimed", "com.example.vpn-helper"),
+            ("interval", "com.example.updater"), ("always-on", "com.example.database"),
+            ("on-events", "com.example.watch-inbox"),
+        ] {
+            model.selectedJob = model.jobs.first { $0.label == label }
+            try render(PopoverView(model: model), to: directory.appending(path: "state-\(name).png"))
+        }
     }
 
     /// Writes a source too long for the room above or below its row, which must be cut to fit inside the list.
