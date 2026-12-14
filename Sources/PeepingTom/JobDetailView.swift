@@ -149,7 +149,7 @@ struct JobDetailView: View {
                 .padding(.vertical, 1.5)
             if let following {
                 Text(
-                    "Following run at \(clock(following)) · "
+                    "Following run \(TimeText.clock(following, now: model.now, calendar: model.calendar, withTime: true)) · "
                         + TimeText.relativeExact(following, now: model.now)
                 )
                 .font(Theme.mono(12))

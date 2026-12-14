@@ -146,6 +146,9 @@ import Testing
         #expect(TimeText.clock(date(2026, 12, 15, 9), now: now, calendar: toronto) == "Tue 09:00")
         #expect(TimeText.clock(date(2027, 3, 1, 6, 30), now: now, calendar: toronto) == "Mar 1")
         #expect(TimeText.clock(date(2028, 2, 29), now: now, calendar: toronto) == "Feb 29, 2028")
+        #expect(TimeText.clock(date(2026, 12, 15, 9), now: now, calendar: toronto, withTime: true) == "Tue 09:00")
+        #expect(TimeText.clock(date(2027, 3, 1, 6, 30), now: now, calendar: toronto, withTime: true) == "Mar 1, 06:30")
+        #expect(TimeText.clock(date(2028, 2, 29), now: now, calendar: toronto, withTime: true) == "Feb 29 2028, 00:00")
     }
 
     @Test func rowLabelsFitTheTimeColumn() {

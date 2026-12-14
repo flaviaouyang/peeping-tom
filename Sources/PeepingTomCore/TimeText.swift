@@ -3,14 +3,16 @@ import Foundation
 /// Short 24-hour time labels for the popover.
 public enum TimeText {
     /// When a firing happens, as short as stays unambiguous: "09:00" today, "Tue 09:00"
-    /// within a week, "Mar 1" beyond, "Jan 5, 2028" from 300 days out.
+    /// within a week, "Mar 1" beyond, "Jan 5, 2028" from 300 days out. With `withTime`, a date a week or more
+    /// out keeps its time: "Mar 1, 06:30", "Jan 5 2028, 00:00".
     ///
     /// - Parameters:
     ///   - date: The firing.
     ///   - now: The current moment.
     ///   - calendar: Supplies the time zone.
+    ///   - withTime: Whether a date a week or more out keeps its time of day.
     /// - Returns: The label.
-    public static func clock(_ date: Date, now: Date, calendar: Calendar) -> String {
+    public static func clock(_ date: Date, now: Date, calendar: Calendar, withTime: Bool = false) -> String {
         let days =
             calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
             .day ?? 0
@@ -18,8 +20,8 @@ public enum TimeText {
             switch days {
             case 0: "HH:mm"
             case 1..<7: "EEE HH:mm"
-            case 7..<300: "MMM d"
-            default: "MMM d, yyyy"
+            case 7..<300: withTime ? "MMM d, HH:mm" : "MMM d"
+            default: withTime ? "MMM d yyyy, HH:mm" : "MMM d, yyyy"
             }
         return formatter(format, calendar: calendar).string(from: date)
     }
