@@ -7,8 +7,8 @@ Open an issue before starting a large change, so we can agree on it first.
 You need macOS 15 or later and the Swift 6 toolchain; the Xcode Command Line Tools are enough. The project uses SwiftPM only: no Xcode project or asset catalogs.
 
 ```sh
-./scripts/check.sh                        # swift format lint, build, tests
-.build/debug/PeepingTom --snapshot /tmp/pt   # renders every screen with invented jobs to PNG files
+./scripts/check.sh                                 # swift format lint, build, tests
+swift run PeepingTom --snapshot /tmp/peeping-tom   # renders every screen with invented jobs to PNG files
 ```
 
 Run `./scripts/check.sh` before you open a pull request. For UI changes, attach the snapshots that changed.
