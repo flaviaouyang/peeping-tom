@@ -13,9 +13,7 @@ extension CalendarSchedule {
         let day = dayPhrase(saysEveryDay: hours != nil)
         let text: String =
             switch (hours, minutes) {
-            case (let hours?, let minutes?)
-            where minutes.count == 1 && hours.count >= 3
-                && hours.last! - hours.first! == hours.count - 1:
+            case (let hours?, let minutes?) where isHourlyRange:
                 "\(day), hourly from \(String(format: "%02d:%02d", hours.first!, minutes[0]))"
                     + " to \(String(format: "%02d:%02d", hours.last!, minutes[0]))"
             case (let hours?, let minutes?):
@@ -84,6 +82,59 @@ extension CalendarSchedule {
 }
 
 extension CalendarSchedule {
+    /// How long the schedule's pattern takes to repeat, set by its slowest restricted field.
+    enum Period: Int, Comparable {
+        case minute, hour, day, week, month, year
+
+        static func < (lhs: Period, rhs: Period) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
+    /// The repeating period, or `nil` for a schedule that never fires. Every weekday or every month is no
+    /// restriction, as in ``summary``.
+    var period: Period? {
+        guard !isEmpty else { return nil }
+        let allWeekdays = weekdays?.count == 7
+        if let months, months.count < 12 { return .year }
+        if days != nil, !allWeekdays || requiresDayAndWeekday { return .month }
+        if weekdays != nil, !allWeekdays { return .week }
+        if hours != nil { return .day }
+        return minutes == nil ? .minute : .hour
+    }
+
+    /// How often the pattern repeats, in a word: "Hourly", "Daily", "Weekly", "Monthly", "Yearly", or
+    /// "Every minute"; `nil` for a schedule that never fires.
+    public var frequency: String? {
+        period.map {
+            switch $0 {
+            case .minute: "Every minute"
+            case .hour: "Hourly"
+            case .day: "Daily"
+            case .week: "Weekly"
+            case .month: "Monthly"
+            case .year: "Yearly"
+            }
+        }
+    }
+
+    /// When the schedule fires within its period, to go under ``frequency``: "At :15" for an hourly schedule,
+    /// "At 09:00 and 21:00" for a daily one at set times, and the whole ``summary`` otherwise.
+    public var timing: String {
+        switch (period, hours, minutes) {
+        case (.hour?, _, let minutes?): return "At \(list(minutes.map { String(format: ":%02d", $0) }))"
+        case (.day?, let hours?, let minutes?) where !isHourlyRange:
+            return "At \(list(hours.flatMap { hour in minutes.map { String(format: "%02d:%02d", hour, $0) } }))"
+        case (.minute?, _, _): return "All day, every day"
+        default: return summary
+        }
+    }
+
+    /// Whether the schedule fires once an hour through three or more consecutive hours, which ``summary`` gives
+    /// as a span.
+    private var isHourlyRange: Bool {
+        guard let hours, let minutes, let first = hours.first, let last = hours.last else { return false }
+        return minutes.count == 1 && hours.count >= 3 && last - first == hours.count - 1
+    }
+
     private static var fields: [WritableKeyPath<CalendarSchedule, [Int]?>] {
         [
             \.minutes, \.hours, \.days, \.weekdays, \.months,

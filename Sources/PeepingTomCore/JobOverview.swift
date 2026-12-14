@@ -1,0 +1,99 @@
+import Foundation
+
+/// The band at the top of a job's details: when it runs, and what state it is in.
+///
+/// A job that won't run, disabled or not loaded, shows its configured schedule and never a next run.
+public struct JobOverview: Hashable, Sendable {
+    /// A caption, a large value, and a line under it.
+    public struct Figure: Hashable, Sendable {
+        /// The caption, such as "Next run".
+        public var caption: String
+        /// The value, such as "09:15".
+        public var value: String
+        /// The line under the value, such as "In 23 min".
+        public var detail: String
+    }
+
+    /// The next run, or the configured schedule of a job that won't run.
+    public var schedule: Figure
+    /// Off, not loaded, running, scheduled (cron, which keeps no state) or idle.
+    public var status: Figure
+    /// Whether the status's detail reports a failed last run.
+    public var showsFailure: Bool
+    /// How the last finished run ended, such as "Last run OK" or "Last run exit 1".
+    public var lastRun: String
+    /// The run after the next; `nil` for a job that won't run, for one on an interval, whose runs can't be placed
+    /// in time, and for one with fewer than two runs ahead.
+    public var followingRun: Date?
+
+    /// Describes a job at a moment.
+    ///
+    /// - Parameters:
+    ///   - job: The job.
+    ///   - now: The current moment.
+    ///   - calendar: Supplies the time zone.
+    public init(job: Job, now: Date, calendar: Calendar) {
+        lastRun = Self.lastRun(job)
+        schedule = job.isOff ? Self.configured(job) : Self.next(job, now: now, calendar: calendar)
+        showsFailure = false
+        if job.isDisabled {
+            status = Figure(caption: "Status", value: "Off", detail: "Disabled in launchd")
+        } else if job.isLoaded == false {
+            status = Figure(caption: "Status", value: "Not loaded", detail: "Won\u{2019}t run")
+        } else if job.status?.isRunning == true {
+            status = Figure(caption: "Status", value: "Running", detail: "")
+        } else if job.source == .cron {
+            status = Figure(caption: "Status", value: "Scheduled", detail: "Cron keeps no run state")
+        } else {
+            status = Figure(caption: "Status", value: "Idle", detail: lastRun)
+            showsFailure = job.lastRunFailed
+        }
+        let fires = job.isOff || job.intervalSeconds != nil ? [] : job.nextFires(after: now, count: 2, in: calendar)
+        followingRun = fires.count == 2 ? fires[1] : nil
+    }
+
+    /// The next run: an interval when it comes before any calendar time, else the next calendar time.
+    private static func next(_ job: Job, now: Date, calendar: Calendar) -> Figure {
+        if job.intervalComesFirst(after: now, in: calendar), let seconds = job.intervalSeconds {
+            return Figure(caption: "Next run", value: TimeText.interval(seconds), detail: "Counted from when it loaded")
+        }
+        if let date = job.nextFire(after: now, in: calendar) {
+            let relative = TimeText.relativeExact(date, now: now)
+            return Figure(
+                caption: "Next run", value: TimeText.clock(date, now: date, calendar: calendar),
+                detail: relative.prefix(1).uppercased() + relative.dropFirst())
+        }
+        if let seconds = job.intervalSeconds {
+            return Figure(caption: "Next run", value: TimeText.interval(seconds), detail: "Counted from when it loaded")
+        }
+        return Figure(caption: "Next run", value: "Not timed", detail: untimed(job))
+    }
+
+    /// The schedule as configured, without a time it will run: the most frequent calendar schedule, else the
+    /// interval, else what starts it.
+    private static func configured(_ job: Job) -> Figure {
+        let schedules = job.describedCalendarSchedules.filter { $0.period != nil }
+        if let first = schedules.min(by: { $0.period! < $1.period! }), let frequency = first.frequency {
+            let others = schedules.count - 1
+            let detail = others == 0 ? first.timing : "\(first.timing), and \(others) more"
+            return Figure(caption: "Schedule", value: frequency, detail: detail)
+        }
+        if let seconds = job.intervalSeconds {
+            return Figure(
+                caption: "Schedule", value: "Every \(TimeText.interval(seconds))", detail: "Counted from when it loads")
+        }
+        return Figure(caption: "Schedule", value: "Not timed", detail: untimed(job))
+    }
+
+    private static func untimed(_ job: Job) -> String { job.triggers.first?.summary ?? "Never started on its own" }
+
+    /// What the last finished run left. A running job that never exited is on its first run since loading.
+    private static func lastRun(_ job: Job) -> String {
+        switch job.status?.lastExitStatus {
+        case nil where job.status?.isRunning == true: "First run since it loaded"
+        case nil: "Hasn't run yet"
+        case 0: "Last run OK"
+        case let code?: "Last run exit \(code)"
+        }
+    }
+}
