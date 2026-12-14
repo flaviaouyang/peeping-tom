@@ -89,6 +89,6 @@ import Testing
         (7_200, "Every 2 hours"),
     ])
     func intervalSummary(seconds: Int, expected: String) {
-        #expect(Trigger.interval(seconds: seconds).summary == expected)
+        #expect(Trigger.interval(seconds: seconds).summary() == expected)
     }
 }

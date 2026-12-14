@@ -91,7 +91,7 @@ struct ScheduleView: View {
             PopoverFooter(
                 isLoading: model.isLoading,
                 trailing: "\(model.justRefreshed ? "refreshed" : "updated") "
-                    + TimeText.clock(model.now, now: model.now, calendar: model.calendar),
+                    + TimeText.clock(model.now, now: model.now, calendar: model.calendar, style: model.clock),
                 emphasizesTrailing: model.justRefreshed
             )
         }
@@ -205,8 +205,9 @@ struct ScheduleView: View {
                 SectionTitle(title: title, count: items.count)
                 rows(
                     items.enumerated().map { index, item in
-                        let labels = TimeText.row(item.date, now: model.now, calendar: model.calendar)
-                        let why = "\(Self.reason(item.job)) · \(labels.relative)"
+                        let labels = TimeText.row(
+                            item.date, now: model.now, calendar: model.calendar, style: model.clock)
+                        let why = "\(Self.reason(item.job, clock: model.clock)) · \(labels.relative)"
                         return (item.job, labels.when, why, marksNext && index == 0)
                     })
             }
@@ -223,7 +224,7 @@ struct ScheduleView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 2)
                 }
-                rows(jobs.map { ($0, when($0), Self.reason($0), false) })
+                rows(jobs.map { ($0, when($0), Self.reason($0, clock: model.clock), false) })
             }
         }
     }
@@ -245,10 +246,10 @@ struct ScheduleView: View {
     }
 
     /// The timed triggers, or else every trigger, as they read mid-sentence for the row; the detail page lists them all.
-    private static func reason(_ job: Job) -> String {
-        let interval = job.intervalSeconds.map { [Trigger.interval(seconds: $0).summary] } ?? []
-        let timed = job.describedCalendarSchedules.map(\.summary) + interval
-        return (timed.isEmpty ? job.triggers.map(\.summary) : timed)
+    private static func reason(_ job: Job, clock: ClockStyle) -> String {
+        let interval = job.intervalSeconds.map { [Trigger.interval(seconds: $0).summary()] } ?? []
+        let timed = job.describedCalendarSchedules.map { $0.summary(clock) } + interval
+        return (timed.isEmpty ? job.triggers.map { $0.summary(clock) } : timed)
             .map(\.midSentence)
             .joined(separator: "; ")
     }
