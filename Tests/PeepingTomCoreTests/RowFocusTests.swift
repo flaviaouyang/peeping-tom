@@ -77,6 +77,28 @@ import Testing
     }
 }
 
+@Suite struct RowFocusClearingTests {
+    @Test func escClearsOnlyTheKeyboardRow() {
+        var focus = RowFocus(keyboard: "a")
+        focus.clearKeyboard()
+        #expect(focus == RowFocus())
+    }
+
+    @Test func rowsThatLeftTheListAreForgotten() {
+        var focus = RowFocus(keyboard: "a")
+        focus.keep(["a", "b"])
+        #expect(focus.keyboard == "a")
+        focus.keep(["b"])
+        #expect(focus.keyboard == nil)
+
+        focus.hover("c", pointerAt: .zero)
+        focus.keep(["c"])
+        #expect(focus.pointer == "c")
+        focus.keep([])
+        #expect(focus.pointer == nil)
+    }
+}
+
 extension RowFocus {
     fileprivate func hovering(_ id: String) -> RowFocus {
         var copy = self

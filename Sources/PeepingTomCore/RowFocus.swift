@@ -67,6 +67,19 @@ public struct RowFocus: Equatable, Sendable {
         pointer = nil
     }
 
+    /// Forgets the keyboard's row, as when Esc clears the marker.
+    public mutating func clearKeyboard() {
+        keyboard = nil
+    }
+
+    /// Forgets either row once it is no longer listed, as after a refresh.
+    ///
+    /// - Parameter listed: Identifiers of the rows now listed.
+    public mutating func keep(_ listed: Set<String>) {
+        if let keyboard, !listed.contains(keyboard) { self.keyboard = nil }
+        if let pointer, !listed.contains(pointer) { self.pointer = nil }
+    }
+
     private mutating func park(at location: CGPoint) {
         pointer = nil
         parkedAt = location
