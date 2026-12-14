@@ -25,7 +25,7 @@ It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
 ## Features
 
-- A schedule of what runs next, with each job's time, plain-English schedule and state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, on events, and off.
+- A schedule of what runs next, with each job's time, plain-English schedule and state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
 - Job details: next and following runs, status and process ID, the schedule as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
 - Search by name, label or command.
 - Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
@@ -39,11 +39,11 @@ Jobs are read when you open the popover and once a minute while it stays open.
 
 - Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (hidden by default).
 - Your crontab (`crontab -l`).
-- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so over SSH every agent shows as not loaded.
+- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so the command-line listing (`ptom`, below) run over SSH shows every agent as not loaded.
 
-Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval jobs (`StartInterval`) count from when launchd loaded them, which macOS doesn't report, so they show as "every N minutes" without a clock time.
+Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval jobs (`StartInterval`) count from when launchd loaded them, which macOS doesn't report, so they show how often they run, without a clock time.
 
-Login items and background items registered with the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered yet.
+Login items and background items registered with the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered.
 
 ## Requirements
 
@@ -57,14 +57,14 @@ To check the download, save the release's `.sha256` file in the same folder and 
 
 ## Updates
 
-Peeping Tom never checks for updates on its own, since it makes no network connections. Settings shows the installed version, and Check for updates opens the latest release in your browser. To hear about new versions, watch the repository on GitHub for releases only (Watch, then Custom, then Releases). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Peeping Tom never checks for updates on its own. Settings shows the installed version, and Check for updates opens the latest release in your browser. To hear about new versions, watch the repository on GitHub for releases only (Watch, then Custom, then Releases). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
 
 ```sh
 git clone https://github.com/flaviaouyang/peeping-tom.git
 cd peeping-tom
-./scripts/bundle.sh           # builds build/PeepingTom.app, signed ad hoc (--universal adds Intel)
+./scripts/bundle.sh           # builds build/PeepingTom.app, signed ad hoc (--universal builds for Apple silicon and Intel)
 open build/PeepingTom.app
 ```
 
@@ -73,7 +73,7 @@ To keep it, move `build/PeepingTom.app` to `/Applications`.
 Other commands:
 
 ```sh
-./scripts/check.sh            # format lint, build, tests
+./scripts/check.sh            # swift format lint, build, tests
 swift run ptom                # command-line listing of the next 24 hours (--hours N, --all)
 swift run PeepingTom --snapshot /tmp/peeping-tom   # renders every screen with invented jobs to PNG files
 ```
