@@ -15,8 +15,11 @@ struct PageBar: View {
             Text(title).font(Theme.display(22, .semibold)).accessibilityAddTraits(.isHeader)
             Spacer()
         }
+        // The design sets the title line 22 points tall, so the bar is 43 with its rule.
+        .frame(height: 22)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+        .padding(.bottom, 1)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink).frame(height: 1) }
     }
 }
