@@ -402,6 +402,7 @@ enum DemoJobs {
         ),
         Job(
             label: "com.example.photo-library-backup", source: .userAgent,
+            path: "\(home)/Library/LaunchAgents/com.example.photo-library-backup.plist",
             command: ["/usr/local/bin/photo-backup"],
             triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [9]))],
             triggerSource: "StartCalendarInterval · Hour = 9, Minute = 30"
@@ -420,26 +421,30 @@ enum DemoJobs {
             triggerSource: "StartCalendarInterval · Hour = 2, Minute = 30"
         ),
         Job(
-            label: "com.example.mail-fetcher", source: .userAgent, command: ["/usr/local/bin/fetch-mail"],
+            label: "com.example.mail-fetcher", source: .userAgent,
+            path: "\(home)/Library/LaunchAgents/com.example.mail-fetcher.plist", command: ["/usr/local/bin/fetch-mail"],
             triggers: [.interval(seconds: 600)], isLoaded: false, triggerSource: "StartInterval = 600"
         ),
         Job(
-            label: "com.example.updater", source: .globalAgent,
+            label: "com.example.updater", source: .globalAgent, path: "/Library/LaunchAgents/com.example.updater.plist",
             command: ["/Applications/Example.app/Contents/MacOS/updater"],
             triggers: [.interval(seconds: 3_600)], triggerSource: "StartInterval = 3600"
         ),
         Job(
             label: "com.example.database", source: .globalDaemon,
+            path: "/Library/LaunchDaemons/com.example.database.plist",
             command: ["/usr/local/bin/postgres", "-D", "/usr/local/var/db"],
             triggers: [.atLoad, .keepAlive], status: JobStatus(pid: 812),
             triggerSource: "RunAtLoad = true; KeepAlive = true"
         ),
         Job(
-            label: "com.example.vpn-helper", source: .globalDaemon, command: ["/usr/local/bin/vpn-helper"],
+            label: "com.example.vpn-helper", source: .globalDaemon,
+            path: "/Library/LaunchDaemons/com.example.vpn-helper.plist", command: ["/usr/local/bin/vpn-helper"],
             triggers: [.keepAlive], isDisabled: true, triggerSource: "KeepAlive = true"
         ),
         Job(
-            label: "com.example.watch-inbox", source: .userAgent, command: ["/usr/local/bin/sort-inbox"],
+            label: "com.example.watch-inbox", source: .userAgent,
+            path: "\(home)/Library/LaunchAgents/com.example.watch-inbox.plist", command: ["/usr/local/bin/sort-inbox"],
             triggers: [.watchPaths(["/Users/you/Inbox"])], triggerSource: "WatchPaths = /Users/you/Inbox"
         ),
     ]
