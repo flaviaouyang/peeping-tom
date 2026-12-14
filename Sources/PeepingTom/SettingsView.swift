@@ -89,6 +89,13 @@ struct SettingsView: View {
                     } trailing: {
                         keys(refreshTrailing, systemFont: !model.isLoading && !model.justRefreshed)
                     }
+                    lineButton("Check for updates") {
+                        NSWorkspace.shared.open(Self.releasesPage)
+                    } trailing: {
+                        if let version = Self.version { Text(version).foregroundStyle(Theme.inkMuted) }
+                    }
+                    .help("Opens the releases page in your browser")
+                    .accessibilityHint("Opens the releases page in your browser")
                     lineButton("Quit Peeping Tom") {
                         model.perform(.quit)
                     } trailing: {
@@ -102,6 +109,12 @@ struct SettingsView: View {
         }
         .font(Theme.mono(14))
     }
+
+    /// Where new versions are published. The app makes no network connection of its own: the browser opens the page.
+    private static let releasesPage = URL(string: "https://github.com/flaviaouyang/peeping-tom/releases/latest")!
+
+    /// The app's version from its bundle, or nil when it runs unbundled, as `swift run` does.
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 
     /// A row 33 points tall, its one-point rule included, as the design sets every row.
     private func line<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
