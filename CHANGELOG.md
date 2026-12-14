@@ -12,5 +12,6 @@ The first public release.
 - Light and dark appearance with three palettes each, and a pixel-art reading room whose reader and activity you choose.
 - Keyboard shortcuts you can change, and a popover you can resize.
 - Open at login, off by default.
+- Times follow your Mac's 12- or 24-hour clock setting.
 - Read-only: it never changes a job, and it makes no network connections.
 - Universal app for Apple silicon and Intel, signed with a Developer ID and notarized.

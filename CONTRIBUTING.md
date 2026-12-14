@@ -25,7 +25,7 @@ With only the Command Line Tools:
 - Test fixtures, screenshots and examples use invented jobs (`com.example.*`). Don't commit real labels or paths from your Mac.
 - Schedule semantics follow the man pages (`man launchd.plist`, `man 5 crontab`). Dates are always Gregorian.
 - `launchctl print` output is undocumented, so parsers skip lines they don't recognize.
-- Format with `swift format` and the repository's `.swift-format`. Public API gets DocC comments. Times in the UI use the 24-hour clock.
+- Format with `swift format` and the repository's `.swift-format`. Public API gets DocC comments. Times in the UI follow the Mac's 12- or 24-hour clock setting.
 - The reading-room art in `Sources/PeepingTom/SceneArt/scene.json` is generated from design files that aren't published. Treat it as a fixed asset and open an issue for art changes.
 - Keep `Sources/PeepingTom` thin; logic that can be tested goes in `Sources/PeepingTomCore` with tests in `Tests/PeepingTomCoreTests`.
 
