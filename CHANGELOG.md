@@ -4,7 +4,7 @@ Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versio
 
 ## 1.1.0 (unreleased)
 
-- A job's row now starts with how soon it runs, then says where it comes from when that's known: the app or project folder it runs from, or your crontab. The plain-English schedule has moved from these rows to the job's details, so a long one can't hide that a job runs tomorrow.
+- A scheduled job's row now starts with how soon it runs, then says where it comes from when that's known: the app or project folder it runs from, or your crontab. The plain-English schedule has moved from these rows to the job's details, so a long one can't hide that a job runs tomorrow.
 - A new menu bar icon: Tom peeping over his newspaper, in place of the stopwatch.
 
 ## 1.0.0 (2026-12-14)
