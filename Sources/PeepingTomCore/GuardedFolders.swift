@@ -1,7 +1,7 @@
 import Foundation
 
-/// Home folders macOS guards with a privacy prompt. Nothing in them is probed while jobs load, so loading never
-/// raises the prompt.
+/// Home folders macOS guards with a privacy prompt. The paths a job names are never probed there, so checking its
+/// logs and its project doesn't raise the prompt.
 public enum GuardedFolders {
     /// Where a path leads once its links are followed.
     public enum Destination: Equatable, Sendable {
