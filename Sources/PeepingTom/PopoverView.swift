@@ -142,7 +142,7 @@ struct ScheduleView: View {
                 section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
                 section("Always on", groups.alwaysOn) { _ in "on" }
                 section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
-                section("On events", groups.onEvents) { _ in "event" }
+                section("On events", groups.onEvents, showsTrigger: true) { _ in "event" }
                 section(
                     "Off", groups.disabled,
                     note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd."
@@ -207,15 +207,18 @@ struct ScheduleView: View {
                     items.enumerated().map { index, item in
                         let labels = TimeText.row(
                             item.date, now: model.now, calendar: model.calendar, style: model.clock)
-                        let why = "\(Self.reason(item.job, clock: model.clock)) · \(labels.relative)"
-                        return (item.job, labels.when, why, marksNext && index == 0)
+                        return (
+                            item.job, labels.when, item.job.rowDetail(due: labels.relative), marksNext && index == 0
+                        )
                     })
             }
         }
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ jobs: [Job], note: String? = nil, when: (Job) -> String) -> some View {
+    private func section(
+        _ title: String, _ jobs: [Job], note: String? = nil, showsTrigger: Bool = false, when: (Job) -> String
+    ) -> some View {
         if !jobs.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 SectionTitle(title: title, count: jobs.count)
@@ -224,18 +227,24 @@ struct ScheduleView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 2)
                 }
-                rows(jobs.map { ($0, when($0), Self.reason($0, clock: model.clock), false) })
+                rows(
+                    jobs.map { job in
+                        let detail =
+                            showsTrigger
+                            ? job.startSummary(model.clock).midSentence : job.rowDetail(clock: model.clock)
+                        return (job, when(job), detail, false)
+                    })
             }
         }
     }
 
     /// Rows with dotted rules between them.
-    private func rows(_ items: [(job: Job, when: String, why: String, isNext: Bool)]) -> some View {
+    private func rows(_ items: [(job: Job, when: String, detail: String, isNext: Bool)]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
                 if index > 0 { DottedRule() }
                 ScheduleRow(
-                    model: model, job: item.job, when: item.when, why: item.why, isNext: item.isNext,
+                    model: model, job: item.job, when: item.when, detail: item.detail, isNext: item.isNext,
                     spokenRow: $spokenRow
                 ) { frame in
                     layout.wrappedValue.rows[item.job.id] = frame
@@ -243,15 +252,6 @@ struct ScheduleView: View {
                 }
             }
         }
-    }
-
-    /// The timed triggers, or else every trigger, as they read mid-sentence for the row; the detail page lists them all.
-    private static func reason(_ job: Job, clock: ClockStyle) -> String {
-        let interval = job.intervalSeconds.map { [Trigger.interval(seconds: $0).summary()] } ?? []
-        let timed = job.describedCalendarSchedules.map { $0.summary(clock) } + interval
-        return (timed.isEmpty ? job.triggers.map { $0.summary(clock) } : timed)
-            .map(\.midSentence)
-            .joined(separator: "; ")
     }
 
     /// "Sat 13 Dec", in the Gregorian calendar whatever the user's.
@@ -274,7 +274,7 @@ private struct ScheduleRow: View {
     let model: AppModel
     let job: Job
     let when: String
-    let why: String
+    let detail: String
     let isNext: Bool
     var spokenRow: AccessibilityFocusState<String?>.Binding
     /// Called with the row's frame in ``content`` whenever it changes.
@@ -287,7 +287,7 @@ private struct ScheduleRow: View {
             model.selectedJob = job
         } label: {
             JobRow(
-                job: job, when: when, why: why, isNext: isNext, isPointed: id == model.pointerRow,
+                job: job, when: when, detail: detail, isNext: isNext, isPointed: id == model.pointerRow,
                 isFocused: isFocused)
         }
         .buttonStyle(.plain)

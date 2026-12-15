@@ -30,7 +30,8 @@ public enum Crontab {
                 source: .cron,
                 command: ["/bin/sh", "-c", parsed.command],
                 triggers: [parsed.trigger],
-                triggerSource: line
+                triggerSource: line,
+                origin: "crontab"
             )
         }
     }

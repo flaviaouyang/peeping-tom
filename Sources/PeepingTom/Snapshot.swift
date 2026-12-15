@@ -266,12 +266,13 @@ enum Snapshot {
             command: ["/usr/local/bin/weekly-review"],
             triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [8], weekdays: [1]))],
             status: JobStatus(lastExitStatus: 0),
-            triggerSource: "StartCalendarInterval · Weekday = 1, Hour = 8, Minute = 30")
+            triggerSource: "StartCalendarInterval · Weekday = 1, Hour = 8, Minute = 30",
+            origin: "a-project-folder-with-quite-a-long-name")
         let atLogin = Job(
             label: "com.example.mount-shares", source: .userAgent,
             path: "\(home)/Library/LaunchAgents/com.example.mount-shares.plist",
             command: ["/usr/local/bin/mount-shares"], triggers: [.atLoad], status: JobStatus(lastExitStatus: 0),
-            triggerSource: "RunAtLoad = true")
+            triggerSource: "RunAtLoad = true", origin: "home-server")
         let others = ["com.example.database", "com.example.watch-inbox", "com.example.mail-fetcher"]
         let now = model.now
         model.show([weekly, atLogin] + DemoJobs.all.filter { others.contains($0.label) }, at: now)
@@ -454,7 +455,7 @@ enum DemoJobs {
         Job(
             label: "crontab line 1", source: .cron, command: ["/bin/sh", "-c", "/usr/local/bin/morning-report"],
             triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [9]))],
-            triggerSource: "0 9 * * * /usr/local/bin/morning-report"
+            triggerSource: "0 9 * * * /usr/local/bin/morning-report", origin: "crontab"
         ),
         Job(
             label: "com.example.sync-notes", source: .userAgent,
@@ -463,19 +464,19 @@ enum DemoJobs {
             triggers: [.calendar(CalendarSchedule(minutes: [15])), .atLoad],
             status: JobStatus(pid: 4182, lastExitStatus: 0),
             logPaths: ["\(home)/Library/Logs/notesync.log"],
-            triggerSource: "StartCalendarInterval · Minute = 15; RunAtLoad = true"
+            triggerSource: "StartCalendarInterval · Minute = 15; RunAtLoad = true", origin: "Quillnest"
         ),
         Job(
             label: "com.example.photo-library-backup", source: .userAgent,
             path: "\(home)/Library/LaunchAgents/com.example.photo-library-backup.plist",
             command: ["/usr/local/bin/photo-backup"],
             triggers: [.calendar(CalendarSchedule(minutes: [30], hours: [9]))],
-            triggerSource: "StartCalendarInterval · Hour = 9, Minute = 30"
+            triggerSource: "StartCalendarInterval · Hour = 9, Minute = 30", origin: "photo-archive"
         ),
         Job(
             label: "crontab line 2", source: .cron, command: ["/bin/sh", "-c", "/usr/local/bin/tidy-downloads"],
             triggers: [.calendar(CalendarSchedule(minutes: [0], hours: [12]))],
-            triggerSource: "0 12 * * * /usr/local/bin/tidy-downloads"
+            triggerSource: "0 12 * * * /usr/local/bin/tidy-downloads", origin: "crontab"
         ),
         Job(
             label: "com.example.nightly-backup", source: .globalDaemon,
@@ -488,12 +489,13 @@ enum DemoJobs {
         Job(
             label: "com.example.mail-fetcher", source: .userAgent,
             path: "\(home)/Library/LaunchAgents/com.example.mail-fetcher.plist", command: ["/usr/local/bin/fetch-mail"],
-            triggers: [.interval(seconds: 600)], isLoaded: false, triggerSource: "StartInterval = 600"
+            triggers: [.interval(seconds: 600)], isLoaded: false, triggerSource: "StartInterval = 600",
+            origin: "Finchpost"
         ),
         Job(
             label: "com.example.updater", source: .globalAgent, path: "/Library/LaunchAgents/com.example.updater.plist",
             command: ["/Applications/Example.app/Contents/MacOS/updater"],
-            triggers: [.interval(seconds: 3_600)], triggerSource: "StartInterval = 3600"
+            triggers: [.interval(seconds: 3_600)], triggerSource: "StartInterval = 3600", origin: "Example"
         ),
         Job(
             label: "com.example.database", source: .globalDaemon,

@@ -44,7 +44,8 @@ timeFormat.dateFormat = "EEE MMM d, \(clock.timeFormat)"
 
 print("Next \(hours) hours")
 for firing in Timeline.firings(of: jobs, in: window, calendar: calendar) {
-    print("  \(timeFormat.string(from: firing.date))  \(firing.job.label)")
+    let origin = firing.job.origin.map { " (from \($0))" } ?? ""
+    print("  \(timeFormat.string(from: firing.date))  \(firing.job.label)\(origin)")
 }
 
 func section(_ title: String, _ matches: (Job) -> Bool) {

@@ -101,7 +101,7 @@ struct StateTag: View {
     }
 }
 
-/// One job in a list: when, its name, why it runs, and its live state.
+/// One job in a list: when, its name, a line of detail, and its live state.
 ///
 /// The next job keeps its solid fill whatever happens. Under the pointer the name is underlined and an ordinary
 /// row takes a light ink tint; picked with the arrow keys a small marker shows in the gutter and an ordinary row
@@ -109,7 +109,7 @@ struct StateTag: View {
 struct JobRow: View {
     let job: Job
     let when: String
-    let why: String
+    let detail: String
     var isNext = false
     /// Under the pointer.
     var isPointed = false
@@ -126,7 +126,7 @@ struct JobRow: View {
                         // An underline 3 pt below the baseline, clear of descenders, as in the design.
                         if isPointed { Rectangle().frame(height: 1).offset(y: 4) }
                     }
-                Text(why).font(Theme.mono(11)).foregroundStyle(isNext ? Theme.accentInk : Theme.inkMuted)
+                Text(detail).font(Theme.mono(11)).foregroundStyle(isNext ? Theme.accentInk : Theme.inkMuted)
             }
             .lineLimit(1)
             .truncationMode(.tail)
