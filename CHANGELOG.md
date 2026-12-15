@@ -2,6 +2,11 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.1.0 (unreleased)
+
+- Each job in the list now shows how soon it runs, then where it comes from: the app or project folder it runs from, or your crontab. A long schedule no longer hides that a job runs tomorrow. The schedule in plain English is in the job's details.
+- A new menu bar icon: Tom peeping over his newspaper, in place of the stopwatch.
+
 ## 1.0.0 (2026-12-14)
 
 The first public release.
