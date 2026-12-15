@@ -28,6 +28,7 @@ It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 - A schedule of what runs next, with each job's time, how soon it runs, where it comes from when that's known (its app, its project folder or your crontab) and its state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
 - Job details: next and following runs, status and process ID, the schedule in plain English and as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
 - Search by name, label or command.
+- Hide a job you don't want to see, or a whole section, with the eye on its row or heading. The end of the schedule says how many jobs are hidden; Show hidden lists the hidden jobs and sections there, each with an eye that puts it back. Hiding changes only the list: the job still runs.
 - Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
 - A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
 - Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting. You can change each one in Settings.
@@ -38,7 +39,7 @@ Jobs are read when you open the popover and once a minute while it stays open.
 
 ## What it reads
 
-- Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (hidden by default).
+- Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (not shown unless you turn on Show Apple's jobs in Settings).
 - Your crontab (`crontab -l`).
 - Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so the command-line listing (`ptom`, below) run over SSH shows every agent as not loaded.
 
@@ -83,7 +84,7 @@ Maintainers: [docs/releasing.md](docs/releasing.md) describes how a release is b
 
 ## Privacy
 
-Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and a project there isn't named. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
+Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and a project there isn't named. It saves only its own settings, such as palettes, shortcuts and which jobs you've hidden, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
 
 ## Credits
 
