@@ -385,7 +385,7 @@ enum Snapshot {
 
     /// Writes the menu bar icon at four times its size, black on white as a light menu bar tints it.
     private static func writeMenuBarIcon(to url: URL) throws {
-        let image = DialIcon.watch.templateImage(description: "Peeping Tom")
+        let image = DialIcon.tom.templateImage(description: "Peeping Tom")
         guard
             let bitmap = NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * 4), pixelsHigh: Int(image.size.height * 4),
