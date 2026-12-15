@@ -87,6 +87,17 @@ import Testing
         }
     }
 
+    @Test func aLinkedGitFolderCountsWithoutBeingFollowed() throws {
+        let home = try fixtureHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let project = home.appending(path: "code/linked")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        // The target doesn't exist, so a check that followed the link would find nothing.
+        try FileManager.default.createSymbolicLink(
+            atPath: project.appending(path: ".git").path, withDestinationPath: "../../Documents/missing.git")
+        #expect(JobOrigin.name(for: ["\(project.path)/run.sh"], home: home) == "linked")
+    }
+
     /// Walks paths over invented links, recording every path read, none of which may be in a guarded folder.
     @Test func guardedFoldersAreNeverTouched() {
         let links = [
