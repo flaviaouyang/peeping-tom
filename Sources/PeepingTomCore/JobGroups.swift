@@ -118,7 +118,7 @@ extension Job {
     private static func lastStepWords(_ text: String) -> [String] { shellSteps(text).last ?? [] }
 
     /// The words of each non-empty step of a shell command line, split on unquoted spaces, with quotes removed;
-    /// an unquoted `;`, `&`, `&&` or `||` ends a step (`>&`, `<&` and `&>` redirect instead).
+    /// an unquoted `;`, `&`, `&&`, `||` or line break ends a step (`>&`, `<&` and `&>` redirect instead).
     static func shellSteps(_ text: String) -> [[String]] {
         let characters = Array(text)
         var steps: [[String]] = []
@@ -143,7 +143,7 @@ extension Job {
             } else if character == "\"" || character == "'" {
                 quote = character
                 inWord = true
-            } else if character == ";" || (character == "|" && previous == "|")
+            } else if character == ";" || character == "\n" || (character == "|" && previous == "|")
                 || (character == "&" && previous != ">" && previous != "<" && next != ">")
             {
                 endWord()
