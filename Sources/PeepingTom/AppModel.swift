@@ -207,10 +207,14 @@ final class AppModel {
     nonisolated private static func readableLogs(in jobs: [Job]) -> Set<String> {
         Set(
             jobs.flatMap(\.logPaths).filter { path in
-                guard let path = GuardedFolders.resolve(path) else { return true }
-                let resolved = URL(filePath: path).resolvingSymlinksInPath().path
-                let type = try? FileManager.default.attributesOfItem(atPath: resolved)[.type] as? FileAttributeType
-                return type == .typeRegular && FileManager.default.isReadableFile(atPath: resolved)
+                switch GuardedFolders.follow(path) {
+                case .guarded: return true
+                case .endless: return false
+                case .path(let path):
+                    let type =
+                        try? FileManager.default.attributesOfItem(atPath: path)[.type] as? FileAttributeType
+                    return type == .typeRegular && FileManager.default.isReadableFile(atPath: path)
+                }
             })
     }
 

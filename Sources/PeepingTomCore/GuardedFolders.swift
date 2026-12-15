@@ -3,55 +3,61 @@ import Foundation
 /// Home folders macOS guards with a privacy prompt. Nothing in them is probed while jobs load, so loading never
 /// raises the prompt.
 public enum GuardedFolders {
+    /// Where a path leads once its links are followed.
+    public enum Destination: Equatable, Sendable {
+        /// The absolute path, without links or `..`.
+        case path(String)
+        /// In a guarded folder, which was not touched to find out.
+        case guarded
+        /// Nowhere: its links go round in circles.
+        case endless
+    }
+
     private static let names = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents"]
+    private static let maxLinks = 32
 
-    /// Whether a path is one of the guarded folders or inside one, whatever its letter case, as the Mac's file
-    /// system ignores it.
+    /// Follows a path one folder at a time, checking each before reading it, so a path or a link that leads into a
+    /// guarded folder is found without touching that folder. Foundation's own path functions read the disk for
+    /// paths with `..`, so they can't be used here.
     ///
     /// - Parameters:
     ///   - path: An absolute path.
     ///   - home: The user's home folder.
-    /// - Returns: `true` for a path that must not be probed.
-    public static func contain(
-        _ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> Bool {
-        names.contains { "\(path)/".lowercased().hasPrefix(home.appending(path: $0).path.lowercased() + "/") }
+    ///   - readLink: Gives what a link points to, or `nil` for anything else; tests pass their own.
+    /// - Returns: Where the path leads, whether or not anything is there.
+    public static func follow(
+        _ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        readLink: (String) -> String? = { try? FileManager.default.destinationOfSymbolicLink(atPath: $0) }
+    ) -> Destination {
+        // The home folder itself may be behind a link, so compare with where it really is.
+        guard case .path(let home) = walk(home.path, guarding: [], readLink: readLink) else { return .endless }
+        return walk(path, guarding: names.map { "\(home)/\($0)".lowercased() }, readLink: readLink)
     }
 
-    /// Follows the links on a path under the home folder one at a time, so a link into a guarded folder is found
-    /// without touching what it points to.
-    ///
-    /// - Parameters:
-    ///   - path: An absolute path.
-    ///   - home: The user's home folder.
-    /// - Returns: The path without links, or `nil` if it leads into a guarded folder or its links never end. A path
-    ///   outside the home folder comes back as it is.
-    public static func resolve(
-        _ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser
-    ) -> String? {
-        var url = URL(filePath: path).standardizedFileURL
-        for _ in 0..<32 {
-            guard !contain(url.path, home: home) else { return nil }
-            guard let next = followingFirstLink(in: url, home: home) else { return url.path }
-            url = next
-        }
-        return nil
-    }
-
-    /// The path with its first link under the home folder replaced by what it points to, or `nil` without one.
-    private static func followingFirstLink(in url: URL, home: URL) -> URL? {
-        let homeParts = home.standardizedFileURL.pathComponents
-        let parts = url.pathComponents
-        guard parts.starts(with: homeParts) else { return nil }
-        var folder = home.standardizedFileURL
-        for index in homeParts.count..<parts.count {
-            let item = folder.appending(path: parts[index])
-            if let target = try? FileManager.default.destinationOfSymbolicLink(atPath: item.path) {
-                let start = target.hasPrefix("/") ? URL(filePath: target) : folder.appending(path: target)
-                return parts[(index + 1)...].reduce(start) { $0.appending(path: $1) }.standardizedFileURL
+    /// Walks a path from the root. Guarded folders are in lower case, as the Mac's file system ignores case.
+    private static func walk(
+        _ path: String, guarding folders: [String], readLink: (String) -> String?
+    ) -> Destination {
+        var pending = Array(path.split(separator: "/").reversed())
+        var walked = ""
+        var links = 0
+        while let name = pending.popLast() {
+            if name == "." { continue }
+            if name == ".." {
+                walked = String(walked[..<(walked.lastIndex(of: "/") ?? walked.startIndex)])
+                continue
             }
-            folder = item
+            let next = "\(walked)/\(name)"
+            if folders.contains(next.lowercased()) { return .guarded }
+            guard let target = readLink(next) else {
+                walked = next
+                continue
+            }
+            links += 1
+            if links > maxLinks { return .endless }
+            if target.hasPrefix("/") { walked = "" }
+            pending += target.split(separator: "/").reversed()
         }
-        return nil
+        return .path(walked.isEmpty ? "/" : walked)
     }
 }
