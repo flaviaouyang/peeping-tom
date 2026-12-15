@@ -15,7 +15,7 @@ A release is a signed and notarized disk image on GitHub Releases, with its SHA-
 
 ## Each release
 
-1. Set `CFBundleShortVersionString` in `Resources/Info.plist` to the new version, and raise `CFBundleVersion` by one.
+1. Set `CFBundleShortVersionString` in `Resources/Info.plist` to the new version, and raise `CFBundleVersion` by one. Put the new version in the Download link in `docs/index.html` too (both places in the address); `./scripts/check.sh` fails while the two differ. The page's link is dead from the merge until step 5 publishes the image, so publish promptly.
 2. Give the version's section in `CHANGELOG.md` today's date in place of "unreleased".
 3. Merge both through a pull request.
 4. On an up-to-date `main`, run `./scripts/release.sh`. It builds the universal app, signs it with the hardened runtime, packages it, signs the image, waits for Apple's notarization, staples the ticket and writes `build/PeepingTom-<version>.dmg` and `.dmg.sha256`. Set `PEEPING_TOM_SIGN_IDENTITY` or `PEEPING_TOM_NOTARY_PROFILE` to use another certificate or profile.
