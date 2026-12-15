@@ -34,9 +34,29 @@ final class AppModel {
             changeRowFocus { $0.clear() }
         }
     }
-    /// Visible jobs, grouped; rebuilt only when the jobs, the moment or the filters change, since grouping
-    /// searches each job's next run.
+    /// The jobs the schedule lists, grouped; rebuilt only when the jobs, the moment, the filters or what is hidden
+    /// change, since grouping searches each job's next run.
     private(set) var groups = JobGroups(jobs: [], now: Date(), calendar: .current)
+    /// The jobs and sections the user has hidden, among those left after the filters.
+    private(set) var hiddenList = ScheduleSplit(
+        groups: JobGroups(jobs: [], now: Date(), calendar: .current), hidden: HiddenItems())
+    /// What the user has hidden from the schedule; saved across launches. Only the list changes: the app never
+    /// touches a job.
+    private(set) var hidden: HiddenItems {
+        didSet {
+            hidden.save(to: defaults)
+            regroup()
+            changeRowFocus { $0.keep(Set(rowOrder)) }
+        }
+    }
+    /// Whether the Hidden list at the end of the schedule is open; closed again each time the popover opens.
+    var showsHidden = false {
+        didSet { changeRowFocus { $0.keep(Set(rowOrder)) } }
+    }
+    /// The job or section just hidden, which the footer names with a way to undo; snapshots set it directly.
+    var lastHidden: HiddenChange?
+    /// The section heading under the pointer, which then shows its hide button; snapshots set it directly.
+    var pointedSection: JobSection?
     /// How times read; follows the Mac's 12- or 24-hour setting, read again each time the popover opens.
     private(set) var clock: ClockStyle
     /// The job whose details are open, if any.
@@ -174,6 +194,7 @@ final class AppModel {
         activity = defaults.string(forKey: "activity").flatMap(SceneActivity.init) ?? .newspaper
         popoverSize = PopoverSizing.saved(in: defaults)
         appearance = AppearancePreferences(defaults: defaults)
+        hidden = HiddenItems(defaults: defaults)
         Theme.palettes.choice = appearance.palettes
     }
 
@@ -189,14 +210,97 @@ final class AppModel {
     }
 
     private func regroup() {
-        groups = JobGroups(jobs: visibleJobs, now: now, calendar: calendar)
+        let isSearching = !searchText.trimmingCharacters(in: .whitespaces).isEmpty
+        let split = ScheduleSplit(
+            groups: JobGroups(jobs: visibleJobs, now: now, calendar: calendar), hidden: hidden,
+            listsEmptySections: !isSearching)
+        groups = split.shown
+        hiddenList = split
+    }
+
+    /// The ids of the rows the arrow keys move through: the listed jobs, then the hidden ones while they show.
+    var rowOrder: [String] {
+        (groups.ordered + (showsHidden ? hiddenList.hiddenJobs.ordered : [])).map(\.id)
+    }
+
+    /// The job a schedule row stands for, listed or hidden.
+    ///
+    /// - Parameter id: The row's id.
+    /// - Returns: The job, if a row has that id.
+    func rowJob(_ id: String) -> Job? {
+        (groups.ordered + hiddenList.hiddenJobs.ordered).first { $0.id == id }
+    }
+
+    /// Something just hidden.
+    enum HiddenChange: Equatable {
+        case job(id: String, name: String)
+        case section(JobSection)
+
+        /// What the footer says: "Sync notes hidden".
+        var text: String {
+            switch self {
+            case .job(_, let name): "\(name) hidden"
+            case .section(let section): "\(section.title) hidden"
+            }
+        }
+    }
+
+    /// Whether a job is hidden on its own.
+    ///
+    /// - Parameter job: The job.
+    /// - Returns: Whether the user hid it; a job hidden only with its section doesn't count.
+    func isHidden(_ job: Job) -> Bool { hidden.jobs.contains(job.id) }
+
+    /// Takes a job off the schedule and closes its details. The job itself is untouched.
+    ///
+    /// - Parameter job: The job.
+    func hide(_ job: Job) {
+        hidden.jobs.insert(job.id)
+        lastHidden = .job(id: job.id, name: job.displayName)
+        if selectedJob?.id == job.id { selectedJob = nil }
+    }
+
+    /// Takes a section off the schedule, with whichever jobs are in it.
+    ///
+    /// - Parameter section: The section.
+    func hide(_ section: JobSection) {
+        hidden.sections.insert(section)
+        lastHidden = .section(section)
+        pointedSection = nil
+    }
+
+    /// Lists a hidden job again.
+    ///
+    /// - Parameter job: The job.
+    func putBack(_ job: Job) {
+        hidden.jobs.remove(job.id)
+        lastHidden = nil
+    }
+
+    /// Lists a hidden section again; jobs in it that were hidden one by one stay hidden.
+    ///
+    /// - Parameter section: The section.
+    func putBack(_ section: JobSection) {
+        hidden.sections.remove(section)
+        lastHidden = nil
+    }
+
+    /// Takes back the last hiding.
+    func undoHide() {
+        switch lastHidden {
+        case .job(let id, _): hidden.jobs.remove(id)
+        case .section(let section): hidden.sections.remove(section)
+        case nil: break
+        }
+        lastHidden = nil
     }
 
     /// What the schedule shows under the search field.
     var scheduleContent: ScheduleContent {
         ScheduleContent(
             hasLoaded: hasLoaded, isRefreshing: isRefreshing, visibleCount: groups.count,
-            hiddenCount: showsAppleJobs ? 0 : appleJobCount, searchText: searchText)
+            hiddenCount: showsAppleJobs ? 0 : appleJobCount, userHiddenCount: hiddenList.hiddenCount,
+            showsHidden: showsHidden, searchText: searchText)
     }
 
     /// The jobs' log files that can be opened, checked off the main thread with each load; snapshots set it.
@@ -235,7 +339,7 @@ final class AppModel {
         case .next: moveHighlight(by: 1)
         case .open:
             guard selectedJob == nil, screen == .schedule, let id = keyboardRow else { return }
-            selectedJob = groups.ordered.first { $0.id == id }
+            selectedJob = rowJob(id)
         case .settings:
             selectedJob = nil
             screen = .settings
@@ -311,7 +415,7 @@ final class AppModel {
 
     private func moveHighlight(by step: Int) {
         guard selectedJob == nil, screen == .schedule else { return }
-        changeRowFocus { $0.move(by: step, in: groups.ordered.map(\.id), pointerAt: NSEvent.mouseLocation) }
+        changeRowFocus { $0.move(by: step, in: rowOrder, pointerAt: NSEvent.mouseLocation) }
         keyboardMoves += 1
     }
 
@@ -337,6 +441,13 @@ final class AppModel {
         change(&focus)
         if keyboardRow != focus.keyboard { keyboardRow = focus.keyboard }
         if pointerRow != focus.pointer { pointerRow = focus.pointer }
+    }
+
+    /// Holds the source tip back while the pointer is on a row's hide or put back button, which has its own tip.
+    ///
+    /// - Parameter isOnButton: Whether the pointer is on the button.
+    func pointerOnRowButton(_ isOnButton: Bool) {
+        showSourceTip(after: isOnButton ? nil : pointerRow)
     }
 
     /// Shows the source of the row under the pointer once the pointer has rested on it for 650 ms.
@@ -387,6 +498,9 @@ final class AppModel {
     /// Stops refreshing.
     func popoverDidClose() {
         isOpen = false
+        showsHidden = false
+        lastHidden = nil
+        pointedSection = nil
         changeRowFocus { $0.clearPointer() }
         ticker?.cancel()
         ticker = nil
@@ -430,7 +544,7 @@ final class AppModel {
         now = moment
         hasLoaded = true
         regroup()
-        changeRowFocus { $0.keep(Set(groups.ordered.map(\.id))) }
+        changeRowFocus { $0.keep(Set(rowOrder)) }
         if let selected = selectedJob {
             selectedJob = loaded.first { $0.id == selected.id }
         }
