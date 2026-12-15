@@ -145,7 +145,8 @@ struct ScheduleView: View {
                 section("On events", groups.onEvents, showsTrigger: true) { _ in "event" }
                 section(
                     "Off", groups.disabled,
-                    note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd."
+                    note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd.",
+                    showsTrigger: true
                 ) { _ in "off" }
             }
             .padding(.top, 10)

@@ -18,7 +18,10 @@ public enum LaunchdPlist {
         guard let data = try? Data(contentsOf: url),
             let dictionary = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return nil }
-        return job(from: dictionary, path: url.path, source: source)
+        var job = job(from: dictionary, path: url.path, source: source)
+        job.origin = JobOrigin.name(
+            for: job.command, workingDirectory: dictionary["WorkingDirectory"] as? String)
+        return job
     }
 
     /// Builds a job from a parsed plist dictionary.
