@@ -303,15 +303,15 @@ struct PopoverFooter: View {
             Text(undo?.text ?? "read-only").lineLimit(1).truncationMode(.tail)
             Spacer()
             HStack(spacing: 6) {
-                if isLoading {
-                    Spinner()
-                    Text("refreshing")
-                } else if let undo {
+                if let undo {
                     Button("Undo", action: undo.action)
                         .buttonStyle(.plain)
                         .font(Theme.mono(11, .semibold))
                         .foregroundStyle(Theme.ink)
                         .accessibilityHint("Puts it back in the list")
+                } else if isLoading {
+                    Spinner()
+                    Text("refreshing")
                 } else {
                     Text(trailing)
                         .foregroundStyle(emphasizesTrailing ? Theme.ink : Theme.inkMuted)
