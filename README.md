@@ -17,7 +17,7 @@ Peeping Tom is a macOS menu bar app that shows what your Mac runs in the backgro
 It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
 <p align="center">
-  <img src="docs/readme/schedule.png" width="880" alt="The schedule in Indigo, by day and by night: the reading-room scene above a search field and the jobs that run next, with times, schedules and states">
+  <img src="docs/readme/schedule.png" width="880" alt="The schedule in Indigo, by day and by night: the reading-room scene above a search field and the jobs that run next, with each job's time, where it comes from and its state">
   <img src="docs/readme/details.png" width="880" alt="Details of a running job (next run, status and process ID, schedule, command, definition file and log) and the Appearance page with System, Light or Dark and three light and three dark palettes">
 </p>
 
@@ -25,8 +25,8 @@ It only looks. It never creates, edits, loads, unloads, starts or stops a job.
 
 ## Features
 
-- A schedule of what runs next, with each job's time, plain-English schedule and state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
-- Job details: next and following runs, status and process ID, the schedule as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
+- A schedule of what runs next, with each job's time, how soon it runs, where it comes from when that's known (its app, its project folder or your crontab) and its state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
+- Job details: next and following runs, status and process ID, the schedule in plain English and as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
 - Search by name, label or command.
 - Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
 - A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
@@ -83,7 +83,7 @@ Maintainers: [docs/releasing.md](docs/releasing.md) describes how a release is b
 
 ## Privacy
 
-Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. Logs in Desktop, Documents, Downloads and iCloud Drive, which macOS guards with a privacy prompt, are offered without that check. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
+Peeping Tom makes no network connections and sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and a project there isn't named. It saves only its own settings, such as palettes and shortcuts, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
 
 ## Credits
 
