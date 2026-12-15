@@ -29,8 +29,8 @@ enum DialIcon: CaseIterable {
     case running, failed, off, notLoaded
     /// The index card that marks a job on its details page.
     case index
-    /// The stopwatch in the menu bar.
-    case watch
+    /// Tom peeping over his paper, in the menu bar: the app icon redrawn on an 18-point grid of whole pixels.
+    case tom
 
     /// The path data, its view box size, and its stroke width, or `nil` for a filled shape.
     private var spec: (data: String, size: CGSize, stroke: CGFloat?) {
@@ -61,10 +61,12 @@ enum DialIcon: CaseIterable {
                 "M4 14Q4 11 7 11H33Q36 11 36 14V31Q36 34 33 34H7Q4 34 4 31ZM9 6H31M10 18H16M10 23H29M10 28H23",
                 CGSize(width: 40, height: 40), 2.5
             )
-        case .watch:
+        case .tom:
             (
-                "M5.5 1H10.5M8 1V3M12.5 4.5L14 3M14 9A6 6 0 1 1 2 9A6 6 0 1 1 14 9ZM8 5.5V9L10.5 10.5",
-                CGSize(width: 16, height: 16), 1.6
+                "M2 9V5H3V4H5V3H7V2H6V1H9V2H11V1H13V2H15V4H16V7H15V6H13V5H10V6H7V7H5V10H3V9ZM7 8H9V11H7ZM12 7H14V10H12Z"
+                    + "M1 12H6V13H9V12H12V11H17V17H16V12H13V13H10V17H8V14H5V13H2V17H1Z"
+                    + "M3 15H7V16H3ZM11 14H15V15H11Z",
+                CGSize(width: 18, height: 18), nil
             )
         }
     }
