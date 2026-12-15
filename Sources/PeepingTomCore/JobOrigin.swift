@@ -63,7 +63,8 @@ enum JobOrigin {
         for count in stride(from: inner.count, to: 0, by: -1) {
             let folders = inner.prefix(count)
             let git = "\(home)/\(folders.joined(separator: "/"))/.git"
-            guard FileManager.default.fileExists(atPath: git) else { continue }
+            // Unlike fileExists, this doesn't follow a link, which could lead into a guarded folder.
+            guard (try? FileManager.default.attributesOfItem(atPath: git)) != nil else { continue }
             return folders.contains { $0.hasPrefix(".") } ? nil : folders.last
         }
         return nil
