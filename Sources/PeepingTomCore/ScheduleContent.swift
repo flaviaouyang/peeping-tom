@@ -11,8 +11,9 @@ public enum ScheduleContent: Equatable, Sendable {
     case empty
     /// A notice that only Apple's jobs were found, which the filter hides, with a way to show them.
     case onlyHidden
-    /// A notice that no job matches the search, with a way to clear it.
-    case noMatches(query: String)
+    /// A notice that no listed job matches the search, with a way to clear it and, when jobs the user has
+    /// hidden match, how many and a way to show them.
+    case noMatches(query: String, hidden: Int = 0)
 
     /// Picks what to show.
     ///
@@ -21,15 +22,21 @@ public enum ScheduleContent: Equatable, Sendable {
     ///   - isRefreshing: Whether a scan the user asked for is in progress.
     ///   - visibleCount: Jobs left after the filters.
     ///   - hiddenCount: Jobs the Apple filter hides.
+    ///   - userHiddenCount: Jobs the user has hidden, among those left after the filters.
+    ///   - showsHidden: Whether the Hidden list is open.
     ///   - searchText: The search field's text.
-    public init(hasLoaded: Bool, isRefreshing: Bool, visibleCount: Int, hiddenCount: Int = 0, searchText: String) {
+    public init(
+        hasLoaded: Bool, isRefreshing: Bool, visibleCount: Int, hiddenCount: Int = 0, userHiddenCount: Int = 0,
+        showsHidden: Bool = false, searchText: String
+    ) {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         if !hasLoaded {
             self = .loading
-        } else if visibleCount > 0 {
+        } else if visibleCount > 0 || (userHiddenCount > 0 && (query.isEmpty || showsHidden)) {
+            // With everything hidden the list is only its last line, the way to the Hidden list.
             self = .list
         } else if !query.isEmpty {
-            self = .noMatches(query: query)
+            self = .noMatches(query: query, hidden: userHiddenCount)
         } else {
             self = isRefreshing ? .loading : hiddenCount > 0 ? .onlyHidden : .empty
         }
