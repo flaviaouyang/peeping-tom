@@ -114,20 +114,23 @@ extension Job {
             && word[..<equals].allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
-    /// The words of the last non-empty step, split on unquoted spaces, with quotes removed;
+    /// The words of the last non-empty step.
+    private static func lastStepWords(_ text: String) -> [String] { shellSteps(text).last ?? [] }
+
+    /// The words of each non-empty step of a shell command line, split on unquoted spaces, with quotes removed;
     /// an unquoted `;`, `&`, `&&` or `||` ends a step (`>&`, `<&` and `&>` redirect instead).
-    private static func lastStepWords(_ text: String) -> [String] {
+    static func shellSteps(_ text: String) -> [[String]] {
         let characters = Array(text)
-        var words: [String] = []
+        var steps: [[String]] = []
         var current = ""
         var quote: Character?
         var inWord = false
-        var stepEnded = false
+        var stepEnded = true
         func endWord() {
             if inWord {
-                if stepEnded { words = [] }
+                if stepEnded { steps.append([]) }
                 stepEnded = false
-                words.append(current)
+                steps[steps.count - 1].append(current)
             }
             current = ""
             inWord = false
@@ -153,7 +156,7 @@ extension Job {
             }
         }
         endWord()
-        return words
+        return steps
     }
 
     /// The next calendar firings after `date`, across all calendar triggers.
