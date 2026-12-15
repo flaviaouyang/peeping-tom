@@ -52,6 +52,7 @@ public struct JobCatalog: Sendable {
                 let visible = source.isDaemon || job.sessionTypes.map { $0.contains("Aqua") } ?? true
                 job.isLoaded = status.isEmpty || !visible ? nil : job.status != nil
                 job.isDisabled = overrides[job.label] ?? job.isDisabled
+                job.origin = JobOrigin.name(for: job.command)
                 jobs.append(job)
             }
         }

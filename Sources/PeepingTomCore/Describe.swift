@@ -322,4 +322,17 @@ extension Job {
         guard let last = parts.last else { return "Never started on its own" }
         return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
     }
+
+    /// The line under the job's name in a list: "tomorrow · from photo-archive". When it is due comes first, so
+    /// cutting off a long line never hides it. A job with neither a due time nor a known origin says what
+    /// starts it.
+    ///
+    /// - Parameters:
+    ///   - due: When it runs next, such as "tomorrow"; `nil` for a job without a next run.
+    ///   - clock: How times read; 24-hour unless given.
+    /// - Returns: The line.
+    public func rowDetail(due: String? = nil, clock: ClockStyle = .twentyFourHour) -> String {
+        let parts = [due, origin.map { "from \($0)" }].compactMap { $0 }
+        return parts.isEmpty ? startSummary(clock).midSentence : parts.joined(separator: " · ")
+    }
 }

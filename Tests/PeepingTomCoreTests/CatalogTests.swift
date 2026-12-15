@@ -9,6 +9,7 @@ import Testing
         let plists: [String: [String: Any]] = [
             "com.example.daily.plist": [
                 "Label": "com.example.daily", "StartCalendarInterval": ["Hour": 9, "Minute": 0],
+                "Program": "/Applications/Example.app/Contents/MacOS/daily",
             ],
             "com.example.off.plist": ["Label": "com.example.off", "RunAtLoad": true],
             "com.example.window.plist": [
@@ -44,6 +45,7 @@ import Testing
         #expect(jobs.map(\.isLoaded) == [true, false, nil, nil])
         #expect(jobs[2].sessionTypes == ["LoginWindow"])
         #expect(jobs[3].source == .cron)
+        #expect(jobs.map(\.origin) == ["Example", nil, nil, "crontab"])
     }
 
     @Test func rechecksOneJobInItsOwnDomain() {
