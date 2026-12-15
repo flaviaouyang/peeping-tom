@@ -99,7 +99,8 @@ struct ScheduleView: View {
                 trailing: "\(model.justRefreshed ? "refreshed" : "updated") "
                     + TimeText.clock(model.now, now: model.now, calendar: model.calendar, style: model.clock),
                 emphasizesTrailing: model.justRefreshed,
-                undo: model.lastHidden.map { ($0.text, { model.undoHide() }) }
+                // A refresh the user asks for shows its spinner instead; the minute's own scan leaves Undo be.
+                undo: model.isRefreshing ? nil : model.lastHidden.map { ($0.text, { model.undoHide() }) }
             )
         }
     }
@@ -463,7 +464,7 @@ private struct HiddenSectionRow: View {
                 Text(item.jobCount == 1 ? "1 job" : "\(item.jobCount) jobs").font(Theme.mono(11))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            ListEyeButton(putsBack: true, action: putBack).foregroundStyle(Theme.ink).frame(width: 16, height: 16)
+            ListEyeButton(putsBack: true, action: putBack).foregroundStyle(Theme.ink).frame(width: 22, height: 16)
         }
         .foregroundStyle(Theme.inkMuted)
         .padding(6)
