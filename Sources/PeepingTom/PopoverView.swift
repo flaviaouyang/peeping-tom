@@ -146,12 +146,12 @@ struct ScheduleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(JobSection.allCases, id: \.self) { section in
-                    let entries = entries(section, in: groups, marksNext: true)
-                    if !entries.isEmpty {
+                    let sectionRows = entries(section, in: groups, marksNext: true)
+                    if !sectionRows.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
-                            SectionHeading(model: model, section: section, count: entries.count)
+                            SectionHeading(model: model, section: section, count: sectionRows.count)
                             if section == .off { Self.offNote }
-                            rows(entries)
+                            rows(sectionRows)
                         }
                     }
                 }
@@ -268,11 +268,11 @@ struct ScheduleView: View {
                             if index > 0 { DottedRule() }
                             HiddenSectionRow(item: item) { model.putBack(item.section) }
                         }
-                        let entries = JobSection.allCases.flatMap {
+                        let hiddenRows = JobSection.allCases.flatMap {
                             entries($0, in: hidden.hiddenJobs, marksNext: false)
                         }
-                        if !hidden.hiddenSections.isEmpty, !entries.isEmpty { DottedRule() }
-                        rows(entries, areHidden: true)
+                        if !hidden.hiddenSections.isEmpty, !hiddenRows.isEmpty { DottedRule() }
+                        rows(hiddenRows, areHidden: true)
                     }
                 }
             } else {
