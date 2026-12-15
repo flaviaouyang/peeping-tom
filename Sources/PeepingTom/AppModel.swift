@@ -37,7 +37,8 @@ final class AppModel {
     /// The jobs the schedule lists, grouped; rebuilt only when the jobs, the moment, the filters or what is hidden
     /// change, since grouping searches each job's next run.
     private(set) var groups = JobGroups(jobs: [], now: Date(), calendar: .current)
-    /// The jobs and sections the user has hidden, among those left after the filters.
+    /// The whole split behind ``groups``, read for what the user has hidden among the jobs left after the
+    /// filters: the jobs hidden one by one, the sections hidden whole, and how many jobs that makes.
     private(set) var hiddenList = ScheduleSplit(
         groups: JobGroups(jobs: [], now: Date(), calendar: .current), hidden: HiddenItems())
     /// What the user has hidden from the schedule; saved across launches. Only the list changes: the app never
@@ -46,6 +47,8 @@ final class AppModel {
         didSet {
             hidden.save(to: defaults)
             regroup()
+            // With nothing left in it the Hidden list closes, so the next thing hidden starts behind its line.
+            if !hiddenList.hasHidden { showsHidden = false }
             changeRowFocus { $0.keep(Set(rowOrder)) }
         }
     }
@@ -258,6 +261,7 @@ final class AppModel {
         hidden.jobs.insert(job.id)
         lastHidden = .job(id: job.id, name: job.displayName)
         if selectedJob?.id == job.id { selectedJob = nil }
+        announceHiding()
     }
 
     /// Takes a section off the schedule, with whichever jobs are in it.
@@ -267,6 +271,18 @@ final class AppModel {
         hidden.sections.insert(section)
         lastHidden = .section(section)
         pointedSection = nil
+        announceHiding()
+    }
+
+    /// Tells VoiceOver what was just hidden and that it can be undone, since the row vanishes without a word.
+    private func announceHiding() {
+        guard let text = lastHidden?.text, let app = NSApp else { return }
+        NSAccessibility.post(
+            element: app, notification: .announcementRequested,
+            userInfo: [
+                .announcement: "\(text). Undo is in the footer.",
+                .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+            ])
     }
 
     /// Lists a hidden job again.
@@ -432,6 +448,7 @@ final class AppModel {
 
     /// Tells the schedule its list scrolled, which dismisses the pointer's row until the pointer moves.
     func listDidScroll() {
+        pointedSection = nil
         changeRowFocus { $0.scrolled(pointerAt: NSEvent.mouseLocation) }
     }
 

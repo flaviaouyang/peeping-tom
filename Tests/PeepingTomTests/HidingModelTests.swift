@@ -88,6 +88,18 @@ import Testing
         #expect(model.hiddenList.hiddenCount == 3)
     }
 
+    @Test func theHiddenListClosesOnceItIsEmpty() {
+        let model = model()
+        model.hide(jobs[0])
+        model.showsHidden = true
+        model.putBack(jobs[0])
+        #expect(!model.showsHidden)
+        model.hide(JobSection.interval)
+        model.showsHidden = true
+        model.undoHide()
+        #expect(!model.showsHidden)
+    }
+
     @Test func closingThePopoverFoldsTheHiddenListAndDropsUndo() {
         let model = model()
         model.hide(jobs[0])
