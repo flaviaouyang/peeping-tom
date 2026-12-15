@@ -23,7 +23,11 @@ struct JobDetailView: View {
     var body: some View {
         let overview = JobOverview(job: job, now: model.now, calendar: model.calendar, clock: model.clock)
         VStack(spacing: 0) {
-            PageBar(title: "Job details") { model.back() }
+            PageBar(title: "Job details") {
+                model.back()
+            } trailing: {
+                hideButton
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     identity
@@ -65,6 +69,23 @@ struct JobDetailView: View {
                 trailing: (model.justRefreshed ? "refreshed " : "") + clock(model.now),
                 emphasizesTrailing: model.justRefreshed)
         }
+    }
+
+    /// Hides the job from the schedule, or puts a hidden one back; in the page bar with its word, so it is found
+    /// at a glance.
+    private var hideButton: some View {
+        let isHidden = model.isHidden(job)
+        return Button {
+            if isHidden { model.putBack(job) } else { model.hide(job) }
+        } label: {
+            HStack(spacing: 5) {
+                (isHidden ? DialIcon.putBack : DialIcon.hide).view
+                Text(isHidden ? "Put back" : "Hide").font(Theme.mono(11, .semibold))
+            }
+        }
+        .buttonStyle(IconButtonStyle(isWide: true))
+        .help(isHidden ? "Put back in the list" : "Hide from the list")
+        .accessibilityHint(isHidden ? "Lists the job again" : "Takes the job off the list; it still runs")
     }
 
     private var identity: some View {

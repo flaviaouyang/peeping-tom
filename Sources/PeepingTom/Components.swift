@@ -4,14 +4,18 @@ import SwiftUI
 /// The design's flat square button: panel fill and ink border, ground on hover, and ink with a ground glyph while
 /// pressed. No shadow and no movement.
 struct IconButtonStyle: ButtonStyle {
+    /// Fits the button to a label with words, instead of the square that holds one glyph.
+    var isWide = false
+
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonFace(isPressed: configuration.isPressed) { configuration.label }
+        IconButtonFace(isPressed: configuration.isPressed, isWide: isWide) { configuration.label }
     }
 }
 
 /// The look of ``IconButtonStyle``.
 struct IconButtonFace<Label: View>: View {
     var isPressed = false
+    var isWide = false
     @ViewBuilder let label: Label
     // `@State` is a macro the Command Line Tools have no plugin for; the wrapper type works as a plain property.
     private let isHovered = State(initialValue: false)
@@ -19,7 +23,8 @@ struct IconButtonFace<Label: View>: View {
     var body: some View {
         label
             .foregroundStyle(isPressed ? Theme.ground : Theme.ink)
-            .frame(width: 22, height: 22)
+            .padding(.horizontal, isWide ? 7 : 0)
+            .frame(width: isWide ? nil : 22, height: 22)
             .background(isPressed ? Theme.ink : isHovered.wrappedValue ? Theme.ground : Theme.panel)
             .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.ink))
             .clipShape(.rect(cornerRadius: Theme.controlRadius))
@@ -28,21 +33,58 @@ struct IconButtonFace<Label: View>: View {
     }
 }
 
-/// A section's title in italic with its count on the right, over an ink rule.
-struct SectionTitle: View {
+/// A section's title in italic over an ink rule, with its count, or whatever else it is given, on the right.
+struct SectionTitle<Trailing: View>: View {
     let title: String
-    let count: Int
+    @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(Theme.display(18)).accessibilityAddTraits(.isHeader)
             Spacer()
-            Text("\(count)").font(Theme.mono(10)).foregroundStyle(Theme.inkMuted)
-                .accessibilityLabel("\(count) jobs")
+            trailing
         }
         .padding(.horizontal, 2)
         .padding(.bottom, 4)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink).frame(height: 1) }
+    }
+}
+
+/// How many jobs a section holds, small and muted at the right of its title.
+struct SectionCount: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)").font(Theme.mono(10)).foregroundStyle(Theme.inkMuted)
+            .accessibilityLabel(count == 1 ? "1 job" : "\(count) jobs")
+    }
+}
+
+/// The eye that hides a job or section from the list, or the open eye that puts it back: the glyph alone, with a
+/// tip once the pointer rests on it.
+struct ListEyeButton: View {
+    /// Whether the button puts something back instead of hiding it.
+    let putsBack: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let tip = putsBack ? "Put back in the list" : "Hide from the list"
+        Button(action: action) {
+            (putsBack ? DialIcon.putBack : DialIcon.hide).view.frame(width: 22, height: 22).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(tip)
+        .accessibilityLabel(tip)
+    }
+}
+
+/// Where a row leaves room for its hide or put back button, which the schedule lays over the row there, since
+/// the row itself is one button.
+struct RowButtonSlot: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 
@@ -115,6 +157,12 @@ struct JobRow: View {
     var isPointed = false
     /// Picked with the arrow keys.
     var isFocused = false
+    /// Leaves room for the eye the schedule lays over the row: left of the state tag for the one that hides, so
+    /// the tag never moves when it appears.
+    var hasButtonSlot = false
+    /// A hidden job: its words are muted, and the room for its eye, which puts it back, is at the row's edge,
+    /// where the eyes of the Hidden list line up.
+    var isHidden = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -131,9 +179,11 @@ struct JobRow: View {
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
+            if hasButtonSlot, !isHidden { buttonSlot }
             StateTag(job: job, isOnFill: isNext)
+            if hasButtonSlot, isHidden { buttonSlot }
         }
-        .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
+        .foregroundStyle(isNext ? Theme.accentInk : isHidden ? Theme.inkMuted : Theme.ink)
         .padding(6)
         .background {
             RoundedRectangle(cornerRadius: Theme.controlRadius)
@@ -144,6 +194,10 @@ struct JobRow: View {
             if isFocused { FocusMarker().offset(x: -8) }
         }
         .contentShape(.rect)
+    }
+
+    private var buttonSlot: some View {
+        Color.clear.frame(width: 16, height: 16).anchorPreference(key: RowButtonSlot.self, value: .bounds) { $0 }
     }
 
     /// Ink over the ground for an ordinary row: 12% when picked with the keys, 6% under the pointer.
@@ -234,19 +288,27 @@ struct SearchField: View {
 }
 
 /// The popover's footer: "read-only" on the left; on the right a time, or a spinner and "refreshing" while
-/// jobs are read.
+/// jobs are read. Right after something is hidden it names that instead, with a way to undo.
 struct PopoverFooter: View {
     let isLoading: Bool
     let trailing: String
     /// Shows the trailing text in full ink, to acknowledge a refresh the user asked for.
     var emphasizesTrailing = false
+    /// What was just hidden, and how to take it back.
+    var undo: (text: String, action: () -> Void)?
 
     var body: some View {
         HStack {
-            Text("read-only")
+            Text(undo?.text ?? "read-only").lineLimit(1).truncationMode(.tail)
             Spacer()
             HStack(spacing: 6) {
-                if isLoading {
+                if let undo {
+                    Button("Undo", action: undo.action)
+                        .buttonStyle(.plain)
+                        .font(Theme.mono(11, .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityHint("Puts it back in the list")
+                } else if isLoading {
                     Spinner()
                     Text("refreshing")
                 } else {

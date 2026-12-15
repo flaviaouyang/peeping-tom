@@ -29,6 +29,8 @@ enum DialIcon: CaseIterable {
     case running, failed, off, notLoaded
     /// The index card that marks a job on its details page.
     case index
+    /// An eye struck through, which hides a job or section from the list, and an open eye, which puts it back.
+    case hide, putBack
     /// Tom peeping over his paper, in the menu bar: the app icon redrawn on an 18-point grid of whole pixels.
     case tom
 
@@ -60,6 +62,16 @@ enum DialIcon: CaseIterable {
             (
                 "M4 14Q4 11 7 11H33Q36 11 36 14V31Q36 34 33 34H7Q4 34 4 31ZM9 6H31M10 18H16M10 23H29M10 28H23",
                 CGSize(width: 40, height: 40), 2.5
+            )
+        case .hide:
+            (
+                "M2 2L14 14M6 3.8Q7 3.5 8 3.5Q12 3.5 15 8Q14.4 9.2 13 10.5M10 12.2Q9 12.5 8 12.5Q4 12.5 1 8Q2 6.3 3.6 5",
+                CGSize(width: 16, height: 16), 1.6
+            )
+        case .putBack:
+            (
+                "M1 8Q4 3.5 8 3.5Q12 3.5 15 8Q12 12.5 8 12.5Q4 12.5 1 8ZM10 8a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+                CGSize(width: 16, height: 16), 1.6
             )
         case .tom:
             (

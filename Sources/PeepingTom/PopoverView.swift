@@ -77,14 +77,20 @@ struct ScheduleView: View {
                 Notice(title: "Nothing to watch", detail: "Only Apple\u{2019}s jobs were found.") {
                     DottedLink(title: "Show Apple\u{2019}s jobs") { model.showsAppleJobs = true }
                 }
-            case .noMatches(let query):
+            case .noMatches(let query, let hidden):
                 Notice(
                     title: "No matches for \u{201C}\(query)\u{201D}",
-                    detail: "Search checks job names, labels and commands."
+                    detail: hidden == 0
+                        ? "Search checks job names, labels and commands."
+                        : hidden == 1
+                            ? "1 hidden job matches your search." : "\(hidden) hidden jobs match your search."
                 ) {
-                    DottedLink(title: "Clear search") {
-                        model.searchText = ""
-                        model.wantsSearchFocus = true
+                    HStack(spacing: 22) {
+                        if hidden > 0 { DottedLink(title: "Show hidden") { model.showsHidden = true } }
+                        DottedLink(title: "Clear search") {
+                            model.searchText = ""
+                            model.wantsSearchFocus = true
+                        }
                     }
                 }
             }
@@ -92,7 +98,8 @@ struct ScheduleView: View {
                 isLoading: model.isLoading,
                 trailing: "\(model.justRefreshed ? "refreshed" : "updated") "
                     + TimeText.clock(model.now, now: model.now, calendar: model.calendar, style: model.clock),
-                emphasizesTrailing: model.justRefreshed
+                emphasizesTrailing: model.justRefreshed,
+                undo: model.lastHidden.map { ($0.text, { model.undoHide() }) }
             )
         }
     }
@@ -137,17 +144,17 @@ struct ScheduleView: View {
     private func list(_ groups: JobGroups) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                upcomingSection("Next up", groups.nextUp, marksNext: true)
-                upcomingSection("Later", groups.later, marksNext: false)
-                section("Every so often", groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
-                section("Always on", groups.alwaysOn) { _ in "on" }
-                section("At login or boot", groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
-                section("On events", groups.onEvents, showsTrigger: true) { _ in "event" }
-                section(
-                    "Off", groups.disabled,
-                    note: "These won\u{2019}t run: each is disabled, or installed but not loaded by launchd.",
-                    showsTrigger: true
-                ) { _ in "off" }
+                ForEach(JobSection.allCases, id: \.self) { section in
+                    let entries = entries(section, in: groups, marksNext: true)
+                    if !entries.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            SectionHeading(model: model, section: section, count: entries.count)
+                            if section == .off { Self.offNote }
+                            rows(entries)
+                        }
+                    }
+                }
+                hiddenList
             }
             .padding(.top, 10)
             .padding(.horizontal, 12)
@@ -167,6 +174,10 @@ struct ScheduleView: View {
             spokenRow = id
             bringIntoView(id)
         }
+        .onChange(of: model.showsHidden) {
+            // The Hidden list opens below the line that opened it, at the end of the schedule.
+            if model.showsHidden { scroll.wrappedValue.scrollTo(edge: .bottom) }
+        }
         .onAppear {
             // Back from a job or Settings the list starts at the top; show the picked row again.
             layout.wrappedValue.pendingRow = model.keyboardRow
@@ -185,7 +196,7 @@ struct ScheduleView: View {
     private func bringIntoView(_ id: String) {
         guard let row = layout.wrappedValue.rows[id], let geometry = layout.wrappedValue.geometry else { return }
         let target = Self.reveal.offset(
-            for: row.minY...row.maxY, isFirst: id == model.groups.ordered.first?.id,
+            for: row.minY...row.maxY, isFirst: id == model.rowOrder.first,
             offset: geometry.contentOffset.y, viewport: geometry.containerSize.height,
             content: geometry.contentSize.height)
         if let target { scroll.wrappedValue.scrollTo(y: target) }
@@ -199,54 +210,86 @@ struct ScheduleView: View {
         bringIntoView(id)
     }
 
-    @ViewBuilder
-    private func upcomingSection(_ title: String, _ items: [UpcomingJob], marksNext: Bool) -> some View {
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(title: title, count: items.count)
-                rows(
-                    items.enumerated().map { index, item in
-                        let labels = TimeText.row(
-                            item.date, now: model.now, calendar: model.calendar, style: model.clock)
-                        return (
-                            item.job, labels.when, item.job.rowDetail(due: labels.relative), marksNext && index == 0
-                        )
-                    })
+    private static var offNote: some View {
+        Text("These won\u{2019}t run: each is disabled, or installed but not loaded by launchd.")
+            .font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 2)
+    }
+
+    /// A row's job with its words: when, the line of detail, and whether it is the next job to run.
+    private typealias RowEntry = (job: Job, when: String, detail: String, isNext: Bool)
+
+    /// The rows of one section of some groups, with the words that section gives them.
+    private func entries(_ section: JobSection, in groups: JobGroups, marksNext: Bool) -> [RowEntry] {
+        func upcoming(_ items: [UpcomingJob], marksFirst: Bool) -> [RowEntry] {
+            items.enumerated().map { index, item in
+                let labels = TimeText.row(item.date, now: model.now, calendar: model.calendar, style: model.clock)
+                return (item.job, labels.when, item.job.rowDetail(due: labels.relative), marksFirst && index == 0)
             }
+        }
+        func untimed(_ jobs: [Job], showsTrigger: Bool = false, when: (Job) -> String) -> [RowEntry] {
+            jobs.map { job in
+                let detail =
+                    showsTrigger ? job.startSummary(model.clock).midSentence : job.rowDetail(clock: model.clock)
+                return (job, when(job), detail, false)
+            }
+        }
+        return switch section {
+        case .nextUp: upcoming(groups.nextUp, marksFirst: marksNext)
+        case .later: upcoming(groups.later, marksFirst: false)
+        case .interval: untimed(groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
+        case .alwaysOn: untimed(groups.alwaysOn) { _ in "on" }
+        case .atLoad: untimed(groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
+        case .onEvents: untimed(groups.onEvents, showsTrigger: true) { _ in "event" }
+        case .off: untimed(groups.disabled, showsTrigger: true) { _ in "off" }
         }
     }
 
+    /// The end of the schedule once something is hidden: a line that says how many jobs are, which opens the
+    /// Hidden list in its place, where each section and job has an eye that puts it back.
     @ViewBuilder
-    private func section(
-        _ title: String, _ jobs: [Job], note: String? = nil, showsTrigger: Bool = false, when: (Job) -> String
-    ) -> some View {
-        if !jobs.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(title: title, count: jobs.count)
-                if let note {
-                    Text(note).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, 2)
+    private var hiddenList: some View {
+        let hidden = model.hiddenList
+        if hidden.hasHidden {
+            if model.showsHidden {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionTitle(title: "Hidden") {
+                        Button {
+                            model.showsHidden = false
+                        } label: {
+                            HiddenToggle(title: "Hide again", isOpen: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    VStack(spacing: 0) {
+                        ForEach(Array(hidden.hiddenSections.enumerated()), id: \.element.id) { index, item in
+                            if index > 0 { DottedRule() }
+                            HiddenSectionRow(item: item) { model.putBack(item.section) }
+                        }
+                        let entries = JobSection.allCases.flatMap {
+                            entries($0, in: hidden.hiddenJobs, marksNext: false)
+                        }
+                        if !hidden.hiddenSections.isEmpty, !entries.isEmpty { DottedRule() }
+                        rows(entries, areHidden: true)
+                    }
                 }
-                rows(
-                    jobs.map { job in
-                        let detail =
-                            showsTrigger
-                            ? job.startSummary(model.clock).midSentence : job.rowDetail(clock: model.clock)
-                        return (job, when(job), detail, false)
-                    })
+            } else {
+                HiddenSummary(count: hidden.hiddenCount, sections: hidden.hiddenSections.count) {
+                    model.showsHidden = true
+                }
             }
         }
     }
 
     /// Rows with dotted rules between them.
-    private func rows(_ items: [(job: Job, when: String, detail: String, isNext: Bool)]) -> some View {
+    private func rows(_ items: [RowEntry], areHidden: Bool = false) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
                 if index > 0 { DottedRule() }
                 ScheduleRow(
                     model: model, job: item.job, when: item.when, detail: item.detail, isNext: item.isNext,
-                    spokenRow: $spokenRow
+                    isHidden: areHidden, spokenRow: $spokenRow
                 ) { frame in
                     layout.wrappedValue.rows[item.job.id] = frame
                     revealPendingRow()
@@ -277,6 +320,8 @@ private struct ScheduleRow: View {
     let when: String
     let detail: String
     let isNext: Bool
+    /// In the Hidden list, where the row is muted and always shows the eye that puts it back.
+    let isHidden: Bool
     var spokenRow: AccessibilityFocusState<String?>.Binding
     /// Called with the row's frame in ``content`` whenever it changes.
     let onFrame: (CGRect) -> Void
@@ -284,14 +329,26 @@ private struct ScheduleRow: View {
     var body: some View {
         let id = job.id
         let isFocused = id == model.keyboardRow
+        let isPointed = id == model.pointerRow
+        let change = { isHidden ? model.putBack(job) : model.hide(job) }
         Button {
             model.selectedJob = job
         } label: {
             JobRow(
-                job: job, when: when, detail: detail, isNext: isNext, isPointed: id == model.pointerRow,
-                isFocused: isFocused)
+                job: job, when: when, detail: detail, isNext: isNext, isPointed: isPointed, isFocused: isFocused,
+                hasButtonSlot: isHidden || isPointed || isFocused, isHidden: isHidden)
         }
         .buttonStyle(.plain)
+        .overlayPreferenceValue(RowButtonSlot.self) { slot in
+            GeometryReader { proxy in
+                if let slot {
+                    ListEyeButton(putsBack: isHidden, action: change)
+                        .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
+                        .onHover { model.pointerOnRowButton($0) }
+                        .position(x: proxy[slot].midX, y: proxy[slot].midY)
+                }
+            }
+        }
         .onContinuousHover { phase in
             if case .active = phase {
                 model.pointer(over: id, isInside: true)
@@ -306,7 +363,103 @@ private struct ScheduleRow: View {
         }
         .accessibilityAddTraits(isFocused ? .isSelected : [])
         .accessibilityHint("Shows the job's details")
+        .accessibilityAction(named: isHidden ? "Put back in the list" : "Hide from the list", change)
         .accessibilityFocused(spokenRow, equals: id)
+    }
+}
+
+/// A section's heading with its count and, under the pointer, the eye that hides the section. It reads the
+/// pointer's section itself, so a hover redraws the headings and not the whole schedule.
+private struct SectionHeading: View {
+    let model: AppModel
+    let section: JobSection
+    let count: Int
+
+    var body: some View {
+        SectionTitle(title: section.title) {
+            if model.pointedSection == section {
+                ListEyeButton(putsBack: false) { model.hide(section) }
+                    .frame(height: 12)
+            }
+            SectionCount(count: count)
+        }
+        .contentShape(.rect)
+        .onHover { isInside in
+            if isInside {
+                model.pointedSection = section
+            } else if model.pointedSection == section {
+                model.pointedSection = nil
+            }
+        }
+        .accessibilityAction(named: "Hide from the list") { model.hide(section) }
+    }
+}
+
+/// "Show hidden" or "Hide again" with a chevron: opens and closes the Hidden list. Words, unlike the eyes,
+/// since it only folds the list and puts nothing back.
+private struct HiddenToggle: View {
+    let title: String
+    let isOpen: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(title).font(Theme.mono(12, .semibold))
+            DialIcon.chevron.view.rotationEffect(.degrees(isOpen ? 90 : 0))
+        }
+        .foregroundStyle(Theme.ink)
+        .contentShape(.rect)
+    }
+}
+
+/// The schedule's last line while the Hidden list is closed: how many jobs are hidden, and the way to them.
+private struct HiddenSummary: View {
+    let count: Int
+    let sections: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(text).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+                Spacer()
+                HiddenToggle(title: "Show hidden", isOpen: false)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 8)
+            .background(Theme.panel)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "4 jobs hidden", or when the hidden sections hold no jobs, "1 section hidden".
+    private var text: String {
+        if count == 0 { return sections == 1 ? "1 section hidden" : "\(sections) sections hidden" }
+        return count == 1 ? "1 job hidden" : "\(count) jobs hidden"
+    }
+}
+
+/// A section hidden whole, in the Hidden list: its name, how many jobs it holds, and the eye that puts it back.
+private struct HiddenSectionRow: View {
+    let item: HiddenSection
+    let putBack: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Section").font(Theme.mono(11)).frame(width: 52, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.section.title).font(Theme.display(14, italic: false))
+                Text(item.jobCount == 1 ? "1 job" : "\(item.jobCount) jobs").font(Theme.mono(11))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            ListEyeButton(putsBack: true, action: putBack).foregroundStyle(Theme.ink).frame(width: 16, height: 16)
+        }
+        .foregroundStyle(Theme.inkMuted)
+        .padding(6)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -318,7 +471,7 @@ private struct SourceTipOverlay: View {
 
     var body: some View {
         if let id = model.sourceTipJobID, id == model.pointerRow,
-            let source = model.groups.ordered.first(where: { $0.id == id })?.triggerSource,
+            let source = model.rowJob(id)?.triggerSource,
             let row = layout.rows[id]
         {
             let offset = layout.geometry?.contentOffset.y ?? 0

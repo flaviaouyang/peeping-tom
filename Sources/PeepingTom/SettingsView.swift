@@ -1,10 +1,11 @@
 import PeepingTomCore
 import SwiftUI
 
-/// The page bar: a back button and the page's title over an ink rule.
-struct PageBar: View {
+/// The page bar: a back button and the page's title over an ink rule, with room at the right for one action.
+struct PageBar<Trailing: View>: View {
     let title: String
     let back: () -> Void
+    @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack(spacing: 10) {
@@ -14,6 +15,7 @@ struct PageBar: View {
                 .accessibilityLabel("Back")
             Text(title).font(Theme.display(22, .semibold)).accessibilityAddTraits(.isHeader)
             Spacer()
+            trailing
         }
         // The design sets the title line 22 points tall, so the bar is 43 with its rule.
         .frame(height: 22)
@@ -21,6 +23,17 @@ struct PageBar: View {
         .padding(.vertical, 10)
         .padding(.bottom, 1)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink).frame(height: 1) }
+    }
+}
+
+extension PageBar where Trailing == EmptyView {
+    /// A page bar with nothing at the right.
+    ///
+    /// - Parameters:
+    ///   - title: The page's title.
+    ///   - back: Goes back one page.
+    init(title: String, back: @escaping () -> Void) {
+        self.init(title: title, back: back) { EmptyView() }
     }
 }
 
