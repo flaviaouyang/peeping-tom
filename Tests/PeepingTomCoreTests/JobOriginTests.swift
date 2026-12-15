@@ -52,6 +52,10 @@ import Testing
             (["/bin/sh", "-c", "cd '\(home.path)/code/photo-archive' && ./run.sh"], "photo-archive"),
             (["/bin/zsh", "-lc", "~/code/photo-archive/run.sh >> /tmp/run.log 2>&1"], "photo-archive"),
             (["/bin/zsh", "-lc", "/usr/bin/open -a Foo.app"], nil),
+            (["/Applications/Xcode-16.4.app/Contents/Developer/usr/bin/python3"], nil),
+            (["\(home.path)/documents/taxes/run.sh"], nil),
+            (["/bin/sh", "-c", "cd $HOME/code/photo-archive && ./run.sh"], "photo-archive"),
+            (["/usr/bin/env", "bash", "-c", "set -e\ncd ~/code/photo-archive\n./run.sh"], "photo-archive"),
             ([], nil),
         ]
         for (command, expected) in cases {
@@ -66,6 +70,22 @@ import Testing
         #expect(JobOrigin.name(for: ["run", "report"], workingDirectory: project, home: home) == "photo-archive")
         let updater = ["/Applications/Example.app/Contents/MacOS/updater"]
         #expect(JobOrigin.name(for: updater, workingDirectory: project, home: home) == "Example")
+    }
+
+    @Test func linksAreFollowedButNeverIntoGuardedFolders() throws {
+        let home = try fixtureHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let links = ["papers": "Documents", "work": "\(home.path)/code", "chain": "papers/taxes", "loop": "loop"]
+        for (name, target) in links {
+            try FileManager.default.createSymbolicLink(
+                atPath: home.appending(path: name).path, withDestinationPath: target)
+        }
+        #expect(JobOrigin.name(for: ["\(home.path)/work/photo-archive/run.sh"], home: home) == "photo-archive")
+        for path in ["papers/taxes/run.sh", "chain/run.sh", "loop/run.sh"] {
+            #expect(JobOrigin.name(for: ["\(home.path)/\(path)"], home: home) == nil, "\(path)")
+            #expect(GuardedFolders.resolve("\(home.path)/\(path)", home: home) == nil, "\(path)")
+        }
+        #expect(GuardedFolders.resolve("/usr/local/run.log", home: home) == "/usr/local/run.log")
     }
 
     @Test func guardedFoldersCoverThemselvesAndWhatTheyHold() {
