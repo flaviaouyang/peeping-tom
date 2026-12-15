@@ -49,6 +49,7 @@ enum Snapshot {
             size: CGSize(width: 334, height: 110))
         try writeRowStates(model: model, to: directory)
         try writeStates(model: model, defaults: defaults, to: directory)
+        try writeHiding(model: model, to: directory)
         model.searchText = "vpn"
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "off.png"))
         model.searchText = ""
@@ -93,6 +94,79 @@ enum Snapshot {
         try writeAppearance(model: model, to: directory)
         try writeNight(model: model, to: directory)
         try writeShortcuts(model: model, to: directory)
+    }
+
+    /// Writes hiding: the eye on a row under the pointer, on one picked with the keys and on a section heading; the
+    /// footer's undo line; the end of the schedule with the Hidden list closed, open and open by night; a search
+    /// that only hidden jobs match; everything hidden; and a job's details with Hide and with Put back.
+    private static func writeHiding(model: AppModel, to directory: URL) throws {
+        func shot(_ name: String, dark: Bool = false, prepare: @escaping () -> Void = {}) throws {
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()),
+                to: directory.appending(path: "hiding-\(name).png"),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua), after: prepare)
+        }
+        func job(_ label: String) -> Job? { model.jobs.first { $0.label == label } }
+        defer {
+            for job in model.jobs { model.putBack(job) }
+            for section in JobSection.allCases { model.putBack(section) }
+            model.showsHidden = false
+            model.pointedSection = nil
+            model.selectedJob = nil
+            model.searchText = ""
+            model.rowFocus = RowFocus()
+        }
+        guard let syncNotes = job("com.example.sync-notes"), let backup = job("com.example.nightly-backup") else {
+            return
+        }
+        var hovered = RowFocus()
+        hovered.hover(syncNotes.id, pointerAt: .zero)
+        try shot("row-hover") { model.rowFocus = hovered }
+        model.rowFocus = RowFocus()
+        model.perform(.next)
+        try shot("row-next-focus")
+        model.perform(.next)
+        try shot("row-focus")
+        model.rowFocus = RowFocus()
+        model.selectedJob = syncNotes
+        try shot("details")
+        model.hide(syncNotes)
+        try shot("just-hidden")
+        model.hide(backup)
+        model.hide(.onEvents)
+        model.pointedSection = .interval
+        try shot("section-hover")
+        model.pointedSection = nil
+        model.lastHidden = nil
+        // Tall enough to show the end of the schedule; opened after the first layout, as a click does, so the
+        // list scrolls to its end.
+        model.popoverSize = CGSize(width: 360, height: 840)
+        for (name, opens, appearance) in [
+            ("closed", false, NSAppearance.Name.aqua), ("open", true, .aqua), ("open-dark", true, .darkAqua),
+        ] {
+            model.showsHidden = false
+            try render(
+                PopoverView(model: model, sceneMoment: SceneMoment()),
+                to: directory.appending(path: "hiding-\(name).png"), size: model.popoverSize,
+                appearance: NSAppearance(named: appearance)
+            ) {
+                model.showsHidden = opens
+            }
+        }
+        model.popoverSize = PopoverSizing.initial
+        model.selectedJob = syncNotes
+        try shot("details-hidden")
+        model.selectedJob = nil
+        model.showsHidden = false
+        model.searchText = "sync"
+        try shot("no-matches")
+        model.showsHidden = true
+        try shot("search-open")
+        model.searchText = ""
+        model.showsHidden = false
+        for section in JobSection.allCases { model.hide(section) }
+        model.lastHidden = nil
+        try shot("everything")
     }
 
     /// Writes the shortcuts page in each approved state: as it opens, recording Refresh, keys in use, keys that
