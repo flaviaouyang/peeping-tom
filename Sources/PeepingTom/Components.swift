@@ -197,7 +197,8 @@ struct JobRow: View {
     }
 
     private var buttonSlot: some View {
-        Color.clear.frame(width: 16, height: 16).anchorPreference(key: RowButtonSlot.self, value: .bounds) { $0 }
+        // As wide as the eye's 22-point target, so a click on the tag beside it never lands on the eye.
+        Color.clear.frame(width: 22, height: 16).anchorPreference(key: RowButtonSlot.self, value: .bounds) { $0 }
     }
 
     /// Ink over the ground for an ordinary row: 12% when picked with the keys, 6% under the pointer.
@@ -302,15 +303,15 @@ struct PopoverFooter: View {
             Text(undo?.text ?? "read-only").lineLimit(1).truncationMode(.tail)
             Spacer()
             HStack(spacing: 6) {
-                if let undo {
+                if isLoading {
+                    Spinner()
+                    Text("refreshing")
+                } else if let undo {
                     Button("Undo", action: undo.action)
                         .buttonStyle(.plain)
                         .font(Theme.mono(11, .semibold))
                         .foregroundStyle(Theme.ink)
                         .accessibilityHint("Puts it back in the list")
-                } else if isLoading {
-                    Spinner()
-                    Text("refreshing")
                 } else {
                     Text(trailing)
                         .foregroundStyle(emphasizesTrailing ? Theme.ink : Theme.inkMuted)

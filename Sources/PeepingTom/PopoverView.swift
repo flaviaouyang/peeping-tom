@@ -275,7 +275,10 @@ struct ScheduleView: View {
                     }
                 }
             } else {
-                HiddenSummary(count: hidden.hiddenCount, sections: hidden.hiddenSections.count) {
+                HiddenSummary(
+                    count: hidden.hiddenCount, sections: hidden.hiddenSections.count,
+                    isSearching: !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty
+                ) {
                     model.showsHidden = true
                 }
             }
@@ -345,6 +348,8 @@ private struct ScheduleRow: View {
                     ListEyeButton(putsBack: isHidden, action: change)
                         .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
                         .onHover { model.pointerOnRowButton($0) }
+                        // The row offers the same as a named action; one stop for VoiceOver, not two.
+                        .accessibilityHidden(true)
                         .position(x: proxy[slot].midX, y: proxy[slot].midY)
                 }
             }
@@ -415,6 +420,8 @@ private struct HiddenToggle: View {
 private struct HiddenSummary: View {
     let count: Int
     let sections: Int
+    /// Whether a search is on, when the count is only of the hidden jobs that match it.
+    let isSearching: Bool
     let action: () -> Void
 
     var body: some View {
@@ -438,6 +445,7 @@ private struct HiddenSummary: View {
     /// "4 jobs hidden", or when the hidden sections hold no jobs, "1 section hidden".
     private var text: String {
         if count == 0 { return sections == 1 ? "1 section hidden" : "\(sections) sections hidden" }
+        if isSearching { return count == 1 ? "1 hidden job matches" : "\(count) hidden jobs match" }
         return count == 1 ? "1 job hidden" : "\(count) jobs hidden"
     }
 }

@@ -2,7 +2,8 @@ import Foundation
 
 /// What the schedule shows under the search field.
 public enum ScheduleContent: Equatable, Sendable {
-    /// The jobs, grouped.
+    /// The jobs, grouped, ending with the way to the hidden ones if there are any; with every job hidden, only
+    /// that.
     case list
     /// A notice that jobs are being read: before the first scan, or during a refresh the user asked for with
     /// nothing to show. A background scan keeps what shows, so the notice never flickers.
@@ -20,7 +21,7 @@ public enum ScheduleContent: Equatable, Sendable {
     /// - Parameters:
     ///   - hasLoaded: Whether a scan has finished.
     ///   - isRefreshing: Whether a scan the user asked for is in progress.
-    ///   - visibleCount: Jobs left after the filters.
+    ///   - visibleCount: Jobs listed: those left after the filters that the user hasn't hidden.
     ///   - hiddenCount: Jobs the Apple filter hides.
     ///   - userHiddenCount: Jobs the user has hidden, among those left after the filters.
     ///   - showsHidden: Whether the Hidden list is open.
