@@ -3,7 +3,9 @@ import Foundation
 /// Finds where a job comes from: the project folder that holds what it runs, or the app it runs from.
 enum JobOrigin {
     /// Apps whose programs run other people's scripts, so they say nothing about where a job comes from.
-    private static let toolApps = ["Xcode", "Python"]
+    private static func isToolApp(_ name: Substring) -> Bool {
+        name == "Python" || name == "Xcode" || name.hasPrefix("Xcode-")
+    }
     private static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "fish"]
 
     /// The origin of a command: the first of its absolute paths that lies in a project or in an app.
@@ -24,10 +26,8 @@ enum JobOrigin {
         for command: [String], workingDirectory: String? = nil,
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> String? {
-        let home = home.standardizedFileURL
         for path in paths(in: command, home: home) + [workingDirectory].compactMap({ $0 }) {
-            let url = URL(filePath: path).standardizedFileURL
-            if let origin = project(holding: url, home: home) ?? app(holding: url) { return origin }
+            if let origin = project(holding: path, home: home) ?? app(holding: path) { return origin }
         }
         return nil
     }
@@ -53,29 +53,26 @@ enum JobOrigin {
     }
 
     /// The innermost git repository holding a path under the home folder, unless it is in a hidden folder.
-    private static func project(holding url: URL, home: URL) -> String? {
-        let homeParts = home.pathComponents
-        guard url.pathComponents.starts(with: homeParts), let path = GuardedFolders.resolve(url.path, home: home) else {
-            return nil
-        }
-        let parts = URL(filePath: path).pathComponents
-        guard parts.starts(with: homeParts) else { return nil }
-        let inner = parts.dropFirst(homeParts.count)
+    private static func project(holding path: String, home: URL) -> String? {
+        guard path.hasPrefix(home.path + "/"), case .path(let path) = GuardedFolders.follow(path, home: home),
+            case .path(let home) = GuardedFolders.follow(home.path, home: home), path.hasPrefix(home + "/")
+        else { return nil }
+        let inner = path.dropFirst(home.count).split(separator: "/").map(String.init)
         // Other apps keep their data in Library; projects don't live there.
         guard inner.first != "Library" else { return nil }
         for count in stride(from: inner.count, to: 0, by: -1) {
             let folders = inner.prefix(count)
-            let git = home.appending(path: folders.joined(separator: "/")).appending(path: ".git")
-            guard FileManager.default.fileExists(atPath: git.path) else { continue }
+            let git = "\(home)/\(folders.joined(separator: "/"))/.git"
+            guard FileManager.default.fileExists(atPath: git) else { continue }
             return folders.contains { $0.hasPrefix(".") } ? nil : folders.last
         }
         return nil
     }
 
     /// The outermost app holding a path, unless it is one that runs other people's scripts.
-    private static func app(holding url: URL) -> String? {
-        let bundle = url.pathComponents.first { $0.count > 4 && $0.lowercased().hasSuffix(".app") }
-        guard let name = bundle?.dropLast(4), !toolApps.contains(where: name.hasPrefix) else { return nil }
+    private static func app(holding path: String) -> String? {
+        let bundle = path.split(separator: "/").first { $0.count > 4 && $0.lowercased().hasSuffix(".app") }
+        guard let name = bundle?.dropLast(4), !isToolApp(name) else { return nil }
         return String(name)
     }
 }

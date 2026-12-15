@@ -52,6 +52,7 @@ import Testing
             (["/bin/sh", "-c", "cd '\(home.path)/code/photo-archive' && ./run.sh"], "photo-archive"),
             (["/bin/zsh", "-lc", "~/code/photo-archive/run.sh >> /tmp/run.log 2>&1"], "photo-archive"),
             (["/bin/zsh", "-lc", "/usr/bin/open -a Foo.app"], nil),
+            (["/Applications/Xcodes.app/Contents/MacOS/Xcodes"], "Xcodes"),
             (["/Applications/Xcode-16.4.app/Contents/Developer/usr/bin/python3"], nil),
             (["\(home.path)/documents/taxes/run.sh"], nil),
             (["/bin/sh", "-c", "cd $HOME/code/photo-archive && ./run.sh"], "photo-archive"),
@@ -83,17 +84,36 @@ import Testing
         #expect(JobOrigin.name(for: ["\(home.path)/work/photo-archive/run.sh"], home: home) == "photo-archive")
         for path in ["papers/taxes/run.sh", "chain/run.sh", "loop/run.sh"] {
             #expect(JobOrigin.name(for: ["\(home.path)/\(path)"], home: home) == nil, "\(path)")
-            #expect(GuardedFolders.resolve("\(home.path)/\(path)", home: home) == nil, "\(path)")
         }
-        #expect(GuardedFolders.resolve("/usr/local/run.log", home: home) == "/usr/local/run.log")
     }
 
-    @Test func guardedFoldersCoverThemselvesAndWhatTheyHold() {
-        let home = URL(filePath: "/Users/you")
-        #expect(GuardedFolders.contain("/Users/you/Documents", home: home))
-        #expect(GuardedFolders.contain("/Users/you/Library/Mobile Documents/notes.txt", home: home))
-        #expect(!GuardedFolders.contain("/Users/you/Documents-old/run.sh", home: home))
-        #expect(!GuardedFolders.contain("/Users/you/Library/Logs/run.log", home: home))
+    /// Walks paths over invented links, recording every path read, none of which may be in a guarded folder.
+    @Test func guardedFoldersAreNeverTouched() {
+        let links = [
+            "/Users/you/papers": "Documents", "/Users/you/code/rel": "../../you/Documents/taxes",
+            "/Users/you/chain": "papers/taxes", "/Users/you/loop": "loop", "/Users/you/work": "code/photos",
+            "/opt/logs": "/Users/you/Documents", "/Users/you/out": "/opt/logs", "/var": "private/var",
+        ]
+        let cases: [(path: String, expected: GuardedFolders.Destination)] = [
+            ("/Users/you/Documents", .guarded), ("/Users/you/documents/run.sh", .guarded),
+            ("/Users/you/Library/Mobile Documents/notes.txt", .guarded), ("/Users/you/papers/run.sh", .guarded),
+            ("/Users/you/code/rel/run.sh", .guarded), ("/Users/you/code/../papers/run.sh", .guarded),
+            ("/Users/you/chain/run.sh", .guarded), ("/opt/logs/run.log", .guarded),
+            ("/Users/you/out/run.log", .guarded), ("/Users/you/loop/run.sh", .endless),
+            ("/Users/you/Documents-old/run.sh", .path("/Users/you/Documents-old/run.sh")),
+            ("/Users/you/work/../run.sh", .path("/Users/you/code/run.sh")),
+            ("/var/log/./run.log", .path("/private/var/log/run.log")), ("/..", .path("/")),
+        ]
+        for (path, expected) in cases {
+            var read: [String] = []
+            let destination = GuardedFolders.follow(path, home: URL(filePath: "/Users/you")) {
+                read.append($0)
+                return links[$0]
+            }
+            #expect(destination == expected, "\(path)")
+            #expect(!read.contains { $0.lowercased().hasPrefix("/users/you/documents/") }, "\(path)")
+            #expect(!read.contains("/Users/you/Documents"), "\(path)")
+        }
     }
 
     @Test func homeFolderItselfIsNotAProject() throws {
