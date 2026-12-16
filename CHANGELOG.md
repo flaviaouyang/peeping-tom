@@ -2,9 +2,10 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## 1.4.0 (unreleased)
+## 1.4.0 (2026-12-16)
 
 - You can update from inside the app. Click Check for updates in Settings, and Peeping Tom asks GitHub whether there is a newer version, shows what changed and, if you agree, installs it and reopens. That click is the only time the app connects to the internet.
+- The eye that hides a job or section is smaller and fainter. It appears once the pointer has rested on a row or heading for a moment, or at once on a row you pick from the keyboard. It shows at full strength when you point at it.
 
 ## 1.3.0 (2026-12-16)
 
