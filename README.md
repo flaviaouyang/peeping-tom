@@ -59,7 +59,7 @@ To check the download, save the release's `.sha256` file in the same folder and 
 
 ## Updates
 
-Settings shows the installed version. Click Check for updates there and Peeping Tom asks GitHub whether there is a newer one, shows what changed and, if you agree, installs it and reopens. It never checks on its own. To hear about new versions, watch the repository on GitHub for releases only (Watch, then Custom, then Releases). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Settings shows the installed version. Click Check for updates there and Peeping Tom asks GitHub whether there is a newer one, shows what changed and, if you agree, installs it and reopens. It never checks on its own. A copy opened straight from the disk image can't update itself, so there the button opens the latest release in your browser. To hear about new versions, watch the repository on GitHub for releases only (Watch, then Custom, then Releases). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
 
@@ -84,11 +84,11 @@ Maintainers: [docs/releasing.md](docs/releasing.md) describes how a release is b
 
 ## Privacy
 
-Peeping Tom connects to the internet only when you click Check for updates, and only to GitHub. It sends no telemetry. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and a project there isn't named. It saves only its own settings, such as palettes, shortcuts and which jobs you've hidden, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
+Peeping Tom sends no telemetry and connects to the internet only when you click Check for updates, and then only to GitHub. It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and a project there isn't named. It saves only its own settings, such as palettes, shortcuts and which jobs you've hidden, in its macOS preferences. It adds itself to your login items only if you turn on Open at login.
 
 ## Credits
 
-[Sparkle](https://sparkle-project.org) installs the updates. It is under the MIT licence, with its full text inside the app in `Contents/Resources/Sparkle-LICENSE.txt`.
+[Sparkle](https://sparkle-project.org) installs the updates. It is under the MIT licence, and the few parts it bundles are under similar permissive licences. All of their texts are inside the app, in `Contents/Resources/Sparkle-LICENSE.txt`.
 
 The app bundles two typefaces under the SIL Open Font License 1.1, with their licence texts in `Sources/PeepingTom/Fonts`:
 
