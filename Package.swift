@@ -4,7 +4,10 @@ import PackageDescription
 let package = Package(
     name: "PeepingTom",
     platforms: [.macOS(.v15)],
-    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")],
+    // On its own line: Dependabot misreads the version when the closing bracket follows it.
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")
+    ],
     targets: [
         .target(name: "PeepingTomCore"),
         .executableTarget(
