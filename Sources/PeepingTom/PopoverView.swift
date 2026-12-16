@@ -166,7 +166,7 @@ struct ScheduleView: View {
         .scrollPosition(scroll.projectedValue)
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { old, new in
             layout.wrappedValue.geometry = new
-            // Any scroll, by wheel, bar or key, hides the pointer's row and its tip, which don't follow the list.
+            // Any scroll, by wheel, bar or key, clears the pointer's row, which doesn't follow the list.
             if new.contentOffset.y != old.contentOffset.y { model.listDidScroll() }
             revealPendingRow()
         }
@@ -190,7 +190,6 @@ struct ScheduleView: View {
                 LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
             }
         }
-        .overlay { SourceTipOverlay(model: model, layout: layout.wrappedValue) }
     }
 
     /// Scrolls just enough to show a row whole, clear of the top edge and of the fade.
@@ -348,7 +347,6 @@ private struct ScheduleRow: View {
                 if let slot {
                     ListEyeButton(putsBack: isHidden, action: change)
                         .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
-                        .onHover { model.pointerOnRowButton($0) }
                         // The row offers the same as a named action; one stop for VoiceOver, not two.
                         .accessibilityHidden(true)
                         .position(x: proxy[slot].midX, y: proxy[slot].midY)
@@ -472,54 +470,11 @@ private struct HiddenSectionRow: View {
     }
 }
 
-/// The definition's own words for the row the pointer rests on, below the row or above it near the bottom. Its
-/// own view, so the tip appearing redraws only itself.
-private struct SourceTipOverlay: View {
-    let model: AppModel
-    let layout: ListLayout
-
-    var body: some View {
-        if let id = model.sourceTipJobID, id == model.pointerRow,
-            let source = model.rowJob(id)?.triggerSource,
-            let row = layout.rows[id]
-        {
-            let offset = layout.geometry?.contentOffset.y ?? 0
-            TipLayout(row: row.offsetBy(dx: 0, dy: -offset)) {
-                SourceTip(text: source)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 /// Where the schedule's rows sit in the scrolled content, and how far it is scrolled. Held in view state and read
-/// only by callbacks and the source tip, so recording them redraws at most the tip, and only while it shows: a
-/// tip that appears before the rows are measured, as when the list is rebuilt, then still finds its row.
-@Observable
+/// only by callbacks, so recording them redraws nothing.
 private final class ListLayout {
     var rows: [String: CGRect] = [:]
     var geometry: ScrollGeometry?
     /// A row to bring into view once its frame and the list's geometry are known.
-    @ObservationIgnored var pendingRow: String?
-}
-
-/// Places one tip at a row's leading edge, below the row or, near the bottom of the list, above it; a tip too
-/// tall for either side is cut to fit.
-private struct TipLayout: Layout {
-    /// The row, in the list's visible coordinates.
-    let row: CGRect
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard let tip = subviews.first else { return }
-        let height = tip.sizeThatFits(ProposedViewSize(width: row.width, height: nil)).height
-        let placement = TipPlacement(row: row.minY...row.maxY, height: height, bottom: bounds.height)
-        tip.place(
-            at: CGPoint(x: bounds.minX + row.minX, y: bounds.minY + placement.top),
-            proposal: ProposedViewSize(width: row.width, height: placement.height))
-    }
+    var pendingRow: String?
 }
