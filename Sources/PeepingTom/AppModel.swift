@@ -114,9 +114,7 @@ final class AppModel {
     /// The schedule row picked with the arrow keys, if any.
     private(set) var keyboardRow: String?
     /// The schedule row under the pointer, if any.
-    private(set) var pointerRow: String? {
-        didSet { showSourceTip(after: pointerRow) }
-    }
+    private(set) var pointerRow: String?
     /// Counts arrow-key presses, so the list brings the picked row into view on each, even one that stays put.
     private(set) var keyboardMoves = 0
     /// Both rows and where the pointer is parked. Not observed: the parked spot changes with every scrolled frame,
@@ -127,9 +125,6 @@ final class AppModel {
         get { focus }
         set { changeRowFocus { $0 = newValue } }
     }
-    /// The row whose source shows in a tip, once the pointer has rested on it; snapshots set it directly.
-    var sourceTipJobID: String?
-    @ObservationIgnored private var sourceTipTimer: Task<Void, Never>?
     /// Whether the search field should take focus when it next appears or now; it clears this once focused.
     var wantsSearchFocus = false
     /// Whether the popover is open; the scene animates only then.
@@ -458,24 +453,6 @@ final class AppModel {
         change(&focus)
         if keyboardRow != focus.keyboard { keyboardRow = focus.keyboard }
         if pointerRow != focus.pointer { pointerRow = focus.pointer }
-    }
-
-    /// Holds the source tip back while the pointer is on a row's hide or put back button, which has its own tip.
-    ///
-    /// - Parameter isOnButton: Whether the pointer is on the button.
-    func pointerOnRowButton(_ isOnButton: Bool) {
-        showSourceTip(after: isOnButton ? nil : pointerRow)
-    }
-
-    /// Shows the source of the row under the pointer once the pointer has rested on it for 650 ms.
-    private func showSourceTip(after id: String?) {
-        sourceTipTimer?.cancel()
-        sourceTipJobID = nil
-        guard let id else { return }
-        sourceTipTimer = Task { [weak self] in
-            guard (try? await Task.sleep(for: .milliseconds(650))) != nil, !Task.isCancelled else { return }
-            self?.sourceTipJobID = id
-        }
     }
 
     /// Turns opening at login on or off, then reads the result back, so a refused change leaves the switch as it was.

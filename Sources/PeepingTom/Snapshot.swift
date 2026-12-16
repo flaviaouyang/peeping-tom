@@ -192,25 +192,21 @@ enum Snapshot {
         try render(PopoverView(model: model), to: directory.appending(path: "shortcuts-saved.png"))
     }
 
-    /// Writes the schedule with a row under the pointer, with and without its source (also by night), then with rows picked with
-    /// the arrow keys: the next job, a running job, and one that had to scroll into view in the smallest popover,
-    /// before and after the list is rebuilt; last, a source too long for either side of its row.
+    /// Writes the schedule with a row under the pointer, by day and by night, then with rows picked with the arrow
+    /// keys: the next job, a running job, and one that had to scroll into view in the smallest popover, before and
+    /// after the list is rebuilt.
     private static func writeRowStates(model: AppModel, to directory: URL) throws {
         let syncNotes = model.jobs.first { $0.label == "com.example.sync-notes" }?.id
         var hovered = RowFocus()
         hovered.hover(syncNotes, pointerAt: .zero)
         // Hovered once the list is laid out, since its first layout counts as a scroll, which dismisses hover.
         let dark = NSAppearance(named: .darkAqua)
-        for (name, showsSource, appearance) in [
-            ("hover.png", false, NSAppearance(named: .aqua)), ("hover-source.png", true, NSAppearance(named: .aqua)),
-            ("hover-source-night.png", true, dark),
-        ] {
+        for (name, appearance) in [("hover.png", NSAppearance(named: .aqua)), ("hover-night.png", dark)] {
             try render(
                 PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: name),
                 appearance: appearance
             ) {
                 model.rowFocus = hovered
-                if showsSource { model.sourceTipJobID = syncNotes }
             }
         }
         for name in ["focus-next.png", "focus-running.png"] {
@@ -232,7 +228,6 @@ enum Snapshot {
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "focus-return.png"),
             size: model.popoverSize)
-        try writeLongSource(model: model, to: directory)
         model.popoverSize = PopoverSizing.initial
         model.rowFocus = RowFocus()
     }
@@ -364,30 +359,6 @@ enum Snapshot {
         for (name, job) in [("later", weekly), ("at-login", atLogin)] {
             model.selectedJob = job
             try render(PopoverView(model: model), to: directory.appending(path: "state-\(name).png"))
-        }
-    }
-
-    /// Writes a source too long for the room above or below its row, which must be cut to fit inside the list.
-    private static func writeLongSource(model: AppModel, to directory: URL) throws {
-        let entries = (0..<24).map { "Hour = \($0), Minute = 30" }.joined(separator: "; ")
-        let jobs = DemoJobs.all.map { job in
-            var long = job
-            if job.label == "com.example.nightly-backup" { long.triggerSource = "StartCalendarInterval · \(entries)" }
-            return long
-        }
-        let now = model.now
-        model.show(jobs, at: now)
-        defer { model.show(DemoJobs.all, at: now) }
-        let id = jobs.first { $0.label == "com.example.nightly-backup" }?.id
-        var hovered = RowFocus()
-        hovered.hover(id, pointerAt: .zero)
-        try render(
-            PopoverView(model: model, sceneMoment: SceneMoment()),
-            to: directory.appending(path: "hover-long-source.png"),
-            size: model.popoverSize
-        ) {
-            model.rowFocus = hovered
-            model.sourceTipJobID = id
         }
     }
 

@@ -221,23 +221,6 @@ struct JobRow: View {
     }
 }
 
-/// A row's source, the definition's own words, in ink with ground text.
-struct SourceTip: View {
-    let text: String
-
-    var body: some View {
-        // Without a fixed height, a source too long for the room it gets ends in an ellipsis.
-        Text(text)
-            .font(Theme.mono(12))
-            .lineSpacing(1)
-            .truncationMode(.tail)
-            .foregroundStyle(Theme.ground)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
-    }
-}
-
 /// The search box: magnifier, italic prompt and, once filled, a clear button and a heavier border.
 struct SearchField: View {
     @Binding var text: String
