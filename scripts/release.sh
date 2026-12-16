@@ -2,7 +2,9 @@
 # Builds the release disk image build/PeepingTom-<version>.dmg and its SHA-256 file, with the version from
 # Resources/Info.plist and a universal app. Signs the app and the image with the keychain's Developer ID
 # Application certificate (or the identity in PEEPING_TOM_SIGN_IDENTITY), then notarizes and staples the image
-# with the notarytool keychain profile named in PEEPING_TOM_NOTARY_PROFILE (default: peeping-tom).
+# with the notarytool keychain profile named in PEEPING_TOM_NOTARY_PROFILE (default: peeping-tom). Last, writes the
+# version's section of CHANGELOG.md to build/PeepingTom-<version>.md and the feed the app reads to update itself to
+# build/appcast.xml, signed with the keychain's Sparkle key for the account peeping-tom.
 #
 # --unsigned packages the ad-hoc signed app in an unsigned image named PeepingTom-<version>-unsigned.dmg, without
 # the certificate or notarization, to test the packaging. Never publish it.
@@ -36,9 +38,26 @@ else
         exit 1
     fi
     export PEEPING_TOM_SIGN_IDENTITY="$identity"
+
+    notes=build/PeepingTom-$version.md
+    mkdir -p build
+    awk -v heading="## $version " 'index($0, heading) == 1 { found = 1; next } /^## / { found = 0 } found' \
+        CHANGELOG.md | sed '/./,$!d' >"$notes"
+    if [ ! -s "$notes" ]; then
+        echo "CHANGELOG.md has no section for $version." >&2
+        exit 1
+    fi
+    swift package --disable-keychain resolve >&2
+    sparkle=.build/artifacts/sparkle/Sparkle/bin
+    key=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' Resources/Info.plist 2>/dev/null || true)
+    if [ -z "$key" ] || [ "$("$sparkle/generate_keys" --account peeping-tom -p)" != "$key" ]; then
+        echo "The keychain's Sparkle key for the account peeping-tom is missing, or isn't the one in" >&2
+        echo "Resources/Info.plist (SUPublicEDKey). Installed copies accept only updates signed with that one." >&2
+        exit 1
+    fi
 fi
-# A failed run must not leave a new image beside an older checksum.
-rm -f "$dmg" "$dmg.sha256"
+# A failed run must not leave a new image beside an older checksum or feed.
+rm -f "$dmg" "$dmg.sha256" build/appcast.xml
 
 ./scripts/bundle.sh --universal >&2
 stage=$(mktemp -d)
@@ -62,6 +81,19 @@ if ! $unsigned; then
     xcrun stapler staple "$dmg" >&2
     xcrun stapler validate "$dmg" >&2
     spctl --assess --type open --context context:primary-signature --verbose "$dmg" >&2
+
+    # After stapling, which changes the image and so its signature. The notes share the image's name, which is how
+    # generate_appcast finds them.
+    feed=$stage/feed
+    mkdir "$feed"
+    cp "$dmg" "$notes" "$feed/"
+    "$sparkle/generate_appcast" --account peeping-tom --embed-release-notes --maximum-deltas 0 \
+        --download-url-prefix "https://github.com/flaviaouyang/peeping-tom/releases/download/v$version/" "$feed" >&2
+    if ! grep -q 'sparkle:edSignature=' "$feed/appcast.xml"; then
+        echo "generate_appcast did not sign the update." >&2
+        exit 1
+    fi
+    cp "$feed/appcast.xml" build/
 fi
 
 (cd build && shasum -a 256 "${dmg#build/}" >"${dmg#build/}.sha256")
