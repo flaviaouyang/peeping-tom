@@ -52,12 +52,13 @@ else
     key=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' Resources/Info.plist 2>/dev/null || true)
     if [ -z "$key" ] || [ "$("$sparkle/generate_keys" --account peeping-tom -p)" != "$key" ]; then
         echo "The keychain's Sparkle key for the account peeping-tom is missing, or isn't the one in" >&2
-        echo "Resources/Info.plist (SUPublicEDKey). Installed copies accept only updates signed with that one." >&2
+        echo "Resources/Info.plist (SUPublicEDKey). Installed copies read only a feed signed with that one." >&2
         exit 1
     fi
 fi
 # A failed run must not leave a new image beside an older checksum or feed.
-rm -f "$dmg" "$dmg.sha256" build/appcast.xml
+rm -f "$dmg" "$dmg.sha256"
+$unsigned || rm -f build/appcast.xml
 
 ./scripts/bundle.sh --universal >&2
 stage=$(mktemp -d)
@@ -89,8 +90,8 @@ if ! $unsigned; then
     cp "$dmg" "$notes" "$feed/"
     "$sparkle/generate_appcast" --account peeping-tom --embed-release-notes --maximum-deltas 0 \
         --download-url-prefix "https://github.com/flaviaouyang/peeping-tom/releases/download/v$version/" "$feed" >&2
-    if ! grep -q 'sparkle:edSignature=' "$feed/appcast.xml"; then
-        echo "generate_appcast did not sign the update." >&2
+    if ! grep -q 'sparkle:edSignature=' "$feed/appcast.xml" || ! grep -q 'sparkle-signatures:' "$feed/appcast.xml"; then
+        echo "generate_appcast did not sign the update and its feed." >&2
         exit 1
     fi
     cp "$feed/appcast.xml" build/

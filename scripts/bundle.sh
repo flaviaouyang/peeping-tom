@@ -16,7 +16,7 @@ app=build/PeepingTom.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 # shellcheck disable=SC2086
-products=$(swift build -c release $archs --show-bin-path)
+products=$(swift build --disable-keychain -c release $archs --show-bin-path)
 cp "$products/PeepingTom" "$app/Contents/MacOS/"
 if [ -n "$archs" ]; then
     # lipo checks one architecture per call when given a single file.

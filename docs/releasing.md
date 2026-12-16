@@ -18,7 +18,7 @@ A release is a signed and notarized disk image on GitHub Releases, with its SHA-
    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account peeping-tom -f <key file>
    ```
 
-   Keep a backup outside this Mac: the same command with `-x <key file>` in place of `-f <key file>` writes one. Never commit the file. Installed copies accept only updates signed with this key.
+   Keep a backup outside this Mac: the same command with `-x <key file>` in place of `-f <key file>` writes one. Never commit the file. Installed copies read only a feed signed with this key, so never edit `appcast.xml` by hand. If the key is lost, a release signed with a new key and the same Developer ID certificate still reaches them, but each copy accepts it only 20 days after it first refuses the feed.
 
 ## Each release
 
