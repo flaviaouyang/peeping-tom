@@ -18,7 +18,7 @@ A release is a signed and notarized disk image on GitHub Releases, with its SHA-
    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account peeping-tom -f <key file>
    ```
 
-   Keep a backup outside this Mac: the same command with `-x <key file>` in place of `-f <key file>` writes one. Never commit the file. Installed copies read only a feed signed with this key, so never edit `appcast.xml` by hand. If the key is lost, a release signed with a new key and the same Developer ID certificate still reaches them, but each copy accepts it only 20 days after it first refuses the feed.
+   Keep a backup outside this Mac: the same command with `-x <key file>` in place of `-f <key file>` writes one. Never commit the file. Installed copies read only a feed signed with this key, so never edit `appcast.xml` by hand. If the key is lost, a release signed with a new key and the same Developer ID certificate still reaches them, but each copy accepts it only 20 days after it first refuses the feed, which happens when its user clicks Check for updates.
 
 ## Each release
 
@@ -34,6 +34,6 @@ A release is a signed and notarized disk image on GitHub Releases, with its SHA-
    ```
 
 6. On another Mac, download the image from the release page, drag the app to Applications and open it. macOS should only ask whether to open an app downloaded from the internet, with no warning about an unidentified developer or malware.
-7. On a Mac with the previous version, click Check for updates in Settings and install the new one. This starts with the release after 1.4.0: earlier versions open the releases page instead.
+7. On a Mac with the previous version, click Check for updates in Settings and install the new one. This starts with the release after 1.4.0: versions before 1.4.0 open the releases page instead.
 
 `./scripts/release.sh --unsigned` packages the ad-hoc signed app in an unsigned image, `PeepingTom-<version>-unsigned.dmg`, without the certificate or notarization, to test the packaging. Never publish it: Gatekeeper blocks it on other Macs.
