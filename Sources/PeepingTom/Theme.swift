@@ -33,10 +33,6 @@ enum Theme {
     static let inkMuted = color(\.inkMuted)
     /// Hairlines between rows.
     static let line = color(\.line)
-    /// The next job's row.
-    static let accent = color(\.accent)
-    /// Text on the accent.
-    static let accentInk = color(\.accentInk)
     /// A selected row or control.
     static let selected = color(\.selected)
     /// Text on the selected colour.

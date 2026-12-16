@@ -63,7 +63,7 @@ public struct Palette: Hashable, Sendable {
     public let inkMuted: UInt32
     /// Hairlines between rows.
     public let line: UInt32
-    /// The next job's row.
+    /// The colour that stands for the palette in its strip on the Appearance page.
     public let accent: UInt32
     /// Text on the accent.
     public let accentInk: UInt32

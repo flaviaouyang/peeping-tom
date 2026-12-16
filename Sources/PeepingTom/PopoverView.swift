@@ -146,7 +146,7 @@ struct ScheduleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(JobSection.allCases, id: \.self) { section in
-                    let sectionRows = entries(section, in: groups, marksNext: true)
+                    let sectionRows = entries(section, in: groups)
                     if !sectionRows.isEmpty {
                         VStack(alignment: .leading, spacing: 4) {
                             SectionHeading(model: model, section: section, count: sectionRows.count)
@@ -217,27 +217,27 @@ struct ScheduleView: View {
             .padding(.bottom, 2)
     }
 
-    /// A row's job with its words: when, the line of detail, and whether it is the next job to run.
-    private typealias RowEntry = (job: Job, when: String, detail: String, isNext: Bool)
+    /// A row's job with its words: when, and the line of detail.
+    private typealias RowEntry = (job: Job, when: String, detail: String)
 
     /// The rows of one section of some groups, with the words that section gives them.
-    private func entries(_ section: JobSection, in groups: JobGroups, marksNext: Bool) -> [RowEntry] {
-        func upcoming(_ items: [UpcomingJob], marksFirst: Bool) -> [RowEntry] {
-            items.enumerated().map { index, item in
+    private func entries(_ section: JobSection, in groups: JobGroups) -> [RowEntry] {
+        func upcoming(_ items: [UpcomingJob]) -> [RowEntry] {
+            items.map { item in
                 let labels = TimeText.row(item.date, now: model.now, calendar: model.calendar, style: model.clock)
-                return (item.job, labels.when, item.job.rowDetail(due: labels.relative), marksFirst && index == 0)
+                return (item.job, labels.when, item.job.rowDetail(due: labels.relative))
             }
         }
         func untimed(_ jobs: [Job], showsTrigger: Bool = false, when: (Job) -> String) -> [RowEntry] {
             jobs.map { job in
                 let detail =
                     showsTrigger ? job.startSummary(model.clock).midSentence : job.rowDetail(clock: model.clock)
-                return (job, when(job), detail, false)
+                return (job, when(job), detail)
             }
         }
         return switch section {
-        case .nextUp: upcoming(groups.nextUp, marksFirst: marksNext)
-        case .later: upcoming(groups.later, marksFirst: false)
+        case .nextUp: upcoming(groups.nextUp)
+        case .later: upcoming(groups.later)
         case .interval: untimed(groups.interval) { TimeText.interval($0.intervalSeconds ?? 0) }
         case .alwaysOn: untimed(groups.alwaysOn) { _ in "on" }
         case .atLoad: untimed(groups.atLoad) { $0.source.isDaemon ? "boot" : "login" }
@@ -268,7 +268,7 @@ struct ScheduleView: View {
                             HiddenSectionRow(item: item) { model.putBack(item.section) }
                         }
                         let hiddenRows = JobSection.allCases.flatMap {
-                            entries($0, in: hidden.hiddenJobs, marksNext: false)
+                            entries($0, in: hidden.hiddenJobs)
                         }
                         if !hidden.hiddenSections.isEmpty, !hiddenRows.isEmpty { DottedRule() }
                         rows(hiddenRows, areHidden: true)
@@ -291,7 +291,7 @@ struct ScheduleView: View {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
                 if index > 0 { DottedRule() }
                 ScheduleRow(
-                    model: model, job: item.job, when: item.when, detail: item.detail, isNext: item.isNext,
+                    model: model, job: item.job, when: item.when, detail: item.detail,
                     isHidden: areHidden, spokenRow: $spokenRow
                 ) { frame in
                     layout.wrappedValue.rows[item.job.id] = frame
@@ -322,7 +322,6 @@ private struct ScheduleRow: View {
     let job: Job
     let when: String
     let detail: String
-    let isNext: Bool
     /// In the Hidden list, where the row is muted and always shows the eye that puts it back.
     let isHidden: Bool
     var spokenRow: AccessibilityFocusState<String?>.Binding
@@ -338,7 +337,7 @@ private struct ScheduleRow: View {
             model.selectedJob = job
         } label: {
             JobRow(
-                job: job, when: when, detail: detail, isNext: isNext, isPointed: isPointed, isFocused: isFocused,
+                job: job, when: when, detail: detail, isPointed: isPointed, isFocused: isFocused,
                 hasButtonSlot: isHidden || isPointed || isFocused, isHidden: isHidden)
         }
         .buttonStyle(.plain)
@@ -346,7 +345,7 @@ private struct ScheduleRow: View {
             GeometryReader { proxy in
                 if let slot {
                     ListEyeButton(putsBack: isHidden, action: change)
-                        .foregroundStyle(isNext ? Theme.accentInk : Theme.ink)
+                        .foregroundStyle(Theme.ink)
                         // The row offers the same as a named action; one stop for VoiceOver, not two.
                         .accessibilityHidden(true)
                         .position(x: proxy[slot].midX, y: proxy[slot].midY)
