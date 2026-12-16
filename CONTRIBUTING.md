@@ -21,7 +21,7 @@ With only the Command Line Tools:
 
 ## Rules
 
-- The app is read-only. It never creates, edits, loads, unloads, starts or stops a job. Revealing a file in Finder or opening a log is fine. The one write outside its preferences is its own login item, from the Open at login switch in Settings, off by default.
+- The app is read-only. It never creates, edits, loads, unloads, starts or stops a job. Revealing a file in Finder or opening a log is fine. It writes outside its preferences only when asked to: its own login item, from the Open at login switch in Settings (off by default), and an update to itself, from Check for updates. It connects to the internet only for that check.
 - Test fixtures, screenshots and examples use invented jobs (`com.example.*`). Don't commit real labels or paths from your Mac.
 - Schedule semantics follow the man pages (`man launchd.plist`, `man 5 crontab`). Dates are always Gregorian.
 - `launchctl print` output is undocumented, so parsers skip lines they don't recognize.
