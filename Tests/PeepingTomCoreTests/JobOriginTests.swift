@@ -134,14 +134,14 @@ import Testing
         #expect(JobOrigin.name(for: ["\(home.path)/Notes/sync.sh"], home: home) == nil)
     }
 
-    @Test func rowDetailPutsTheDueTimeFirst() {
+    @Test func rowNamesTheOriginOrWhatStartsTheJob() {
         let schedule = CalendarSchedule(minutes: [0], hours: [9])
         var job = Job(label: "com.example.report", source: .userAgent, triggers: [.calendar(schedule)])
-        #expect(job.rowDetail(due: "tomorrow") == "tomorrow")
-        #expect(job.rowDetail() == "every day at 09:00")
-        #expect(job.rowDetail(clock: .twelveHour) == "every day at 9:00AM")
+        #expect(job.originLine == nil)
+        #expect(job.untimedDetail() == "every day at 09:00")
+        #expect(job.untimedDetail(.twelveHour) == "every day at 9:00AM")
         job.origin = "photo-archive"
-        #expect(job.rowDetail(due: "tomorrow") == "tomorrow · from photo-archive")
-        #expect(job.rowDetail() == "from photo-archive")
+        #expect(job.originLine == "from photo-archive")
+        #expect(job.untimedDetail() == "from photo-archive")
     }
 }

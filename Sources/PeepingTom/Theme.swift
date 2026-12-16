@@ -92,16 +92,14 @@ enum Theme {
     /// Corner radius of the popover's panels.
     static let panelRadius: CGFloat = 12
 
-    /// Cormorant Garamond, for titles (semibold italic), section titles (medium italic) and job names
-    /// (medium upright).
+    /// Cormorant Garamond italic, for titles (semibold) and section titles (medium).
     ///
     /// - Parameters:
     ///   - size: Point size.
     ///   - weight: Medium or semibold.
-    ///   - italic: Whether to use the italic.
     /// - Returns: The matching face.
-    static func display(_ size: CGFloat, _ weight: DisplayWeight = .medium, italic: Bool = true) -> Font {
-        .custom("CormorantGaramond-\(weight.rawValue)\(italic ? "Italic" : "")", fixedSize: size)
+    static func display(_ size: CGFloat, _ weight: DisplayWeight = .medium) -> Font {
+        .custom("CormorantGaramond-\(weight.rawValue)Italic", fixedSize: size)
     }
 
     /// The weights of Cormorant Garamond the design uses.
@@ -110,7 +108,18 @@ enum Theme {
         case semibold = "SemiBold"
     }
 
-    /// IBM Plex Mono, for everything that is not a title.
+    /// The system font with digits of one width, for the schedule's rows: its letters are taller than the other
+    /// faces' at these sizes, so a list reads at a glance.
+    ///
+    /// - Parameters:
+    ///   - size: Point size.
+    ///   - weight: Regular unless given.
+    /// - Returns: The matching face.
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight).monospacedDigit()
+    }
+
+    /// IBM Plex Mono, for everything that is neither a title nor in the schedule's rows.
     ///
     /// - Parameters:
     ///   - size: Point size.
@@ -136,7 +145,7 @@ enum Theme {
 
     /// PostScript names of every face the theme uses.
     static let faceNames = [
-        "CormorantGaramond-SemiBoldItalic", "CormorantGaramond-MediumItalic", "CormorantGaramond-Medium",
+        "CormorantGaramond-SemiBoldItalic", "CormorantGaramond-MediumItalic",
         "IBMPlexMono-Regular", "IBMPlexMono-Italic", "IBMPlexMono-Medium",
         "IBMPlexMono-SemiBold",
     ]
