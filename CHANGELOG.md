@@ -2,6 +2,10 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.4.0 (unreleased)
+
+- You can update from inside the app. Click Check for updates in Settings, and Peeping Tom asks GitHub whether there is a newer version, shows what changed and, if you agree, installs it and reopens. That click is the only time the app connects to the internet.
+
 ## 1.3.0 (2026-12-16)
 
 - The schedule's rows use the macOS system font, in larger letters than before. How soon a job runs now has its own column on the right, with the job's state under it, so you can read straight down the list to see what runs when.
