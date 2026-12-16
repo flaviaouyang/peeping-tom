@@ -152,6 +152,9 @@ final class AppModel {
     private(set) var opensAtLogin: Bool?
     /// Closes the popover; set by the app delegate.
     var closePopover: () -> Void = {}
+    /// Looks for a new version and installs it, or nil where the app can't replace itself: unbundled, or run from
+    /// the disk image.
+    var updateInApp: (() -> Void)?
     /// Gives the popover the light or dark appearance, or the system's; set by the app delegate.
     var applyAppearanceMode: (AppearanceMode) -> Void = { _ in }
 

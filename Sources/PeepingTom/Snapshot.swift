@@ -28,6 +28,7 @@ enum Snapshot {
         let model = AppModel(loader: { [] }, defaults: defaults, clock: .twentyFourHour)
         // A stand-in login item, so Settings shows its switch without touching the system's.
         model.loginItem = LoginItem(isEnabled: { false }, setEnabled: { _ in })
+        model.updateInApp = {}
         // The demo logs aren't on this Mac; show them as there, as the approved frames do.
         model.readableLogs = DemoJobs.logs
         model.show(DemoJobs.all, at: now)

@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = AppModel()
+    private let updater = Updater()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
     private var lastClosed = Date.distantPast
@@ -24,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.closePopover = { [weak self] in self?.popover.performClose(nil) }
         if LoginItem.isAvailable(identifier: Bundle.main.bundleIdentifier, path: Bundle.main.bundlePath) {
             model.loginItem = .system
+            model.updateInApp = { [updater] in updater.check() }
         }
         // Only the popover takes the appearance: the status item keeps following the menu bar.
         model.applyAppearanceMode = { [weak self] _ in self?.applyAppearance() }
