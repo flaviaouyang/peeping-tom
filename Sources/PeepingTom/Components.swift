@@ -106,8 +106,6 @@ struct DottedRule: View {
 /// A job's live state as shape, word and colour together: running, exit N, off or not loaded.
 struct StateTag: View {
     let job: Job
-    /// Drawn on the next job's solid fill, where the state colours don't read; the shape and word still tell it.
-    var isOnFill = false
 
     var body: some View {
         if let state {
@@ -116,7 +114,7 @@ struct StateTag: View {
                 Text(state.word)
             }
             .font(Theme.mono(10))
-            .foregroundStyle(isOnFill ? Theme.accentInk : state.color)
+            .foregroundStyle(state.color)
             .fixedSize()
         }
     }
@@ -145,14 +143,12 @@ struct StateTag: View {
 
 /// One job in a list: when, its name, a line of detail, and its live state.
 ///
-/// The next job keeps its solid fill whatever happens. Under the pointer the name is underlined and an ordinary
-/// row takes a light ink tint; picked with the arrow keys a small marker shows in the gutter and an ordinary row
-/// takes a stronger tint. No outline, so a picked row never looks like the next job's.
+/// Under the pointer the name is underlined and the row takes a light ink tint; picked with the arrow keys a small
+/// marker shows in the gutter and the row takes a stronger tint.
 struct JobRow: View {
     let job: Job
     let when: String
     let detail: String
-    var isNext = false
     /// Under the pointer.
     var isPointed = false
     /// Picked with the arrow keys.
@@ -174,20 +170,20 @@ struct JobRow: View {
                         // An underline 3 pt below the baseline, clear of descenders, as in the design.
                         if isPointed { Rectangle().frame(height: 1).offset(y: 4) }
                     }
-                Text(detail).font(Theme.mono(11)).foregroundStyle(isNext ? Theme.accentInk : Theme.inkMuted)
+                Text(detail).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
             }
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)
             if hasButtonSlot, !isHidden { buttonSlot }
-            StateTag(job: job, isOnFill: isNext)
+            StateTag(job: job)
             if hasButtonSlot, isHidden { buttonSlot }
         }
-        .foregroundStyle(isNext ? Theme.accentInk : isHidden ? Theme.inkMuted : Theme.ink)
+        .foregroundStyle(isHidden ? Theme.inkMuted : Theme.ink)
         .padding(6)
         .background {
             RoundedRectangle(cornerRadius: Theme.controlRadius)
-                .fill(isNext ? Theme.accent : Theme.ink.opacity(tint))
+                .fill(Theme.ink.opacity(tint))
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: tint)
         }
         .overlay(alignment: .leading) {
@@ -201,10 +197,9 @@ struct JobRow: View {
         Color.clear.frame(width: 22, height: 16).anchorPreference(key: RowButtonSlot.self, value: .bounds) { $0 }
     }
 
-    /// Ink over the ground for an ordinary row: 12% when picked with the keys, 6% under the pointer.
+    /// Ink over the ground: 12% when picked with the keys, 6% under the pointer.
     private var tint: Double {
-        if isNext { return 0 }
-        return isFocused ? 0.12 : isPointed ? 0.06 : 0
+        isFocused ? 0.12 : isPointed ? 0.06 : 0
     }
 
     /// A small ink triangle pointing at the row picked with the arrow keys.
