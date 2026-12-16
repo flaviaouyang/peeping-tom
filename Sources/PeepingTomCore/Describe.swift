@@ -323,16 +323,15 @@ extension Job {
         return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
     }
 
-    /// The line under the job's name in a list: "tomorrow · from photo-archive". When it is due comes first, so
-    /// cutting off a long line never hides it. A job with neither a due time nor a known origin says what
-    /// starts it.
+    /// Where the job comes from, for the line under its name in a list: "from photo-archive"; `nil` when its origin
+    /// isn't known.
+    public var originLine: String? { origin.map { "from \($0)" } }
+
+    /// The line under the name of a job without a next run: its origin or, when that isn't known, what starts it.
     ///
-    /// - Parameters:
-    ///   - due: When it runs next, such as "tomorrow"; `nil` for a job without a next run.
-    ///   - clock: How times read; 24-hour unless given.
+    /// - Parameter clock: How times read; 24-hour unless given.
     /// - Returns: The line.
-    public func rowDetail(due: String? = nil, clock: ClockStyle = .twentyFourHour) -> String {
-        let parts = [due, origin.map { "from \($0)" }].compactMap { $0 }
-        return parts.isEmpty ? startSummary(clock).midSentence : parts.joined(separator: " · ")
+    public func untimedDetail(_ clock: ClockStyle = .twentyFourHour) -> String {
+        originLine ?? startSummary(clock).midSentence
     }
 }

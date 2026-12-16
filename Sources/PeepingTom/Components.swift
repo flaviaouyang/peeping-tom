@@ -55,7 +55,7 @@ struct SectionCount: View {
     let count: Int
 
     var body: some View {
-        Text("\(count)").font(Theme.mono(10)).foregroundStyle(Theme.inkMuted)
+        Text("\(count)").font(Theme.text(12)).foregroundStyle(Theme.inkMuted)
             .accessibilityLabel(count == 1 ? "1 job" : "\(count) jobs")
     }
 }
@@ -113,7 +113,7 @@ struct StateTag: View {
                 shape(state.kind)
                 Text(state.word)
             }
-            .font(Theme.mono(10))
+            .font(Theme.text(12))
             .foregroundStyle(state.color)
             .fixedSize()
         }
@@ -141,14 +141,18 @@ struct StateTag: View {
     }
 }
 
-/// One job in a list: when, its name, a line of detail, and its live state.
+/// One job in a list: when, its name with how soon it runs at the right, then a line of detail with its live state
+/// at the right, so each kind of fact can be read straight down the list.
 ///
 /// Under the pointer the name is underlined and the row takes a light ink tint; picked with the arrow keys a small
 /// marker shows in the gutter and the row takes a stronger tint.
 struct JobRow: View {
     let job: Job
     let when: String
-    let detail: String
+    /// How soon it runs, such as "in 8 min"; `nil` for a job without a next run.
+    let due: String?
+    /// The line under the name; `nil` leaves it blank, so every row is as tall.
+    let detail: String?
     /// Under the pointer.
     var isPointed = false
     /// Picked with the arrow keys.
@@ -159,24 +163,32 @@ struct JobRow: View {
     /// A hidden job: its words are muted, and the room for its eye, which puts it back, is at the row's edge,
     /// where the eyes of the Hidden list line up.
     var isHidden = false
+    /// Width of the time column: room for "12:30PM".
+    static let timeWidth: CGFloat = 58
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(when).font(Theme.mono(11)).frame(width: 52, alignment: .leading)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(job.displayName).font(Theme.display(14, italic: false))
-                    .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
-                        // An underline 3 pt below the baseline, clear of descenders, as in the design.
-                        if isPointed { Rectangle().frame(height: 1).offset(y: 4) }
-                    }
-                Text(detail).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+            Text(when).font(Theme.text(13)).frame(width: Self.timeWidth, alignment: .leading)
+            VStack(spacing: 2) {
+                HStack(spacing: 8) {
+                    Text(job.displayName).font(Theme.text(13, .medium))
+                        .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                            // An underline 3 pt below the baseline, clear of descenders, as in the design.
+                            if isPointed { Rectangle().frame(height: 1).offset(y: 4) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let due { Text(due).font(Theme.text(13)).fixedSize() }
+                }
+                HStack(spacing: 8) {
+                    Text(detail ?? " ").font(Theme.text(12)).foregroundStyle(Theme.inkMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if hasButtonSlot, !isHidden { buttonSlot }
+                    StateTag(job: job)
+                }
             }
             .lineLimit(1)
             .truncationMode(.tail)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if hasButtonSlot, !isHidden { buttonSlot }
-            StateTag(job: job)
             if hasButtonSlot, isHidden { buttonSlot }
         }
         .foregroundStyle(isHidden ? Theme.inkMuted : Theme.ink)
@@ -193,8 +205,9 @@ struct JobRow: View {
     }
 
     private var buttonSlot: some View {
-        // As wide as the eye's 22-point target, so a click on the tag beside it never lands on the eye.
-        Color.clear.frame(width: 22, height: 16).anchorPreference(key: RowButtonSlot.self, value: .bounds) { $0 }
+        // As wide as the eye's 22-point target, so a click on the tag beside it never lands on the eye, and no
+        // taller than the line it sits in, so the row keeps its height when the eye appears.
+        Color.clear.frame(width: 22, height: 14).anchorPreference(key: RowButtonSlot.self, value: .bounds) { $0 }
     }
 
     /// Ink over the ground: 12% when picked with the keys, 6% under the pointer.

@@ -212,27 +212,26 @@ struct ScheduleView: View {
 
     private static var offNote: some View {
         Text("These won\u{2019}t run: each is disabled, or installed but not loaded by launchd.")
-            .font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+            .font(Theme.text(12)).foregroundStyle(Theme.inkMuted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.bottom, 2)
     }
 
-    /// A row's job with its words: when, and the line of detail.
-    private typealias RowEntry = (job: Job, when: String, detail: String)
+    /// A row's job with its words: when, how soon if it has a next run, and the line of detail.
+    private typealias RowEntry = (job: Job, when: String, due: String?, detail: String?)
 
     /// The rows of one section of some groups, with the words that section gives them.
     private func entries(_ section: JobSection, in groups: JobGroups) -> [RowEntry] {
         func upcoming(_ items: [UpcomingJob]) -> [RowEntry] {
             items.map { item in
                 let labels = TimeText.row(item.date, now: model.now, calendar: model.calendar, style: model.clock)
-                return (item.job, labels.when, item.job.rowDetail(due: labels.relative))
+                return (item.job, labels.when, labels.relative, item.job.originLine)
             }
         }
         func untimed(_ jobs: [Job], showsTrigger: Bool = false, when: (Job) -> String) -> [RowEntry] {
             jobs.map { job in
-                let detail =
-                    showsTrigger ? job.startSummary(model.clock).midSentence : job.rowDetail(clock: model.clock)
-                return (job, when(job), detail)
+                let detail = showsTrigger ? job.startSummary(model.clock).midSentence : job.untimedDetail(model.clock)
+                return (job, when(job), nil, detail)
             }
         }
         return switch section {
@@ -291,7 +290,7 @@ struct ScheduleView: View {
             ForEach(Array(items.enumerated()), id: \.element.job.id) { index, item in
                 if index > 0 { DottedRule() }
                 ScheduleRow(
-                    model: model, job: item.job, when: item.when, detail: item.detail,
+                    model: model, job: item.job, when: item.when, due: item.due, detail: item.detail,
                     isHidden: areHidden, spokenRow: $spokenRow
                 ) { frame in
                     layout.wrappedValue.rows[item.job.id] = frame
@@ -321,7 +320,8 @@ private struct ScheduleRow: View {
     let model: AppModel
     let job: Job
     let when: String
-    let detail: String
+    let due: String?
+    let detail: String?
     /// In the Hidden list, where the row is muted and always shows the eye that puts it back.
     let isHidden: Bool
     var spokenRow: AccessibilityFocusState<String?>.Binding
@@ -337,7 +337,7 @@ private struct ScheduleRow: View {
             model.selectedJob = job
         } label: {
             JobRow(
-                job: job, when: when, detail: detail, isPointed: isPointed, isFocused: isFocused,
+                job: job, when: when, due: due, detail: detail, isPointed: isPointed, isFocused: isFocused,
                 hasButtonSlot: isHidden || isPointed || isFocused, isHidden: isHidden)
         }
         .buttonStyle(.plain)
@@ -425,7 +425,7 @@ private struct HiddenSummary: View {
     var body: some View {
         Button(action: action) {
             HStack {
-                Text(text).font(Theme.mono(11)).foregroundStyle(Theme.inkMuted)
+                Text(text).font(Theme.text(12)).foregroundStyle(Theme.inkMuted)
                 Spacer()
                 HiddenToggle(title: "Show hidden", isOpen: false)
             }
@@ -455,10 +455,10 @@ private struct HiddenSectionRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Section").font(Theme.mono(11)).frame(width: 52, alignment: .leading)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.section.title).font(Theme.display(14, italic: false))
-                Text(item.jobCount == 1 ? "1 job" : "\(item.jobCount) jobs").font(Theme.mono(11))
+            Text("Section").font(Theme.text(13)).frame(width: JobRow.timeWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.section.title).font(Theme.text(13, .medium))
+                Text(item.jobCount == 1 ? "1 job" : "\(item.jobCount) jobs").font(Theme.text(12))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ListEyeButton(putsBack: true, action: putBack).foregroundStyle(Theme.ink).frame(width: 22, height: 16)
