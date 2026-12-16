@@ -8,8 +8,9 @@ struct LoginItem {
     /// Turns opening at login on or off.
     var setEnabled: (Bool) throws -> Void
 
-    /// Whether an app at this path can have a login item and update itself: it runs as a bundle (not unbundled, as `swift run` does)
-    /// and from where it was installed, not from the disk image or a copy macOS moved aside on first launch.
+    /// Whether an app at this path can have a login item and update itself: it runs as a bundle (not unbundled, as
+    /// `swift run` does) and from where it was installed, not from the disk image or a copy macOS moved aside on
+    /// first launch.
     ///
     /// - Parameters:
     ///   - identifier: The app's bundle identifier, nil when it runs unbundled.
