@@ -327,6 +327,22 @@ private struct ScheduleRow: View {
     var spokenRow: AccessibilityFocusState<String?>.Binding
     /// Called with the row's frame in ``content`` whenever it changes.
     let onFrame: (CGRect) -> Void
+    /// Whether the pointer has rested on the row, which then shows its eye.
+    private let isRested = State(initialValue: false)
+
+    init(
+        model: AppModel, job: Job, when: String, due: String?, detail: String?, isHidden: Bool,
+        spokenRow: AccessibilityFocusState<String?>.Binding, onFrame: @escaping (CGRect) -> Void
+    ) {
+        self.model = model
+        self.job = job
+        self.when = when
+        self.due = due
+        self.detail = detail
+        self.isHidden = isHidden
+        self.spokenRow = spokenRow
+        self.onFrame = onFrame
+    }
 
     var body: some View {
         let id = job.id
@@ -338,20 +354,20 @@ private struct ScheduleRow: View {
         } label: {
             JobRow(
                 job: job, when: when, due: due, detail: detail, isPointed: isPointed, isFocused: isFocused,
-                hasButtonSlot: isHidden || isPointed || isFocused, isHidden: isHidden)
+                hasButtonSlot: isHidden || isFocused || (isPointed && isRested.wrappedValue), isHidden: isHidden)
         }
         .buttonStyle(.plain)
         .overlayPreferenceValue(RowButtonSlot.self) { slot in
             GeometryReader { proxy in
                 if let slot {
                     ListEyeButton(putsBack: isHidden, action: change)
-                        .foregroundStyle(Theme.ink)
                         // The row offers the same as a named action; one stop for VoiceOver, not two.
                         .accessibilityHidden(true)
                         .position(x: proxy[slot].midX, y: proxy[slot].midY)
                 }
             }
         }
+        .onRest(isPointed: isPointed, isRested: isRested.projectedValue)
         .onContinuousHover { phase in
             if case .active = phase {
                 model.pointer(over: id, isInside: true)
@@ -371,22 +387,32 @@ private struct ScheduleRow: View {
     }
 }
 
-/// A section's heading with its count and, under the pointer, the eye that hides the section. It reads the
+/// A section's heading with its count and, once the pointer rests on it, the eye that hides the section. It reads the
 /// pointer's section itself, so a hover redraws the headings and not the whole schedule.
 private struct SectionHeading: View {
     let model: AppModel
     let section: JobSection
     let count: Int
+    /// Whether the pointer has rested on the heading, which then shows its eye.
+    private let isRested = State(initialValue: false)
+
+    init(model: AppModel, section: JobSection, count: Int) {
+        self.model = model
+        self.section = section
+        self.count = count
+    }
 
     var body: some View {
+        let isPointed = model.pointedSection == section
         SectionTitle(title: section.title) {
-            if model.pointedSection == section {
+            if isPointed, isRested.wrappedValue {
                 ListEyeButton(putsBack: false) { model.hide(section) }
                     .frame(height: 12)
             }
             SectionCount(count: count)
         }
         .contentShape(.rect)
+        .onRest(isPointed: isPointed, isRested: isRested.projectedValue)
         .onHover { isInside in
             if isInside {
                 model.pointedSection = section
@@ -461,7 +487,7 @@ private struct HiddenSectionRow: View {
                 Text(item.jobCount == 1 ? "1 job" : "\(item.jobCount) jobs").font(Theme.text(12))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            ListEyeButton(putsBack: true, action: putBack).foregroundStyle(Theme.ink).frame(width: 22, height: 16)
+            ListEyeButton(putsBack: true, action: putBack).frame(width: 22, height: 16)
         }
         .foregroundStyle(Theme.inkMuted)
         .padding(6)

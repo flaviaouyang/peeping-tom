@@ -62,19 +62,49 @@ struct SectionCount: View {
 
 /// The eye that hides a job or section from the list, or the open eye that puts it back: the glyph alone, with a
 /// tip once the pointer rests on it.
+///
+/// The one that hides is small and muted, with its right edge in line with the text around it, until the pointer is
+/// on it.
 struct ListEyeButton: View {
     /// Whether the button puts something back instead of hiding it.
     let putsBack: Bool
     let action: () -> Void
+    private let isHovered = State(initialValue: false)
+
+    init(putsBack: Bool, action: @escaping () -> Void) {
+        self.putsBack = putsBack
+        self.action = action
+    }
 
     var body: some View {
         let tip = putsBack ? "Put back in the list" : "Hide from the list"
         Button(action: action) {
-            (putsBack ? DialIcon.putBack : DialIcon.hide).view.frame(width: 22, height: 22).contentShape(.rect)
+            (putsBack ? DialIcon.putBack : DialIcon.hide).view
+                .scaleEffect(putsBack ? 1 : 0.8, anchor: .trailing)
+                .foregroundStyle(putsBack || isHovered.wrappedValue ? Theme.ink : Theme.inkMuted)
+                .frame(width: 22, height: 22, alignment: putsBack ? .center : .trailing)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .onHover { isHovered.wrappedValue = $0 }
         .help(tip)
         .accessibilityLabel(tip)
+    }
+}
+
+extension View {
+    /// Reports when the pointer has rested on something for a moment, so moving across a list doesn't flash a
+    /// button on everything it crosses.
+    ///
+    /// - Parameters:
+    ///   - isPointed: Whether the pointer is on it.
+    ///   - isRested: Set once the pointer has stayed 0.3 seconds, and cleared when it leaves.
+    func onRest(isPointed: Bool, isRested: Binding<Bool>) -> some View {
+        task(id: isPointed) {
+            isRested.wrappedValue = false
+            guard isPointed, (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            isRested.wrappedValue = true
+        }
     }
 }
 
