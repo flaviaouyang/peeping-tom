@@ -58,7 +58,8 @@ final class AppModel {
     }
     /// The job or section just hidden, which the footer names with a way to undo; snapshots set it directly.
     var lastHidden: HiddenChange?
-    /// The section heading under the pointer, which then shows its hide button; snapshots set it directly.
+    /// The section heading under the pointer, which shows its hide button once the pointer rests; snapshots set it
+    /// directly.
     var pointedSection: JobSection?
     /// How times read; follows the Mac's 12- or 24-hour setting, read again each time the popover opens.
     private(set) var clock: ClockStyle
