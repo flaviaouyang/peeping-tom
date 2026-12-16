@@ -12,7 +12,7 @@ swift format lint --strict -r Sources Tests Package.swift
 # macro plugin unless its folder is passed explicitly.
 plugins=/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 if [ -d "$plugins" ]; then
-    swift test -Xswiftc -plugin-path -Xswiftc "$plugins"
+    swift test --disable-keychain -Xswiftc -plugin-path -Xswiftc "$plugins"
 else
-    swift test
+    swift test --disable-keychain
 fi

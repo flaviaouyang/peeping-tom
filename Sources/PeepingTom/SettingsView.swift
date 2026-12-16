@@ -46,7 +46,7 @@ extension View {
 }
 
 /// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh; Quit;
-/// then opening at login (when the app runs installed) and the version with a link to check for updates, last so
+/// then opening at login (when the app runs installed) and the version with the check for updates, last so
 /// Quit stays in view at the initial size.
 struct SettingsView: View {
     @Bindable var model: AppModel
@@ -126,11 +126,19 @@ struct SettingsView: View {
                         }
                     }
                     lineButton("Check for updates") {
-                        NSWorkspace.shared.open(Self.releasesPage)
+                        guard let updateInApp = model.updateInApp else {
+                            NSWorkspace.shared.open(Self.releasesPage)
+                            return
+                        }
+                        // The popover would otherwise cover the update's window.
+                        model.closePopover()
+                        updateInApp()
                     } trailing: {
                         if let version = Self.version { Text(version).foregroundStyle(Theme.inkMuted) }
                     }
-                    .help("Opens the releases page in your browser")
+                    .help(
+                        model.updateInApp == nil
+                            ? "Opens the releases page in your browser" : "Asks GitHub whether there is a new version")
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
@@ -141,7 +149,7 @@ struct SettingsView: View {
         .font(Theme.mono(14))
     }
 
-    /// Where new versions are published. The app makes no network connection of its own: the browser opens the page.
+    /// Where new versions are published, for a copy of the app that can't update itself.
     private static let releasesPage = URL(string: "https://github.com/flaviaouyang/peeping-tom/releases/latest")!
 
     /// The app's version from its bundle, or nil when it runs unbundled, as `swift run` does.
