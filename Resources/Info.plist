@@ -26,6 +26,8 @@
 	<true/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/flaviaouyang/peeping-tom/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>I3MnmzLRiCRwtm20L6iJV23nHz56CAWFwZrNIxPjhLk=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUAllowsAutomaticUpdates</key>
