@@ -118,6 +118,18 @@ struct RowButtonSlot: PreferenceKey {
     }
 }
 
+extension View {
+    /// Fades a scrolled page out over its last 8 points, as on the schedule.
+    func bottomFade() -> some View {
+        mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 8)
+            }
+        }
+    }
+}
+
 /// A one-point dotted rule in the line colour, between rows.
 struct DottedRule: View {
     var color = Theme.line

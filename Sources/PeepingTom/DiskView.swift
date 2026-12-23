@@ -51,25 +51,8 @@ struct DiskView: View {
     }
 }
 
-/// The Usage page's place until Usage is built.
-struct UsageView: View {
-    let model: AppModel
-    var sceneMoment: SceneMoment?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            PopoverHeader(model: model)
-            PartOff(
-                model: model, sceneMoment: sceneMoment, title: "Usage is off",
-                detail: "This version can\u{2019}t show it yet."
-            ) { EmptyView() }
-            PopoverFooter(isLoading: false, trailing: "")
-        }
-    }
-}
-
 /// A part that is off: the reading room, what the part would show, and a button to turn it on.
-private struct PartOff<Action: View>: View {
+struct PartOff<Action: View>: View {
     let model: AppModel
     var sceneMoment: SceneMoment?
     let title: String
@@ -103,9 +86,6 @@ private struct DiskDay: View {
     let summary: DiskSummary
     let calendar: Calendar
     let clock: ClockStyle
-
-    /// Height of the fade over the bottom of the page, as on the schedule.
-    private static let fade: CGFloat = 8
 
     var body: some View {
         ScrollView {
@@ -148,12 +128,7 @@ private struct DiskDay: View {
             .pageColumn()
         }
         .scrollIndicators(.never)
-        .mask {
-            VStack(spacing: 0) {
-                Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
-            }
-        }
+        .bottomFade()
     }
 
     /// The programs that wrote the most, then what no program accounts for.

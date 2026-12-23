@@ -11,6 +11,8 @@ struct PopoverView: View {
     var sceneMoment: SceneMoment?
     /// Opens Settings scrolled to its end, for snapshots.
     var showsSettingsEnd = false
+    /// Opens the Usage page with the lists of limit resets open, for snapshots.
+    var showsResets = false
 
     var body: some View {
         Group {
@@ -20,7 +22,7 @@ struct PopoverView: View {
                 switch model.screen {
                 case .schedule: ScheduleView(model: model, sceneMoment: sceneMoment)
                 case .disk: DiskView(model: model, sceneMoment: sceneMoment)
-                case .usage: UsageView(model: model, sceneMoment: sceneMoment)
+                case .usage: UsageView(model: model, sceneMoment: sceneMoment, showsResets: showsResets)
                 case .settings:
                     SettingsView(model: model, sceneMoment: sceneMoment, showsEnd: showsSettingsEnd)
                 case .shortcuts: ShortcutsView(model: model)
