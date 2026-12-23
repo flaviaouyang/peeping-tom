@@ -19,6 +19,14 @@ private struct StubCauses: DiskCauseFinding {
     }
 }
 
+/// Finds a cause, but cancels the judgement that asked for it.
+private struct CancellingCauses: DiskCauseFinding {
+    func cause(of program: String, since: Date) async throws -> DiskCause? {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return DiskCause(reason: "It updated", size: 9 * gigabyte)
+    }
+}
+
 /// A history read every five minutes.
 private struct Recording {
     var history = DiskHistory()
@@ -171,8 +179,25 @@ private struct Recording {
         try store.save(recording.history)
         let now = recording.now
         let recorder = DiskRecorder(store: store, causes: StubCauses(), now: { now })
-        #expect(await recorder.judge().alerts.count == 1)
+        #expect(try await recorder.judge().alerts.count == 1)
         let relaunched = DiskRecorder(store: store, causes: StubCauses(), now: { now })
-        #expect(await relaunched.judge().alerts.isEmpty)
+        #expect(try await relaunched.judge().alerts.isEmpty)
+    }
+
+    @Test func aCancelledJudgementRecordsAndSavesNothing() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = DiskHistoryStore(directory: folder)
+        var recording = Recording()
+        recording.read(program: 6 * gigabyte)
+        try store.save(recording.history)
+        let now = recording.now
+        let recorder = DiskRecorder(store: store, causes: CancellingCauses(), now: { now })
+        let judging = Task { try await recorder.judge() }
+        await #expect(throws: CancellationError.self) { try await judging.value }
+        #expect(await recorder.history == recording.history)
+        #expect(store.load() == recording.history)
+        let later = DiskRecorder(store: store, causes: StubCauses(), now: { now })
+        #expect(try await later.judge().alerts.count == 1)
     }
 }

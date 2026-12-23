@@ -248,7 +248,7 @@ private final class HeldCauses: DiskCauseFinding {
         monitor.setOn(false)
     }
 
-    @Test func turningDiskOffDuringACheckSendsNothing() async throws {
+    @Test func turningDiskOffDuringACheckSavesAndSendsNothing() async throws {
         defer { removeFolder() }
         let notifier = FakeNotifier()
         let causes = HeldCauses()
@@ -261,9 +261,18 @@ private final class HeldCauses: DiskCauseFinding {
         monitor.refresh()
         try await wait { causes.isAsked }
         monitor.setOn(false)
+        let store = DiskHistoryStore(directory: folder)
+        let saved = store.load()
         causes.release()
         try await Task.sleep(for: .milliseconds(100))
         #expect(notifier.posted.isEmpty)
+        #expect(store.load() == saved)
+        // The alert nobody saw is given once Disk is on again.
+        causes.release()
+        monitor.setOn(true)
+        try await wait { monitor.checkedAt != nil }
+        #expect(notifier.posted.count == 1)
+        monitor.setOn(false)
     }
 
     @Test func aClickedNotificationOpensTheDiskPage() {
