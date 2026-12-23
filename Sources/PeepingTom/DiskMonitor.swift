@@ -151,12 +151,14 @@ final class DiskMonitor {
         } catch let error as DiskReadError {
             NSLog("Peeping Tom couldn't read the disk's writes: %@", "\(error)")
             return (.unreadable, [])
+        } catch is CancellationError {
+            return (.collecting, [])
         } catch {
             // Only saving failed: the recorder still holds the new sample.
             NSLog("Peeping Tom couldn't save the disk history: %@", "\(error)")
         }
-        guard !Task.isCancelled else { return (.collecting, []) }
-        let report = await recorder.judge()
+        // Judging fails only when it is cancelled, and then nothing is shown.
+        guard let report = try? await recorder.judge() else { return (.collecting, []) }
         return (report.summary.hasReadings ? .ready(report.summary) : .collecting, report.alerts)
     }
 }

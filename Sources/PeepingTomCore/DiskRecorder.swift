@@ -61,10 +61,12 @@ public actor DiskRecorder {
     /// Takes one sample and saves it.
     ///
     /// - Returns: The history with the new sample.
-    /// - Throws: An error when the totals can't be read, which leaves the history as it was, or when it can't be
-    ///   saved, which keeps the new sample in `history`.
+    /// - Throws: An error when the totals can't be read or the task is cancelled, which leaves the history as it was,
+    ///   or when it can't be saved, which keeps the new sample in `history`.
     @discardableResult public func sample() throws -> DiskHistory {
-        history.add(try reader.read(), at: now())
+        let reading = try reader.read()
+        try Task.checkCancellation()
+        history.add(reading, at: now())
         try store.save(history)
         return history
     }
@@ -72,10 +74,13 @@ public actor DiskRecorder {
     /// Judges the history now and saves which alerts were given. May run `docker`, so it can take a while.
     ///
     /// - Returns: The report. It is returned even when saving fails; `sample()` reports that.
-    public func judge() async -> DiskReport {
+    /// - Throws: `CancellationError` when the task is cancelled, which records and saves nothing, so an alert nobody
+    ///   saw stays due.
+    public func judge() async throws -> DiskReport {
         let now = now()
         // Judge the history as it is once the causes are in, since a sample may have been added meanwhile.
         let found = await history.causes(at: now, from: causes)
+        try Task.checkCancellation()
         let report = history.judge(at: now, causes: found)
         try? store.save(history)
         return report
