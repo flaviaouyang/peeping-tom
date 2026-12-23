@@ -54,13 +54,15 @@ import Testing
             ])
     }
 
-    @Test func resetsComeWithAReadyReading() async throws {
+    @Test func resetsComeWithAReadyReadingAndWhileSignedOut() async throws {
         let resets = LimitResets(availableCount: 2, resets: nil, readAt: date("2026-12-16T15:00:00Z"))
         let lines = report(#"{"limits":[]}"#)
         let ready = tool { .init(lines: $0 == ClaudeUsageReader.status ? Self.signedIn : lines) }
         #expect(try await ClaudeUsageReader(tool: ready, resets: { resets }).read().resets == resets)
         let signedOut = tool { _ in .init(lines: [#"{"loggedIn": false}"#], end: .failed) }
-        #expect(try await ClaudeUsageReader(tool: signedOut, resets: { resets }).read().resets == nil)
+        #expect(try await ClaudeUsageReader(tool: signedOut, resets: { resets }).read().resets == resets)
+        let failing = tool { .init(lines: $0 == ClaudeUsageReader.status ? Self.signedIn : [], end: .timedOut) }
+        #expect(try await ClaudeUsageReader(tool: failing, resets: { resets }).read().resets == nil)
     }
 
     @Test func aMissingFieldIsUnknownNotZero() async throws {

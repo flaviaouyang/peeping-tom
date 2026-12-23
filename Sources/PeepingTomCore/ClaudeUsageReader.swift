@@ -31,13 +31,13 @@ public struct ClaudeUsageReader: UsageReader {
         guard let executable = tool.find() else { return reading(.notInstalled) }
         // Signed out, it exits with a failure but still prints its status.
         let account = Self.account(try await tool.output(executable, Self.status))
-        if account?["loggedIn"] as? Bool == false { return reading(.signedOut) }
+        if account?["loggedIn"] as? Bool == false { return signedOut() }
         let output = try await tool.output(executable, Self.usage)
         guard let report = Self.report(output) else {
             let state = UsageTool.failure(output)
             // With an API key instead of a plan, Claude Code answers without a report.
             let hasNoPlan = account?["authMethod"] is String && account?["subscriptionType"] as? String == nil
-            return reading(state == .outOfDate && hasNoPlan ? .signedOut : state)
+            return state == .signedOut || (state == .outOfDate && hasNoPlan) ? signedOut() : reading(state)
         }
         guard let rates = report["rate_limits"] else { return reading(.outOfDate) }
         // Claude Code gives null when it couldn't get the usage itself.
@@ -50,6 +50,13 @@ public struct ClaudeUsageReader: UsageReader {
         var reading = reading(.ready)
         reading.plan = UsageTool.planName((account?["subscriptionType"] ?? account?["planTier"]) as? String)
         reading.limits = limits
+        reading.resets = resets()
+        return reading
+    }
+
+    /// Claude Code is signed out, which says nothing of Claude Desktop and the resets it keeps.
+    private func signedOut() -> UsageReading {
+        var reading = reading(.signedOut)
         reading.resets = resets()
         return reading
     }
