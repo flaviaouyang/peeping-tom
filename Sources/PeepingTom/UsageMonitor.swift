@@ -177,7 +177,8 @@ final class UsageMonitor {
         checkAll()
         let interval = interval
         schedule = Task { [weak self] in
-            while (try? await Task.sleep(for: interval)) != nil {
+            // A wait can end just before Usage is turned off and resume after it, so cancellation is read again.
+            while (try? await Task.sleep(for: interval)) != nil, !Task.isCancelled {
                 // Held only for a moment, so the monitor can go away between two checks.
                 guard let self else { return }
                 checkAll()
