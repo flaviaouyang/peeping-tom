@@ -74,6 +74,12 @@ public struct LimitResets: Codable, Equatable, Sendable {
         public var status: String?
         /// When it can no longer be used, or nil when unknown or when it doesn't expire.
         public var expiresAt: Date?
+        /// The vendor's words for the limits it refills, or nil when unknown.
+        public var clears: [String]?
+        /// Whether it could be used when it was read, or nil when unknown.
+        public var usableNow: Bool?
+        /// How many times it can still be used, or nil when unknown.
+        public var resetsLeft: Int?
 
         /// Creates a reset.
         ///
@@ -81,10 +87,19 @@ public struct LimitResets: Codable, Equatable, Sendable {
         ///   - title: The vendor's name for it.
         ///   - status: The vendor's word for its state.
         ///   - expiresAt: When it can no longer be used.
-        public init(title: String?, status: String?, expiresAt: Date?) {
+        ///   - clears: The vendor's words for the limits it refills.
+        ///   - usableNow: Whether it could be used when it was read.
+        ///   - resetsLeft: How many times it can still be used.
+        public init(
+            title: String?, status: String?, expiresAt: Date?, clears: [String]? = nil, usableNow: Bool? = nil,
+            resetsLeft: Int? = nil
+        ) {
             self.title = title
             self.status = status
             self.expiresAt = expiresAt
+            self.clears = clears
+            self.usableNow = usableNow
+            self.resetsLeft = resetsLeft
         }
     }
 
@@ -92,15 +107,19 @@ public struct LimitResets: Codable, Equatable, Sendable {
     public var availableCount: Int?
     /// The resets one by one, or nil when unknown. The vendor may list fewer than are left.
     public var resets: [Reset]?
+    /// When the vendor gave them, or nil when that is when the reading was taken.
+    public var readAt: Date?
 
     /// Creates the resets left.
     ///
     /// - Parameters:
     ///   - availableCount: How many are left, or nil when unknown.
     ///   - resets: The resets one by one, or nil when unknown.
-    public init(availableCount: Int?, resets: [Reset]?) {
+    ///   - readAt: When the vendor gave them, or nil when that is when the reading was taken.
+    public init(availableCount: Int?, resets: [Reset]?, readAt: Date? = nil) {
         self.availableCount = availableCount
         self.resets = resets
+        self.readAt = readAt
     }
 }
 
