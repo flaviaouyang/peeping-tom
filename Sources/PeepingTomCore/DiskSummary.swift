@@ -65,6 +65,13 @@ public struct DiskSummary: Equatable, Sendable {
     public var hours: [DiskHour]
     /// The programs that wrote the most in the last 24 hours, the largest first.
     public var topWriters: [DiskWriter]
+    /// Bytes the disk took in the last 24 hours that no readable program accounts for, those of gaps in the readings
+    /// included.
+    public var unnamedBytes: UInt64
+    /// The part of `unnamedBytes` from gaps in the readings, when no program's writes are known.
+    public var gapBytes: UInt64
+    /// Whether any amount is known yet, which takes two readings.
+    public var hasReadings: Bool
     /// The programs over their hourly limit, the largest in the last hour first.
     public var offenders: [DiskWriter]
     /// The limits now exceeded.
@@ -89,12 +96,18 @@ public struct DiskSummary: Equatable, Sendable {
         let samples = history.samples.filter { $0.end <= now }
         let dayStart = now - DiskHistory.span
 
+        hasReadings = samples.contains { $0.diskBytes != nil }
+
         var buckets = [UInt64](repeating: 0, count: 24)
+        var (unnamed, gaps): (UInt64, UInt64) = (0, 0)
         for sample in samples {
             guard let start = sample.start, start >= dayStart, let bytes = sample.diskBytes else { continue }
             let index = min(Int(start.timeIntervalSince(dayStart) / Self.hour), buckets.count - 1)
             buckets[index] = clampedSum(buckets[index], bytes)
+            unnamed = clampedSum(unnamed, sample.unattributedBytes ?? bytes)
+            if sample.programs == nil { gaps = clampedSum(gaps, bytes) }
         }
+        (unnamedBytes, gapBytes) = (unnamed, gaps)
         hours = buckets.enumerated().map { DiskHour(start: dayStart + Double($0) * Self.hour, bytes: $1) }
         dayBytes = buckets.reduce(0, clampedSum)
         hourBytes = buckets[buckets.count - 1]
