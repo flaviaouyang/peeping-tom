@@ -46,11 +46,17 @@ public enum UsageText {
     ///   - now: The current time.
     /// - Returns: The label, at least "1m".
     public static func timeLeft(until date: Date, now: Date) -> String {
-        let minutes = max(Int((date.timeIntervalSince(now) / 60).rounded(.up)), 1)
+        let minutes = minutes(in: date.timeIntervalSince(now))
         let (days, hours) = (minutes / 1_440, minutes / 60 % 24)
         if days > 0 { return hours > 0 ? "\(days)d \(hours)h" : "\(days)d" }
         if hours > 0 { return minutes % 60 > 0 ? "\(hours)h \(minutes % 60)m" : "\(hours)h" }
         return "\(minutes)m"
+    }
+
+    /// The whole minutes in a length of time, rounded up: at least 1, and at most a century's, so that no length is
+    /// too large for the number.
+    static func minutes(in seconds: TimeInterval) -> Int {
+        Int(max(1, min((seconds / 60).rounded(.up), 52_560_000)))
     }
 
     /// A number of tokens: "950 tokens", "12.3K tokens", "8.4M tokens" or "1.2B tokens".

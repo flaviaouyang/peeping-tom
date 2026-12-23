@@ -64,13 +64,13 @@ public struct CodexUsageReader: UsageReader {
         UsageReading(vendor: .chatGPT, state: state, readAt: Date())
     }
 
-    /// Reads a window. Its length says which one it is, since a plan can have only a weekly one, in the first place.
+    /// Reads a window. Its length, at most a leap year, says which one it is, since a plan can have only a weekly one, in the first place.
     private static func limit(_ value: Any?, position: UsageLimit.Window) -> UsageLimit? {
         guard let value = value as? [String: Any] else { return nil }
-        let duration = (value["windowDurationMins"] as? Double).map { $0 * 60 }
+        let duration = JSON.number(value["windowDurationMins"], in: 1...527_040).map { $0 * 60 }
         return UsageLimit(
             window: duration.map { $0 > 86_400 ? .weekly : .session } ?? position,
-            usedPercent: value["usedPercent"] as? Double, windowDuration: duration,
+            usedPercent: JSON.percent(value["usedPercent"]), windowDuration: duration,
             resetsAt: JSON.unixDate(value["resetsAt"]))
     }
 
@@ -78,7 +78,7 @@ public struct CodexUsageReader: UsageReader {
         guard let value = value as? [String: Any] else { return nil }
         let credits = (value["credits"] as? [Any])?.compactMap { $0 as? [String: Any] }
         return LimitResets(
-            availableCount: value["availableCount"] as? Int,
+            availableCount: JSON.integer(value["availableCount"], in: 0...1_000_000),
             resets: credits?.map {
                 LimitResets.Reset(
                     title: $0["title"] as? String, status: $0["status"] as? String,
@@ -92,7 +92,7 @@ public struct CodexUsageReader: UsageReader {
         var days: [String: Int] = [:]
         for bucket in buckets {
             guard let bucket = bucket as? [String: Any], let day = bucket["startDate"] as? String,
-                let tokens = bucket["tokens"] as? Int, (0...1_000_000_000_000_000).contains(tokens)
+                let tokens = JSON.integer(bucket["tokens"], in: 0...1_000_000_000_000_000)
             else { return nil }
             days[String(day.prefix(10))] = tokens
         }

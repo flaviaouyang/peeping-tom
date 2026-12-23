@@ -65,7 +65,7 @@ public struct AntigravityUsageReader: UsageReader {
         }
         return UsageLimit(
             window: window, scope: scope,
-            usedPercent: (bucket["remaining_fraction"] as? Double).map { min(max((1 - $0) * 100, 0), 100) },
+            usedPercent: JSON.number(bucket["remaining_fraction"], in: 0...1).map { (1 - $0) * 100 },
             windowDuration: window == .session ? 5 * 3_600 : 7 * 86_400, resetsAt: JSON.date(bucket["reset_time"]))
     }
 }

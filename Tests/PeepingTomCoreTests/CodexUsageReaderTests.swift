@@ -64,6 +64,25 @@ import Testing
         #expect(try await read([none]).resets == LimitResets(availableCount: 0, resets: []))
     }
 
+    @Test(arguments: ["true", "1e30", "-1"])
+    func oddNumbersAreUnknown(odd: String) async throws {
+        let line = """
+            {"id":1,"result":{"rateLimits":{\
+            "primary":{"usedPercent":\(odd),"windowDurationMins":\(odd),"resetsAt":\(odd)}},\
+            "rateLimitResetCredits":{"availableCount":\(odd),"credits":[{"title":"Example","expiresAt":\(odd)}]}}}
+            """
+        let tokens = #"{"id":2,"result":{"dailyUsageBuckets":[{"startDate":"2026-12-16","tokens":\#(odd)}]}}"#
+        let reading = try await read([Self.opened, line, tokens])
+        #expect(reading.state == .ready)
+        #expect(reading.limits == [UsageLimit(window: .session, usedPercent: nil, windowDuration: nil, resetsAt: nil)])
+        #expect(
+            reading.resets
+                == LimitResets(availableCount: nil, resets: [.init(title: "Example", status: nil, expiresAt: nil)]))
+        #expect(reading.tokens == nil)
+        // `true` is no request's number either.
+        #expect(try await read([Self.opened, #"{"id":true,"result":{"rateLimits":{}}}"#]).state != .ready)
+    }
+
     @Test func aWeeklyWindowInTheFirstPlaceIsWeekly() async throws {
         let line = #"{"id":1,"result":{"rateLimits":{"primary":{"usedPercent":5,"windowDurationMins":10080}}}}"#
         #expect(try await read([Self.opened, line]).limits.map(\.window) == [.weekly])
