@@ -53,12 +53,14 @@ public struct ClaudeResetsReader: Sendable {
             readAt: entry.headers["date"].flatMap(httpDate) ?? modified)
     }
 
-    /// Whether an address is that of the usage response: a path that ends in `/usage`, asked with
-    /// `cedar_ember=1`, among other parameters if any.
+    /// Whether an address is that of the usage response: on `claude.ai` or a subdomain of it, with a path that ends in
+    /// `/usage`, asked with `cedar_ember=1`, among other parameters if any.
     static func isUsage(_ url: URL) -> Bool {
         let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let values = (parts?.queryItems ?? []).filter { $0.name == "cedar_ember" }.map(\.value)
-        return url.scheme == "https" && url.path(percentEncoded: true).hasSuffix("/usage") && values == ["1"]
+        let host = url.host()?.lowercased() ?? ""
+        return url.scheme == "https" && (host == "claude.ai" || host.hasSuffix(".claude.ai"))
+            && url.path(percentEncoded: true).hasSuffix("/usage") && values == ["1"]
     }
 
     /// Finds the newest usage response, since each account leaves its own. The file stays open, so that what is read
