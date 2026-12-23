@@ -29,10 +29,13 @@ public struct DiskAlert: Equatable, Sendable {
     var key: String {
         switch subject {
         case .program(let name): isExplained ? "process:\(name):explained" : "process:\(name)"
-        case .diskHour: "device:hour"
-        case .diskDay: "device:day"
+        case .diskHour: Self.hourKey
+        case .diskDay: Self.dayKey
         }
     }
+
+    static let hourKey = "device:hour"
+    static let dayKey = "device:day"
 }
 
 /// What earlier judgements leave for the next ones.
@@ -48,6 +51,25 @@ struct DiskAlertLedger: Codable, Equatable, Sendable {
     var alerted: [String: Date] = [:]
     /// The last full explanation of each program's writes.
     var explained: [String: Explanation] = [:]
+    /// The limits of the last judgement, or nil in a history saved before they could be changed.
+    var limits: DiskLimits?
+
+    /// Forgets the alerts given for a limit that has been raised since, so that reaching the new one is told too.
+    ///
+    /// - Parameter limits: The limits now.
+    mutating func adopt(_ limits: DiskLimits) {
+        let earlier = self.limits ?? .standard
+        alerted = alerted.filter { key, _ in
+            let limit: DiskLimit =
+                switch key {
+                case DiskAlert.hourKey: .diskHour
+                case DiskAlert.dayKey: .diskDay
+                default: .programHour
+                }
+            return limits[limit] <= earlier[limit]
+        }
+        self.limits = limits
+    }
 }
 
 /// The state of the disk, and the alerts to give now.
@@ -68,14 +90,17 @@ extension DiskHistory {
     ///
     /// - Parameters:
     ///   - now: The time of the judgement.
+    ///   - limits: The amounts that call for attention.
     ///   - finder: Looks for one program's cause; a failing check counts as no cause.
     /// - Returns: The causes found, by program.
-    func causes(at now: Date, from finder: any DiskCauseFinding) async -> [String: DiskCause] {
+    func causes(
+        at now: Date, limits: DiskLimits = .standard, from finder: any DiskCauseFinding
+    ) async -> [String: DiskCause] {
         guard canAlert(at: now) else { return [:] }
         // The oldest sample in the hour covers writes from up to one interval before it.
         let since = now - Self.explanationInterval - Self.maximumInterval
         var causes: [String: DiskCause] = [:]
-        for writer in DiskSummary(history: self, now: now).offenders {
+        for writer in DiskSummary(history: self, now: now, limits: limits).offenders {
             causes[writer.name] = try? await finder.cause(of: writer.name, since: since)
         }
         return causes
@@ -89,11 +114,15 @@ extension DiskHistory {
     ///
     /// - Parameters:
     ///   - now: The time of the judgement.
+    ///   - limits: The amounts that call for attention.
     ///   - causes: The known causes of programs' writes, by program.
     /// - Returns: The report.
-    public mutating func judge(at now: Date, causes: [String: DiskCause]) -> DiskReport {
-        var summary = DiskSummary(history: self, now: now)
+    public mutating func judge(
+        at now: Date, limits: DiskLimits = .standard, causes: [String: DiskCause]
+    ) -> DiskReport {
+        var summary = DiskSummary(history: self, now: now, limits: limits)
         var ledger = ledger ?? DiskAlertLedger()
+        ledger.adopt(limits)
         ledger.alerted = ledger.alerted.filter { (now - Self.alertInterval...now).contains($0.value) }
         ledger.explained = ledger.explained.filter {
             (now - Self.explanationInterval...now).contains($0.value.date)

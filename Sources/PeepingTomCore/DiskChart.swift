@@ -43,7 +43,7 @@ public struct DiskChart: Equatable, Sendable {
     ///   - calendar: Supplies the time zone.
     ///   - style: How times read.
     public init(_ summary: DiskSummary, calendar: Calendar, style: ClockStyle) {
-        let limit = DiskLimit.diskHour.bytes
+        let limit = summary.limits.bytes(.diskHour)
         let peak = Double(max(summary.hours.map(\.bytes).max() ?? 0, 1))
         let bars = summary.hours.map { Bar(height: Double($0.bytes) / peak, isOver: $0.bytes >= limit) }
         self.bars = bars
@@ -82,14 +82,14 @@ public struct DiskChart: Equatable, Sendable {
     ///
     /// - Parameters:
     ///   - bytes: The amount.
-    ///   - limit: The limit the meter is full at.
+    ///   - limit: The bytes the meter is full at.
     ///   - count: How many blocks the meter has, each twice as wide as the space after it.
     /// - Returns: The number of filled blocks.
-    public static func filledBlocks(_ bytes: UInt64, limit: DiskLimit, count: Int) -> Int {
+    public static func filledBlocks(_ bytes: UInt64, limit: UInt64, count: Int) -> Int {
         guard count > 0 else { return 0 }
-        guard bytes < limit.bytes else { return count }
+        guard bytes < limit else { return count }
         // The meter ends with a block, not a space, so it is a third of a block's pitch short of `count` of them.
-        let filled = Double(bytes) / Double(limit.bytes) * (Double(count) - 1 / 3)
+        let filled = Double(bytes) / Double(limit) * (Double(count) - 1 / 3)
         return max(0, min(count - 1, Int(filled.rounded(.up))))
     }
 }

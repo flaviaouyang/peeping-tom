@@ -1,24 +1,5 @@
 import Foundation
 
-/// The amounts that call for attention. Reaching one counts as exceeding it.
-public enum DiskLimit: CaseIterable, Sendable {
-    /// One program's writes in the last hour.
-    case programHour
-    /// The whole disk's writes in the last hour.
-    case diskHour
-    /// The whole disk's writes in the last 24 hours.
-    case diskDay
-
-    /// The limit in bytes.
-    public var bytes: UInt64 {
-        switch self {
-        case .programHour: 5_000_000_000
-        case .diskHour: 50_000_000_000
-        case .diskDay: 200_000_000_000
-        }
-    }
-}
-
 /// What the disk took in one hour of the last day.
 public struct DiskHour: Equatable, Sendable {
     /// Start of the hour.
@@ -76,6 +57,8 @@ public struct DiskSummary: Equatable, Sendable {
     public var hasReadings: Bool
     /// The programs over their hourly limit, the largest in the last hour first.
     public var offenders: [DiskWriter]
+    /// The limits the day was judged by.
+    public var limits: DiskLimits
     /// The limits now exceeded.
     public var exceeded: Set<DiskLimit>
     /// The head of the page while a limit is exceeded, otherwise nil.
@@ -94,7 +77,10 @@ public struct DiskSummary: Equatable, Sendable {
     /// - Parameters:
     ///   - history: The samples.
     ///   - now: The time the windows end at.
-    public init(history: DiskHistory, now: Date) {
+    ///   - limits: The amounts that call for attention.
+    public init(history: DiskHistory, now: Date, limits: DiskLimits = .standard) {
+        self.limits = limits
+        let programLimit = limits.bytes(.programHour)
         let samples = history.samples.filter { $0.end <= now }
         let dayStart = now - DiskHistory.span
 
@@ -124,7 +110,7 @@ public struct DiskSummary: Equatable, Sendable {
             let hour = hourTotals[name] ?? 0
             // Trickles of under a hundredth of the total don't count as the start of a spike.
             let since =
-                hour >= DiskLimit.programHour.bytes
+                hour >= programLimit
                 ? lastHour.first { ($0.programs?[name] ?? 0) >= hour / 100 }?.start : nil
             return DiskWriter(
                 name: name, dayBytes: day, hourBytes: hour,
@@ -134,13 +120,13 @@ public struct DiskSummary: Equatable, Sendable {
             writers.filter { $0.dayBytes > 0 }
                 .sorted { ($1.dayBytes, $0.name) < ($0.dayBytes, $1.name) }
                 .prefix(Self.writerCount))
-        offenders = writers.filter { $0.hourBytes >= DiskLimit.programHour.bytes }
+        offenders = writers.filter { $0.hourBytes >= programLimit }
             .sorted { ($1.hourBytes, $0.name) < ($0.hourBytes, $1.name) }
 
         var exceeded: Set<DiskLimit> = []
         if !offenders.isEmpty { exceeded.insert(.programHour) }
-        if hourBytes >= DiskLimit.diskHour.bytes { exceeded.insert(.diskHour) }
-        if dayBytes >= DiskLimit.diskDay.bytes { exceeded.insert(.diskDay) }
+        if hourBytes >= limits.bytes(.diskHour) { exceeded.insert(.diskHour) }
+        if dayBytes >= limits.bytes(.diskDay) { exceeded.insert(.diskDay) }
         self.exceeded = exceeded
 
         if let leader = offenders.first {

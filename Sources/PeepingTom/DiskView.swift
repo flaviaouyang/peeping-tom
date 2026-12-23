@@ -107,20 +107,23 @@ private struct DiskDay: View {
                 }
                 HStack(spacing: 10) {
                     DiskMeter(
-                        title: "Last hour", bytes: summary.hourBytes, limit: .diskHour,
+                        title: "Last hour", bytes: summary.hourBytes, limit: .diskHour, limits: summary.limits,
                         isOver: summary.exceeded.contains(.diskHour))
                     DiskMeter(
-                        title: "Last 24 hours", bytes: summary.dayBytes, limit: .diskDay,
+                        title: "Last 24 hours", bytes: summary.dayBytes, limit: .diskDay, limits: summary.limits,
                         isOver: summary.exceeded.contains(.diskDay))
                 }
                 SectionTitle(title: "Hour by hour") {
                     if let busiest = summary.busiestHour { note("busiest hour \(DiskText.size(busiest.bytes))") }
                 }
                 .padding(.top, 11)
-                HourChart(chart: DiskChart(summary, calendar: calendar, style: clock))
-                    .padding(.top, 8)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(chartLabel)
+                HourChart(
+                    chart: DiskChart(summary, calendar: calendar, style: clock),
+                    limit: DiskText.limit(.diskHour, of: summary.limits)
+                )
+                .padding(.top, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(chartLabel)
                 writers
             }
             .padding(.top, 8)
@@ -162,11 +165,12 @@ private struct DiskDay: View {
 
     private var chartLabel: String {
         guard let busiest = summary.busiestHour else { return "Nothing was written in the last 24 hours" }
-        let over = summary.hours.count { $0.bytes >= DiskLimit.diskHour.bytes }
+        let over = summary.hours.count { $0.bytes >= summary.limits.bytes(.diskHour) }
         let start = DiskText.time(busiest.start, calendar: calendar, style: clock)
         let alert =
             over == 0
-            ? "" : ". \(over == 1 ? "1 hour is" : "\(over) hours are") over the \(DiskText.limit(.diskHour)) alert"
+            ? ""
+            : ". \(over == 1 ? "1 hour is" : "\(over) hours are") over the \(DiskText.limit(.diskHour, of: summary.limits)) alert"
         return "Writes in each of the last 24 hours. The busiest, from \(start), took "
             + DiskText.size(busiest.bytes) + alert
     }
@@ -220,6 +224,7 @@ private struct DiskMeter: View {
     let title: String
     let bytes: UInt64
     let limit: DiskLimit
+    let limits: DiskLimits
     let isOver: Bool
 
     var body: some View {
@@ -230,7 +235,7 @@ private struct DiskMeter: View {
                 // Blocks 4 points wide and 2 apart, centred; a wider card gets more of them.
                 let count = Int((size.width + 2) / 6)
                 let left = ((size.width - (CGFloat(count) * 6 - 2)) / 2).rounded()
-                let filled = DiskChart.filledBlocks(bytes, limit: limit, count: count)
+                let filled = DiskChart.filledBlocks(bytes, limit: limits.bytes(limit), count: count)
                 for index in 0..<count {
                     let block = CGRect(x: left + CGFloat(index) * 6, y: 0, width: 4, height: size.height)
                     let color = index >= filled ? Theme.line : isOver ? Theme.failed : Theme.ink
@@ -241,7 +246,7 @@ private struct DiskMeter: View {
             .padding(.vertical, 4)
             HStack(spacing: 4) {
                 if isOver { DialIcon.failed.view }
-                Text(DiskText.meterDetail(limit, isOver: isOver)).font(Theme.text(12))
+                Text(DiskText.meterDetail(limit, of: limits, isOver: isOver)).font(Theme.text(12))
             }
             .foregroundStyle(isOver ? Theme.failed : Theme.inkMuted)
             .frame(height: 17)
@@ -258,6 +263,8 @@ private struct DiskMeter: View {
 /// The last 24 hours as bars, with the hourly limit once an hour has reached it, and the times below.
 private struct HourChart: View {
     let chart: DiskChart
+    /// The hourly limit in words.
+    let limit: String
 
     /// Height of the tallest bar.
     private static let height: CGFloat = 64
@@ -267,9 +274,9 @@ private struct HourChart: View {
             Canvas { context, size in draw(in: context, width: size.width) }
                 .frame(height: Self.height + 5)
                 .overlay {
-                    if let limit = chart.limitHeight, let side = chart.labelSide {
+                    if let line = chart.limitHeight, let side = chart.labelSide {
                         GeometryReader { proxy in
-                            Text("alert at \(DiskText.limit(.diskHour)) an hour")
+                            Text("alert at \(limit) an hour")
                                 .font(Theme.text(12))
                                 .foregroundStyle(Theme.inkMuted)
                                 .frame(height: 15)
@@ -280,7 +287,7 @@ private struct HourChart: View {
                                         ? pitch(proxy.size.width) : 0
                                 )
                                 .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
-                                .offset(y: Self.height * (1 - limit) + 3)
+                                .offset(y: Self.height * (1 - line) + 3)
                         }
                     }
                 }

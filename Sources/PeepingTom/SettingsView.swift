@@ -181,6 +181,7 @@ struct SettingsView: View {
                         Toggle("Disk", isOn: Binding(get: { model.disk.isOn }, set: { model.disk.setOn($0) }))
                             .toggleStyle(InkSwitchStyle())
                     }
+                    if model.disk.isOn { diskLimits.padding(.leading, 16) }
                     usageSwitches
                     KeepAwakeSettings(model: model, monitor: model.keepAwake)
                 }
@@ -204,6 +205,30 @@ struct SettingsView: View {
             }
         }
         .font(Theme.mono(14))
+    }
+
+    /// How much may be written before Disk says so; anything typed that isn't an amount puts the last one back.
+    private var diskLimits: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Alerts when writes reach").font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
+                .frame(height: 16).padding(.top, 7).padding(.bottom, 2)
+            ForEach(DiskLimit.allCases, id: \.self) { limit in
+                line {
+                    HStack(spacing: 8) {
+                        Text(DiskText.scope(limit)).accessibilityHidden(true)
+                        Spacer()
+                        EntryField(
+                            title: DiskText.scope(limit), text: "\(model.disk.limits[limit])", model: model,
+                            hint: "Whole gigabytes, 1 to 10000", width: 62
+                        ) { typed in
+                            if let amount = DiskLimits.gigabytes(typed) { model.disk.limits[limit] = amount }
+                            return "\(model.disk.limits[limit])"
+                        }
+                        Text("GB").accessibilityHidden(true)
+                    }
+                }
+            }
+        }
     }
 
     /// Usage, what it does, and under it the vendors it asks and the menu bar's numbers. The vendors can be chosen

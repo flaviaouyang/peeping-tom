@@ -13,9 +13,10 @@ public struct DiskNotificationText: NotificationText, Equatable {
     ///
     /// - Parameters:
     ///   - alert: The alert.
+    ///   - limits: The limits it was judged by.
     ///   - calendar: Supplies the time zone.
     ///   - style: How times read.
-    public init(_ alert: DiskAlert, calendar: Calendar, style: ClockStyle) {
+    public init(_ alert: DiskAlert, limits: DiskLimits = .standard, calendar: Calendar, style: ClockStyle) {
         id = alert.key
         let amount = DiskText.size(alert.bytes)
         switch alert.subject {
@@ -33,10 +34,10 @@ public struct DiskNotificationText: NotificationText, Equatable {
             body = sentences.joined(separator: " ")
         case .diskHour:
             title = "Heavy disk writes this hour"
-            body = "\(amount) in the last hour, over the \(DiskText.limit(.diskHour)) alert."
+            body = "\(amount) in the last hour, over the \(DiskText.limit(.diskHour, of: limits)) alert."
         case .diskDay:
             title = "Heavy disk writes today"
-            body = "\(amount) in the last 24 hours, over the \(DiskText.limit(.diskDay)) alert."
+            body = "\(amount) in the last 24 hours, over the \(DiskText.limit(.diskDay, of: limits)) alert."
         }
     }
 }
