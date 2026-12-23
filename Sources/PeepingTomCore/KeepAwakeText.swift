@@ -11,7 +11,7 @@ public enum KeepAwakeText {
         let reason =
             switch first {
             case .app(let name): name
-            case .schedule(let end): "schedule to \(style.time(hour: end.hour, minute: end.minute))"
+            case .schedule(let end): "schedule to \(style.time(end))"
             case .manual: "until turned off"
             }
         let others = holds.count - 1
