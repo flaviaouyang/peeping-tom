@@ -35,6 +35,8 @@ enum DialIcon: CaseIterable {
     case hide, putBack
     /// Tom peeping over his paper, in the menu bar: the app icon redrawn on an 18-point grid of whole pixels.
     case tom
+    /// A steaming cup on the same grid, beside Tom while the Mac is kept awake.
+    case cup
 
     /// The path data, its view box size, and its stroke width, or `nil` for a filled shape.
     private var spec: (data: String, size: CGSize, stroke: CGFloat?) {
@@ -83,6 +85,11 @@ enum DialIcon: CaseIterable {
                     + "M1 12H6V13H9V12H12V11H17V17H16V12H13V13H10V17H8V14H5V13H2V17H1Z"
                     + "M3 15H7V16H3ZM11 14H15V15H11Z",
                 CGSize(width: 18, height: 18), nil
+            )
+        case .cup:
+            (
+                "M3 3V5H4V3ZM6 3V5H7V3ZM1 7V13H2V14H8V13H9V12H11V8H9V7ZM9 9H10V11H9Z",
+                CGSize(width: 11, height: 18), nil
             )
         }
     }

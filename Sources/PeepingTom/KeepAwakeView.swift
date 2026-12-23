@@ -9,8 +9,18 @@ struct KeepAwakeSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PreferenceHeading(title: "Keep awake").padding(.top, 12).padding(.bottom, 4)
-            note("Stops your Mac from sleeping on its own. The display can still sleep.").padding(.bottom, 8)
+            HStack(alignment: .firstTextBaseline) {
+                PreferenceHeading(title: "Keep awake")
+                Spacer()
+                HStack(spacing: 5) {
+                    (monitor.isAwake ? DialIcon.running : .off).view
+                    Text(monitor.isAwake ? "awake now" : "not active").font(Theme.mono(12))
+                }
+                .foregroundStyle(monitor.isAwake ? Theme.ink : Theme.inkMuted)
+                .accessibilityElement(children: .combine)
+            }
+            .padding(.top, 12).padding(.bottom, 4)
+            note("Stops your Mac from sleeping on its own.").padding(.bottom, 8)
             Toggle("Until I turn it off", isOn: $monitor.rules.isManualOn)
                 .toggleStyle(InkSwitchStyle()).settingsLine()
             Toggle("While chosen apps are open", isOn: $monitor.rules.isAppsOn)
