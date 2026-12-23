@@ -72,8 +72,11 @@ public actor DiskRecorder {
     /// Judges the history now and saves which alerts were given. May run `docker`, so it can take a while.
     ///
     /// - Returns: The report. It is returned even when saving fails; `sample()` reports that.
-    public func judge() -> DiskReport {
-        let report = history.judge(at: now(), causes: causes)
+    public func judge() async -> DiskReport {
+        let now = now()
+        // Judge the history as it is once the causes are in, since a sample may have been added meanwhile.
+        let found = await history.causes(at: now, from: causes)
+        let report = history.judge(at: now, causes: found)
         try? store.save(history)
         return report
     }

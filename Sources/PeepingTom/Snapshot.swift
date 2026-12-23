@@ -715,12 +715,8 @@ struct DemoDisk {
                     processes: processes),
                 at: now - Double(hours.count * samplesPerHour - index) * 300)
         }
-        return history.judge(at: now, causes: Finder(cause: cause)).summary
-    }
-
-    private struct Finder: DiskCauseFinding {
-        let cause: DiskCause?
-
-        func cause(of program: String, since: Date) throws -> DiskCause? { cause }
+        var causes: [String: DiskCause] = [:]
+        for writer in writers { causes[writer.name] = cause }
+        return history.judge(at: now, causes: causes).summary
     }
 }

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// A known, harmless reason for writes, found in a program's own records.
 public struct DiskCause: Codable, Equatable, Sendable {
@@ -40,7 +39,7 @@ public protocol DiskCauseFinding: Sendable {
     ///   - since: Start of the window to look in.
     /// - Returns: The cause, or nil when none is known.
     /// - Throws: An error when the check fails.
-    func cause(of program: String, since: Date) throws -> DiskCause?
+    func cause(of program: String, since: Date) async throws -> DiskCause?
 }
 
 /// Why a `docker` command gave nothing.
@@ -54,10 +53,10 @@ public enum DockerError: Error, Equatable {
 }
 
 /// The known causes of Docker's writes: Docker Desktop preparing an update, and images and build cache Docker
-/// added. Only reads; blocks while `docker` runs, so call it off the main thread.
+/// added. Only reads; cancelling the task ends a `docker` that is running.
 public struct DockerCauses: DiskCauseFinding {
     /// Runs `docker` with the given arguments and returns the lines it printed.
-    public typealias Runner = @Sendable (_ arguments: [String]) throws -> [String]
+    public typealias Runner = @Sendable (_ arguments: [String]) async throws -> [String]
 
     private static let updateMark = "[com.docker.backend.updater] copy /Applications/Docker.app"
     // Preparing an update writes a little under this each time.
@@ -78,17 +77,17 @@ public struct DockerCauses: DiskCauseFinding {
     public init(
         logDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
             .appending(path: "Library/Containers/com.docker.docker/Data/log/host"),
-        docker: @escaping Runner = { try DockerCauses.runDocker($0) }
+        docker: @escaping Runner = { try await DockerCauses.runDocker($0) }
     ) {
         self.logDirectory = logDirectory
         self.docker = docker
     }
 
-    public func cause(of program: String, since: Date) throws -> DiskCause? {
+    public func cause(of program: String, since: Date) async throws -> DiskCause? {
         // Process names as macOS gives them, which cuts them at 31 characters.
         switch program {
         case "com.docker.backend": try update(since: since)
-        case "com.apple.Virtualization.Virtua": try images(since: since)
+        case "com.apple.Virtualization.Virtua": try await images(since: since)
         default: nil
         }
     }
@@ -115,12 +114,12 @@ public struct DockerCauses: DiskCauseFinding {
             size: UInt64(count) * Self.updateBytes, source: .log)
     }
 
-    private func images(since: Date) throws -> DiskCause? {
+    private func images(since: Date) async throws -> DiskCause? {
         var names: [String] = []
         var bytes = 0.0
-        let ids = Set(try docker(["image", "ls", "--quiet"])).subtracting([""]).sorted()
+        let ids = Set(try await docker(["image", "ls", "--quiet"])).subtracting([""]).sorted()
         if !ids.isEmpty {
-            for image in Self.objects(try docker(["image", "inspect", "--format", "{{json .}}"] + ids)) {
+            for image in Self.objects(try await docker(["image", "inspect", "--format", "{{json .}}"] + ids)) {
                 // The creation time of a pulled image is its publisher's build time.
                 guard let tagged = (image["Metadata"] as? [String: Any])?["LastTagTime"] as? String,
                     let date = Self.date(tagged[...]), date >= since,
@@ -130,7 +129,7 @@ public struct DockerCauses: DiskCauseFinding {
                 bytes += size
             }
         }
-        for entry in Self.objects(try docker(["buildx", "du", "--format", "json"])) {
+        for entry in Self.objects(try await docker(["buildx", "du", "--format", "json"])) {
             guard let created = entry["CreatedAt"] as? String, let date = Self.date(created[...]), date >= since,
                 let size = (entry["Size"] as? String).flatMap(Self.size)
             else { continue }
@@ -170,45 +169,14 @@ public struct DockerCauses: DiskCauseFinding {
     ///
     /// - Parameter arguments: Its arguments.
     /// - Returns: The lines it printed.
-    /// - Throws: `DockerError` when it is missing, fails or runs longer than 20 seconds.
-    public static func runDocker(_ arguments: [String]) throws -> [String] {
+    /// - Throws: `DockerError` when it is missing, fails or runs longer than 20 seconds, or `CancellationError` when
+    ///   the task is cancelled.
+    public static func runDocker(_ arguments: [String]) async throws -> [String] {
         let places = [
             "/usr/local/bin/docker", "/opt/homebrew/bin/docker",
             FileManager.default.homeDirectoryForCurrentUser.appending(path: ".docker/bin/docker").path,
         ]
         guard let path = places.first(where: FileManager.default.isExecutableFile) else { throw DockerError.notFound }
-        return try run(path, arguments, timeout: timeout)
-    }
-
-    static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval) throws -> [String] {
-        let process = Process()
-        process.executableURL = URL(filePath: executable)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        // Read as it comes, and give up by the clock: a plugin `docker` started can hold the pipe open after it.
-        let output = Output()
-        let finished = DispatchSemaphore(value: 0)
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard chunk.isEmpty else { return output.data.withLock { $0.append(chunk) } }
-            handle.readabilityHandler = nil
-            finished.signal()
-        }
-        defer { pipe.fileHandleForReading.readabilityHandler = nil }
-        try process.run()
-        guard finished.wait(timeout: .now() + timeout) == .success else {
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-            throw DockerError.timedOut
-        }
-        process.waitUntilExit()
-        guard process.terminationReason == .exit, process.terminationStatus == 0 else { throw DockerError.failed }
-        let data = output.data.withLock { $0 }
-        return String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
-    }
-
-    private final class Output: Sendable {
-        let data = Mutex(Data())
+        return try await DockerCommand(path, arguments, timeout: timeout).run()
     }
 }
