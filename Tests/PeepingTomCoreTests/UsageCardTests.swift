@@ -189,6 +189,17 @@ extension UsageCard {
         #expect(card.tokens.isEmpty)
     }
 
+    @Test func onlyTheResetsAboutToExpireStandOutInTheList() {
+        let resets = LimitResets(
+            availableCount: 3,
+            resets: [
+                reset(expires: "2027-03-09T23:59:00Z"), reset(expires: "2026-12-23T23:59:00Z"), reset(expires: nil),
+            ])
+        let shown = card(reading(.chatGPT, resets: resets)).resets
+        #expect(shown?.needsAttention == true)
+        #expect(shown?.items.map(\.needsAttention) == [true, false, false])
+    }
+
     @Test func noResetsAreStillShown() {
         let card = card(reading(.chatGPT, resets: LimitResets(availableCount: 0, resets: [])))
         #expect(card.resets?.value == "0 left")
@@ -210,8 +221,10 @@ extension UsageCard {
             shown?.items == [
                 .init(
                     title: "Example, 2 left", expires: "expires 25 Dec, 23:59",
-                    refills: "refills Session, Weekly and Example model"),
-                .init(title: "Example part", expires: "expires 9 Mar, 23:59", refills: "refills Example"),
+                    refills: "refills Session, Weekly and Example model", needsAttention: false),
+                .init(
+                    title: "Example part", expires: "expires 9 Mar, 23:59", refills: "refills Example",
+                    needsAttention: false),
             ])
         #expect(shown?.source == "Read 21 Dec, 22:18, from Claude Desktop")
         let twelveHour = card(reading(.claude, resets: resets), clock: .twelveHour).resets

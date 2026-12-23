@@ -250,7 +250,11 @@ private struct ResetLines: View {
                     HStack(spacing: 8) {
                         Text(item.title).font(Theme.text(12)).lineLimit(1).help(item.title)
                         Spacer(minLength: 0)
-                        if let expires = item.expires { Text(expires).font(Theme.text(12)).fixedSize() }
+                        if let expires = item.expires {
+                            Text(expires).font(Theme.text(12, item.needsAttention ? .bold : .regular))
+                                .foregroundStyle(item.needsAttention ? Theme.failed : Theme.ink)
+                                .fixedSize()
+                        }
                     }
                     .frame(height: 17)
                     if let refills = item.refills {
