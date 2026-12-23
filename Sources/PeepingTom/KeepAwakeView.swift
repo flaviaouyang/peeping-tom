@@ -278,9 +278,12 @@ struct AppPickerView: View {
                     model.wantsSearchFocus = true
                 }
             }
+        } else if model.appLibrary.installed == nil {
+            Notice(title: "Looking for apps\u{2026}", detail: "In your Applications folders.") { EmptyView() }
         } else {
-            // Still looking for apps, for a moment.
-            Spacer()
+            Notice(title: "No apps to choose", detail: "Open an app, or add one to your Applications folder.") {
+                EmptyView()
+            }
         }
     }
 
