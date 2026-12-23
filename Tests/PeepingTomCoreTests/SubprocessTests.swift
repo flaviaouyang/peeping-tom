@@ -24,6 +24,24 @@ import Testing
         #expect(try await Subprocess("/usr/bin/perl", arguments, timeout: 20).run().errors.isEmpty)
     }
 
+    @Test(arguments: ["STDOUT", "STDERR"])
+    func aCommandThatPrintsTooMuchIsStopped(stream: String) async throws {
+        let script = "$SIG{PIPE} = 'IGNORE'; print \(stream) 'x' x 65536 while 1"
+        let output = try await Subprocess("/usr/bin/perl", ["-e", script], keepsErrors: true, timeout: 60).run()
+        #expect(output == .init(lines: [], end: .tooLong))
+        // As much as fits is kept.
+        let most = "print \(stream) 'x' x \(Subprocess.maxOutput)"
+        let kept = try await Subprocess("/usr/bin/perl", ["-e", most], keepsErrors: true, timeout: 60).run()
+        #expect(kept.end == .finished)
+        #expect((kept.lines + kept.errors).map(\.utf8.count) == [Subprocess.maxOutput])
+    }
+
+    @Test(arguments: ["", "\\n"])
+    func aServerWithAnEndlessLineIsStopped(end: String) async throws {
+        let script = "print 'x' x \(Subprocess.maxLine + 1), qq(\(end)); sleep 60"
+        #expect(try await server(script, timeout: 60).run() == .init(lines: [], end: .tooLong))
+    }
+
     @Test func aConversationSendsTheRestOnceItIsOpenAndEndsWhenAnswered() async throws {
         let output = try await server("while (<STDIN>) { print $_ =~ s/method/result/r }").run()
         #expect(output.end == .finished)

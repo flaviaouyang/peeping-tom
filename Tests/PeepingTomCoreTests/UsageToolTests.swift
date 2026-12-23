@@ -42,6 +42,7 @@ func date(_ text: String) -> Date { JSON.date(text)! }
         #expect(UsageTool.failure(.init(lines: ["hello"])) == .outOfDate)
         #expect(UsageTool.failure(.init(lines: ["hello"], end: .failed)) == .notAnswering)
         #expect(UsageTool.failure(.init(lines: [], end: .timedOut)) == .notAnswering)
+        #expect(UsageTool.failure(.init(lines: [], end: .tooLong)) == .outOfDate)
         #expect(UsageTool.failure(.init(lines: [], errors: ["not signed in"], end: .failed)) == .signedOut)
     }
 

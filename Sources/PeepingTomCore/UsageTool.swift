@@ -103,9 +103,11 @@ struct UsageTool: Sendable {
     /// Says what a run without a usable answer means.
     ///
     /// - Parameter output: What the tool printed, or nil when it couldn't start.
-    /// - Returns: The state. A tool that finished without a failure, but gave nothing the app knows, is out of date.
+    /// - Returns: The state. A tool that finished without a failure, but gave nothing the app knows, is out of date, as is one that
+    ///   printed more than the app holds.
     static func failure(_ output: Subprocess.Output?) -> UsageState {
         guard let output else { return .notAnswering }
+        if output.end == .tooLong { return .outOfDate }
         let state = failure((output.errors + output.lines).joined(separator: "\n"))
         return state == .notAnswering && output.end == .finished ? .outOfDate : state
     }
