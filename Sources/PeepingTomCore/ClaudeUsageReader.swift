@@ -1,6 +1,7 @@
 import Foundation
 
-/// Reads Claude's usage from Claude Code. Its `/usage` command uses no model tokens.
+/// Reads Claude's usage from Claude Code, whose `/usage` command uses no model tokens, and its limit resets from
+/// Claude Desktop's cache.
 public struct ClaudeUsageReader: UsageReader {
     static let status = UsageTool.Call(arguments: ["auth", "status", "--json"])
     static let usage = UsageTool.Call(arguments: [
@@ -8,17 +9,21 @@ public struct ClaudeUsageReader: UsageReader {
     ])
 
     private let tool: UsageTool
+    private let resets: @Sendable () -> LimitResets?
 
-    /// Creates a reader of the installed Claude Code.
+    /// Creates a reader of the installed Claude Code and Claude Desktop.
     public init() {
-        self.init(tool: .installed("claude", otherPlaces: ["~/.claude/local/claude"]))
+        self.init(
+            tool: .installed("claude", otherPlaces: ["~/.claude/local/claude"]),
+            resets: { ClaudeResetsReader().read() })
     }
 
-    init(tool: UsageTool) {
+    init(tool: UsageTool, resets: @escaping @Sendable () -> LimitResets? = { nil }) {
         self.tool = tool
+        self.resets = resets
     }
 
-    /// Checks the usage. The limit resets stay unknown, since Claude Code doesn't give them.
+    /// Checks the usage. The limit resets are unknown when Claude Desktop hasn't kept them.
     ///
     /// - Returns: What the check found.
     /// - Throws: `CancellationError` when the task is cancelled.
@@ -45,6 +50,7 @@ public struct ClaudeUsageReader: UsageReader {
         var reading = reading(.ready)
         reading.plan = UsageTool.planName((account?["subscriptionType"] ?? account?["planTier"]) as? String)
         reading.limits = limits
+        reading.resets = resets()
         return reading
     }
 
