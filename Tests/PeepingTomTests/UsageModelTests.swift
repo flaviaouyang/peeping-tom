@@ -171,9 +171,10 @@ private final class FakeReader: UsageReader {
     @Test func turningOffAsAnIntervalEndsStartsNoCheck() async throws {
         let monitor = monitor(interval: .milliseconds(20))
         try await turnOn(monitor)
-        let before = counts
-        // Holds the main actor past the interval, so the schedule's wait is over but it has not resumed yet.
+        // Holds the main actor past the interval, so the schedule's wait is over but it has not resumed yet. A check
+        // that began before the hold is counted during it.
         usleep(60_000)
+        let before = counts
         monitor.setOn(false)
         try await Task.sleep(for: .milliseconds(50))
         #expect(counts == before)
