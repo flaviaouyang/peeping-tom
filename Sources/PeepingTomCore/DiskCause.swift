@@ -177,6 +177,11 @@ public struct DockerCauses: DiskCauseFinding {
             FileManager.default.homeDirectoryForCurrentUser.appending(path: ".docker/bin/docker").path,
         ]
         guard let path = places.first(where: FileManager.default.isExecutableFile) else { throw DockerError.notFound }
-        return try await DockerCommand(path, arguments, timeout: timeout).run()
+        let output = try await Subprocess(path, arguments, timeout: timeout).run()
+        switch output.end {
+        case .finished: return output.lines
+        case .failed: throw DockerError.failed
+        case .timedOut: throw DockerError.timedOut
+        }
     }
 }
