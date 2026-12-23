@@ -4,7 +4,7 @@ import Testing
 @testable import PeepingTomCore
 
 @Suite struct ClaudeResetsReaderTests {
-    private static let usage = "https://example.com/api/organizations/example/usage?cedar_ember=1"
+    private static let usage = "https://claude.ai/api/organizations/example/usage?cedar_ember=1"
     private static let grants = """
         {"cedar_ember":{"grants":[\
         {"label":"Example full","resets_left":2,"ends_at":"2026-12-25T23:59:00Z","clears":["one","two"],\
@@ -58,7 +58,7 @@ import Testing
 
     @Test func grantsAreReadWithTheirDate() throws {
         #expect(
-            try read([entry("{}", address: "https://example.com/other"), entry(Self.grants)])
+            try read([entry("{}", address: "https://claude.ai/other"), entry(Self.grants)])
                 == LimitResets(
                     availableCount: 3,
                     resets: [
@@ -106,17 +106,17 @@ import Testing
         let missing = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         #expect(ClaudeResetsReader(folder: missing).read() == nil)
         #expect(try read([]) == nil)
-        #expect(try read([entry(Self.grants, address: "https://example.com/usage")]) == nil)
+        #expect(try read([entry(Self.grants, address: "https://claude.ai/usage")]) == nil)
         #expect(try read([entry(Self.grants, status: 500)]) == nil)
         #expect(try read([entry(Self.grants, encoding: "br")]) == nil)
     }
 
     @Test(arguments: [
-        "https://example.com/api/usage?cedar_ember=10", "https://example.com/api/usage?cedar_ember=1&cedar_ember=2",
-        "https://example.com/api/usage?not_cedar_ember=1", "https://example.com/api/usage?cedar_ember",
-        "https://example.com/api/usage?other=/usage?cedar_ember=1", "https://example.com/usage/other?cedar_ember=1",
-        "https://example.com/other?next=/usage?cedar_ember=1", "https://example.com/other#/usage?cedar_ember=1",
-        "https://example.com/api/example-usage?cedar_ember=1",
+        "https://claude.ai/api/usage?cedar_ember=10", "https://claude.ai/api/usage?cedar_ember=1&cedar_ember=2",
+        "https://claude.ai/api/usage?not_cedar_ember=1", "https://claude.ai/api/usage?cedar_ember",
+        "https://claude.ai/api/usage?other=/usage?cedar_ember=1", "https://claude.ai/usage/other?cedar_ember=1",
+        "https://claude.ai/other?next=/usage?cedar_ember=1", "https://claude.ai/other#/usage?cedar_ember=1",
+        "https://claude.ai/api/example-usage?cedar_ember=1",
     ])
     func aNearMatchIsNotTheUsageResponse(address: String) throws {
         let other = entry(Self.grants, address: address)
@@ -129,8 +129,22 @@ import Testing
         #expect(try read([entry(Self.grants, address: "\(Self.usage)&example=1")])?.availableCount == 3)
     }
 
+    @Test(arguments: [
+        "example.com", "notclaude.ai", "claude.ai.example.com", "example.com/claude.ai",
+    ])
+    func anotherHostIsNotTheUsageResponse(host: String) throws {
+        let address = "https://\(host)/api/organizations/1/usage?cedar_ember=1"
+        #expect(try read([entry(Self.grants, address: address)]) == nil)
+    }
+
+    @Test(arguments: ["CLAUDE.AI", "api.claude.ai"])
+    func claudeHostsCount(host: String) throws {
+        let address = "https://\(host)/api/organizations/1/usage?cedar_ember=1"
+        #expect(try read([entry(Self.grants, address: address)])?.availableCount == 3)
+    }
+
     @Test func aKeyMayNameItsSites() throws {
-        let site = "https://example.com"
+        let site = "https://claude.ai"
         #expect(try read([entry(Self.grants, address: "_dk_\(site) \(site) \(Self.usage)")])?.availableCount == 3)
         // The sites' names are not the address.
         let other = "_dk_\(Self.usage) \(site) \(site)/other"
@@ -146,7 +160,7 @@ import Testing
         let modified = Date(timeIntervalSince1970: 1_000)
         let chosen = entry(Self.grants)
         #expect(ClaudeResetsReader.resets(file: chosen, modified: modified)?.availableCount == 3)
-        let replaced = entry(Self.grants, address: "https://example.com/other")
+        let replaced = entry(Self.grants, address: "https://claude.ai/other")
         #expect(ClaudeResetsReader.resets(file: replaced, modified: modified) == nil)
     }
 
