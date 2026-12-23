@@ -101,7 +101,8 @@ public struct DockerCauses: DiskCauseFinding {
         for file in files where file.lastPathComponent.hasPrefix("com.docker.backend.log") {
             let modified = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
             guard let modified, modified >= since else { continue }
-            let text = String(decoding: try Data(contentsOf: file, options: .mappedIfSafe), as: UTF8.self)
+            // Not memory-mapped: Docker can cut the log short meanwhile, and reading past its end would crash.
+            let text = String(decoding: try Data(contentsOf: file), as: UTF8.self)
             count += text.split(whereSeparator: \.isNewline).count { line in
                 guard line.contains(Self.updateMark), let date = Self.date(line.dropFirst()) else { return false }
                 return date >= since
