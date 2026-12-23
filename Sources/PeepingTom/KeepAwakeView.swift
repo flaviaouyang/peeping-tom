@@ -255,11 +255,14 @@ struct AppPickerView: View {
                         section("Not open", list.notOpen, top: 15)
                     }
                     .padding(.horizontal, 12)
-                    .padding(.bottom, ResizeGrip.side)
+                    // Lets the last row scroll clear of the fade.
+                    .padding(.bottom, 8)
                     .pageColumn()
                 }
                 .scrollIndicators(.never)
                 .bottomFade()
+                // The corner below the list belongs to the resize grip.
+                .padding(.bottom, ResizeGrip.side)
             }
         }
         .font(Theme.mono(14))
