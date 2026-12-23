@@ -54,6 +54,8 @@ public struct UsageCard: Equatable, Sendable {
             public var expires: String?
             /// What it refills, or nil when unknown.
             public var refills: String?
+            /// Whether it is about to expire.
+            public var needsAttention: Bool
         }
 
         /// How many are left, or "unknown".
@@ -197,7 +199,7 @@ public struct UsageCard: Equatable, Sendable {
                     expires: reset.expiresAt.map {
                         "expires \(UsageText.date($0, now: now, calendar: calendar, style: clock))"
                     },
-                    refills: reset.clears.flatMap(UsageText.refills))
+                    refills: reset.clears.flatMap(UsageText.refills), needsAttention: reset.needsAttention(at: now))
             },
             source: resets.readAt.map {
                 let date = UsageText.date($0, now: now, calendar: calendar, style: clock)
