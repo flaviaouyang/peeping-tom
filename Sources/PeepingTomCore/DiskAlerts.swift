@@ -18,6 +18,8 @@ public struct DiskAlert: Equatable, Sendable {
     public var bytes: UInt64
     /// A known cause of some or all of a program's bytes, or nil when none was found.
     public var cause: DiskCause?
+    /// About when a program's writes began within the last hour, or nil when unknown or for the whole disk.
+    public var since: Date?
 
     /// Whether the known cause can account for all the bytes, so the writes are probably harmless.
     public var isExplained: Bool { cause.map { $0.size >= bytes } ?? false }
@@ -84,7 +86,7 @@ extension DiskHistory {
             for writer in summary.offenders {
                 let alert = DiskAlert(
                     subject: .program(writer.name), bytes: writer.hourBytes,
-                    cause: try? causes.cause(of: writer.name, since: since))
+                    cause: try? causes.cause(of: writer.name, since: since), since: writer.since)
                 if writer.name == summary.spike?.program { summary.spike?.cause = alert.cause }
                 if alert.isExplained, let cause = alert.cause {
                     ledger.explained[writer.name] = .init(date: now, bytes: alert.bytes, cause: cause)
