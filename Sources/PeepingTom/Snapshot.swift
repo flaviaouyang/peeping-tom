@@ -618,7 +618,7 @@ enum DemoJobs {
     ]
 }
 
-/// Invented days of disk writes; the quiet day and both spikes match the approved frames.
+/// Invented days of disk writes, with the amounts of the approved frames. The known cause is one the app can find.
 struct DemoDisk {
     /// A program's writes in one day.
     private struct Writer {
@@ -651,8 +651,10 @@ struct DemoDisk {
 
     static let quiet = DemoDisk(hours: quietHours, writers: quietWriters)
     static let spike = DemoDisk(
-        lastHour: 64.2, spike: Writer(name: "Photo indexer", earlier: 0, lastHour: 61.3, start: 5),
-        cause: DiskCause(reason: "Rebuilding its index after an update", size: 70_000_000_000, source: .log))
+        lastHour: 64.2, spike: Writer(name: "com.docker.backend", earlier: 0, lastHour: 61.3, start: 5),
+        cause: DiskCause(
+            reason: "Docker Desktop prepared its waiting update 14 times; installing it stops this",
+            size: 65_800_000_000, source: .log))
 
     /// Each state with its file name.
     static let days: [(name: String, day: DemoDisk)] = [
