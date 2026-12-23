@@ -29,6 +29,7 @@ sparkle="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/Frameworks"
 ditto "$products/Sparkle.framework" "$sparkle"
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
+cp .build/checkouts/zstd/LICENSE "$app/Contents/Resources/zstd-LICENSE.txt"
 # Only sandboxed apps need Sparkle's XPC services.
 rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
 # Code inside is signed before what holds it. An ad-hoc build keeps no hardened runtime, which would refuse to load
