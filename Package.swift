@@ -9,7 +9,11 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")
     ],
     targets: [
-        .target(name: "PeepingTomCore"),
+        // Reads the disk's SMART data through a macOS interface that Swift can't import.
+        .target(
+            name: "CDiskSMART",
+            linkerSettings: [.linkedFramework("CoreFoundation"), .linkedFramework("IOKit")]),
+        .target(name: "PeepingTomCore", dependencies: ["CDiskSMART"]),
         .executableTarget(
             name: "PeepingTom",
             dependencies: ["PeepingTomCore", .product(name: "Sparkle", package: "Sparkle")],
