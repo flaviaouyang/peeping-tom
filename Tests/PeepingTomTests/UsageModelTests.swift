@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import PeepingTomCore
 import Synchronization
@@ -278,5 +279,20 @@ private final class FakeReader: UsageReader {
         model.usage.setOn(true)
         model.usage.refresh()
         #expect(!model.usage.isScheduled && !model.usage.isRefreshing)
+    }
+}
+
+@MainActor
+@Suite struct MenuBarUsageTests {
+    @Test func drawsAWiderImageThatKeepsItsColoursForEveryVendorAdded() throws {
+        func image(_ vendors: Set<UsageVendor>) throws -> NSImage {
+            let numbers = UsageMenuBar(isOn: true, showsNumbers: true, vendors: vendors, usage: [:], now: Date())
+            return MenuBarUsage.image(try #require(numbers))
+        }
+        let one = try image([.claude])
+        let all = try image(Set(UsageVendor.allCases))
+        #expect(one.size.height == 22)
+        #expect(all.size.width > one.size.width)
+        #expect(!all.isTemplate)
     }
 }

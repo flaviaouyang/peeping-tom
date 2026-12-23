@@ -23,6 +23,25 @@ struct VendorLogo: View {
         }
     }
 
+    /// Draws a vendor's mark in one colour, for the menu bar.
+    ///
+    /// - Parameters:
+    ///   - vendor: The vendor.
+    ///   - rect: Where, in a flipped context.
+    ///   - ink: The colour.
+    static func draw(_ vendor: UsageVendor, in rect: CGRect, _ ink: NSColor) {
+        let outline =
+            switch vendor {
+            case .claude: Mark(outline: claude, box: CGSize(width: 256, height: 257))
+            case .antigravity: Mark(outline: antigravityShape, box: CGSize(width: 24, height: 24))
+            case .chatGPT: Mark(outline: openAI, box: CGSize(width: 256, height: 260))
+            }
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.addPath(outline.path(in: rect).cgPath)
+        context.setFillColor(ink.cgColor)
+        context.fillPath()
+    }
+
     /// An outline scaled to fit its frame, centred.
     private struct Mark: Shape {
         let outline: Path
@@ -41,6 +60,11 @@ struct VendorLogo: View {
     private static let antigravity = resourceFolder("Logos").flatMap {
         NSImage(contentsOf: $0.appending(path: "antigravity.png"))
     }
+
+    /// The shape the colours are cut to in `Resources/logos/antigravity.svg`, for the one-colour mark.
+    private static let antigravityShape = Path(
+        svg: "M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1"
+            + "c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z")
 
     // Both outlines come from gilbarbara/logos (CC0), which redraws the vendors' own marks.
     private static let claude = Path(
