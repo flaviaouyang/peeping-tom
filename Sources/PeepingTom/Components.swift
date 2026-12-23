@@ -321,8 +321,9 @@ struct SearchField: View {
     }
 }
 
-/// The popover's footer: "read-only" on the left; on the right a time, or a spinner and "refreshing" while
-/// jobs are read. Right after something is hidden it names that instead, with a way to undo.
+/// The popover's footer: on the left the promise never to touch the user's jobs or, while the Mac is kept awake, why
+/// and a way to stop; on the right a time, or a spinner and "refreshing" while jobs are read. Right after something
+/// is hidden it names that instead, with a way to undo.
 struct PopoverFooter: View {
     let isLoading: Bool
     let trailing: String
@@ -330,11 +331,31 @@ struct PopoverFooter: View {
     var emphasizesTrailing = false
     /// What was just hidden, and how to take it back.
     var undo: (text: String, action: () -> Void)?
+    /// Why the Mac is being kept awake, and how to stop.
+    var awake: (reason: String, turnOff: () -> Void)?
 
     var body: some View {
-        HStack {
-            Text(undo?.text ?? "read-only").lineLimit(1).truncationMode(.tail)
-            Spacer()
+        HStack(spacing: 0) {
+            if undo == nil, let awake {
+                HStack(spacing: 9) {
+                    // Cut in the middle, so "+1" stays in view after a long name.
+                    Text(awake.reason).font(Theme.mono(10, .medium)).lineLimit(1).truncationMode(.middle)
+                        .help(awake.reason)
+                    Button(action: awake.turnOff) {
+                        Text("turn off")
+                            .overlay(alignment: .bottom) { Rectangle().frame(height: 1).offset(y: 1) }
+                            .fixedSize()
+                            // Easier to hit than the word alone, without making the footer taller.
+                            .padding(6).contentShape(.rect).padding(-6)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Turn off Keep awake")
+                }
+                .foregroundStyle(Theme.ink)
+            } else {
+                Text(undo?.text ?? "never touches your jobs").lineLimit(1).truncationMode(.tail)
+            }
+            Spacer(minLength: 6)
             HStack(spacing: 6) {
                 if let undo {
                     Button("Undo", action: undo.action)
@@ -351,6 +372,7 @@ struct PopoverFooter: View {
                         .fontWeight(emphasizesTrailing ? .semibold : .regular)
                 }
             }
+            .fixedSize()
         }
         .font(Theme.mono(10))
         .foregroundStyle(Theme.inkMuted)

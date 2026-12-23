@@ -38,7 +38,8 @@ struct DiskView: View {
                 }
             }
             PopoverFooter(
-                isLoading: disk.isRefreshing, trailing: updated, emphasizesTrailing: disk.justRefreshed)
+                isLoading: disk.isRefreshing, trailing: updated, emphasizesTrailing: disk.justRefreshed,
+                awake: model.awakeFooter)
         }
     }
 

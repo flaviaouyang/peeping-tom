@@ -107,7 +107,8 @@ struct ScheduleView: View {
                     + TimeText.clock(model.now, now: model.now, calendar: model.calendar, style: model.clock),
                 emphasizesTrailing: model.justRefreshed,
                 // A refresh the user asks for shows its spinner instead; the minute's own scan leaves Undo be.
-                undo: model.isRefreshing ? nil : model.lastHidden.map { ($0.text, { model.undoHide() }) }
+                undo: model.isRefreshing ? nil : model.lastHidden.map { ($0.text, { model.undoHide() }) },
+                awake: model.awakeFooter
             )
         }
     }
