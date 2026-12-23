@@ -1,7 +1,7 @@
 import Foundation
 
-/// One run of a command that blocks no thread while it waits, and ends the command when it takes too long or the task
-/// is cancelled.
+/// One run of a command that blocks no thread while it waits, and ends the command, with everything it started, when it
+/// takes too long or the task is cancelled.
 ///
 /// Unchecked, since the compiler can't see that everything it holds is touched only on its queue.
 final class Subprocess: @unchecked Sendable {
@@ -32,9 +32,18 @@ final class Subprocess: @unchecked Sendable {
 
     /// How long the command has to end by itself before it is killed.
     private static let grace: TimeInterval = 1
+    /// The time between two looks at whether everything has ended.
+    private static let pollInterval: TimeInterval = 0.01
 
     private let queue = DispatchQueue(label: "io.github.flaviaouyang.peeping-tom.subprocess")
-    private let process = Process()
+    private let executable: String
+    private let arguments: [String]
+    private let environment: [String: String]
+    private let directory: URL?
+    /// The command and what it started, or nil before it starts.
+    private var group: ProcessGroup?
+    /// Tells when the command exits.
+    private var exitSource: (any DispatchSourceProcess)?
     private let outputPipe = Pipe()
     private let errorPipe: Pipe?
     private let inputPipe: Pipe?
@@ -47,6 +56,7 @@ final class Subprocess: @unchecked Sendable {
     /// The pipes the command still holds open.
     private var openPipes: Int
     private var hasExited = false
+    private var isTerminating = false
     /// Why the command was stopped, or nil while it wasn't.
     private var stopped: Stop?
     private var continuation: CheckedContinuation<Output, any Error>?
@@ -70,13 +80,10 @@ final class Subprocess: @unchecked Sendable {
         inputPipe = conversation == nil ? nil : Pipe()
         errorPipe = keepsErrors ? Pipe() : nil
         openPipes = keepsErrors ? 2 : 1
-        process.executableURL = URL(filePath: executable)
-        process.arguments = arguments
-        if let environment { process.environment = environment }
-        if let directory { process.currentDirectoryURL = directory }
-        process.standardInput = inputPipe ?? FileHandle.nullDevice
-        process.standardOutput = outputPipe
-        process.standardError = errorPipe ?? FileHandle.nullDevice
+        self.executable = executable
+        self.arguments = arguments
+        self.environment = environment ?? ProcessInfo.processInfo.environment
+        self.directory = directory
     }
 
     /// Runs the command; call it once.
@@ -96,15 +103,27 @@ final class Subprocess: @unchecked Sendable {
     private func start(_ continuation: CheckedContinuation<Output, any Error>) {
         if stopped != nil { return continuation.resume(throwing: CancellationError()) }
         self.continuation = continuation
-        read(outputPipe) { self.receive($0) }
-        if let errorPipe { read(errorPipe) { self.errors.append($0) } }
-        process.terminationHandler = { _ in self.queue.async { self.exited() } }
+        let group: ProcessGroup
         do {
-            try process.run()
+            group = try ProcessGroup(
+                executable, arguments, environment: environment, directory: directory,
+                input: inputPipe?.fileHandleForReading.fileDescriptor,
+                output: outputPipe.fileHandleForWriting.fileDescriptor,
+                errors: errorPipe?.fileHandleForWriting.fileDescriptor)
         } catch {
-            process.terminationHandler = nil
             return finish { $0.resume(throwing: error) }
         }
+        self.group = group
+        // Only the command holds its ends now, so they close with it.
+        try? inputPipe?.fileHandleForReading.close()
+        try? outputPipe.fileHandleForWriting.close()
+        try? errorPipe?.fileHandleForWriting.close()
+        read(outputPipe) { self.receive($0) }
+        if let errorPipe { read(errorPipe) { self.errors.append($0) } }
+        let source = DispatchSource.makeProcessSource(identifier: group.id, eventMask: .exit, queue: queue)
+        source.setEventHandler { self.exited() }
+        exitSource = source
+        source.activate()
         if let inputPipe, let conversation {
             // Writing to a command that has already gone must fail, not end this app.
             _ = fcntl(inputPipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
@@ -150,9 +169,17 @@ final class Subprocess: @unchecked Sendable {
     }
 
     private func exited() {
-        process.terminationHandler = nil
+        // Lets go of this run, which the handler holds.
+        exitSource?.cancel()
+        exitSource = nil
         hasExited = true
-        finishIfDone()
+        // The run was given up before the command ended.
+        guard continuation != nil else {
+            group?.collect()
+            return
+        }
+        // Something the command started can outlive it.
+        if stopped != nil { terminate() } else { finishIfDone() }
     }
 
     /// Ends the command, politely at first. Before `start` it only leaves the reason, and after the end it does nothing.
@@ -160,9 +187,7 @@ final class Subprocess: @unchecked Sendable {
         guard stopped == nil else { return }
         stopped = reason
         guard continuation != nil else { return }
-        // Something the command started can hold the output open after it.
-        if hasExited { return finishIfDone() }
-        if reason == .answered {
+        if reason == .answered, !hasExited {
             // A server exits by itself when its input ends.
             try? inputPipe?.fileHandleForWriting.close()
             queue.asyncAfter(deadline: .now() + Self.grace) { self.terminate() }
@@ -171,21 +196,32 @@ final class Subprocess: @unchecked Sendable {
         }
     }
 
+    /// Ends the command and everything it started, then the run.
     private func terminate() {
-        guard continuation != nil else { return }
-        if process.isRunning { process.terminate() }
+        guard continuation != nil, !isTerminating else { return }
+        isTerminating = true
+        group?.send(SIGTERM)
         queue.asyncAfter(deadline: .now() + Self.grace) {
-            guard self.continuation != nil else { return }
-            // `Process` collects the exit status when it comes, so nothing waits for it here.
-            if self.process.isRunning { kill(self.process.processIdentifier, SIGKILL) }
-            self.finishStopped()
+            if self.continuation != nil { self.group?.send(SIGKILL) }
         }
+        finishOnceGone(by: .now() + 2 * Self.grace)
+    }
+
+    /// Ends the run once nothing of the command is left, or at the deadline if macOS can't end it.
+    private func finishOnceGone(by deadline: DispatchTime) {
+        let isGone = hasExited && group?.isRunning == false
+        guard isGone || .now() >= deadline else {
+            queue.asyncAfter(deadline: .now() + Self.pollInterval) { self.finishOnceGone(by: deadline) }
+            return
+        }
+        // A command that still runs is collected when it exits.
+        if hasExited { group?.collect() }
+        finishStopped()
     }
 
     private func finishIfDone() {
-        guard hasExited, openPipes == 0 || stopped != nil else { return }
-        if stopped != nil { return finishStopped() }
-        finish(process.terminationReason == .exit && process.terminationStatus == 0 ? .finished : .failed)
+        guard hasExited, openPipes == 0, stopped == nil, continuation != nil, let group else { return }
+        finish(group.collect() ? .finished : .failed)
     }
 
     private func finishStopped() {

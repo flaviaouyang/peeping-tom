@@ -80,6 +80,53 @@ import Testing
         #expect(child == nil)
     }
 
+    @Test(arguments: [false, true], ["DEFAULT", "IGNORE"])
+    func whatTheCommandStartedEndsWithIt(parentExits: Bool, onTerminate: String) async throws {
+        let command = try commandWithChild(parentExits: parentExits, onTerminate: onTerminate, timeout: 60)
+        let running = Task { try await command.run() }
+        try await wait { self.family.count == 2 }
+        let family = family
+        try #require(family.count == 2)
+        // The exited parent stays uncollected while its child holds the output open.
+        if parentExits { try await wait { Self.hasExited(family[0]) } }
+        #expect(kill(family[1], 0) == 0)
+        running.cancel()
+        await #expect(throws: CancellationError.self) { try await running.value }
+        for process in family { try await wait { kill(process, 0) == -1 && errno == ESRCH } }
+    }
+
+    @Test func aTimeoutEndsWhatTheCommandStarted() async throws {
+        let command = try commandWithChild(parentExits: true, onTerminate: "DEFAULT", timeout: 2)
+        #expect(try await command.run().end == .timedOut)
+        try #require(family.count == 2)
+        for process in family { try await wait { kill(process, 0) == -1 && errno == ESRCH } }
+    }
+
+    /// The process numbers of a command and of the child it started, once both run.
+    private var family: [pid_t] {
+        ((try? String(contentsOf: pidFile, encoding: .utf8)) ?? "").split(separator: " ").compactMap { pid_t($0) }
+    }
+
+    /// A command that starts a long-lived child, which holds its output open, and then exits or hangs.
+    private func commandWithChild(
+        parentExits: Bool, onTerminate: String, timeout: TimeInterval
+    ) throws -> Subprocess {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let script = """
+            $SIG{TERM} = $ARGV[1]; my $child = fork; if (!$child) { sleep 60; exit }
+            open my $file, '>', "$ARGV[0].new"; print $file "$$ $child"; close $file; rename "$ARGV[0].new", $ARGV[0];
+            sleep 60 unless $ARGV[2];
+            """
+        return Subprocess(
+            "/usr/bin/perl", ["-e", script, pidFile.path, onTerminate, parentExits ? "1" : "0"], timeout: timeout)
+    }
+
+    /// Whether a child of this process has exited, without collecting it.
+    private static func hasExited(_ process: pid_t) -> Bool {
+        var info = siginfo_t()
+        return waitid(P_PID, id_t(process), &info, WEXITED | WNOHANG | WNOWAIT) == 0 && info.si_pid == process
+    }
+
     private var pidFile: URL { folder.appending(path: "pid") }
     /// The hanging command's process, once it has closed its output.
     private var child: pid_t? { (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap { pid_t($0) } }
