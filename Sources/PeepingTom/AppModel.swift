@@ -108,6 +108,7 @@ final class AppModel {
     var screen = Screen.schedule {
         didSet {
             if let tab = PartTab(screen) { self.tab = tab }
+            if screen == .settings, oldValue != .chooseApp { settingsScrollOffset = 0 }
             changeRowFocus { $0.clearPointer() }
         }
     }
@@ -119,6 +120,14 @@ final class AppModel {
     let usage: UsageMonitor
     /// The Keep awake part: its rules and why the Mac is awake.
     let keepAwake: KeepAwakeMonitor
+    /// The apps Keep awake can be told to watch, and their icons.
+    let appLibrary: AppLibrary
+    /// Text that filters the apps on the Choose an app page.
+    var appSearchText = ""
+    /// How far Settings is scrolled, kept while an app is chosen.
+    @ObservationIgnored var settingsScrollOffset: CGFloat = 0
+    /// The time field being typed in, if any, which gets the Return key.
+    @ObservationIgnored var editedTimeField: String?
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
     /// How far the Appearance page is scrolled, kept for the same reason.
@@ -173,7 +182,7 @@ final class AppModel {
     var applyAppearanceMode: (AppearanceMode) -> Void = { _ in }
 
     /// The popover's pages besides a job's details.
-    enum Screen { case schedule, disk, usage, settings, shortcuts, appearance }
+    enum Screen { case schedule, disk, usage, settings, shortcuts, appearance, chooseApp }
 
     /// The Gregorian calendar in the Mac's time zone, following a change of zone while the app runs.
     let calendar = {
@@ -198,12 +207,16 @@ final class AppModel {
     ///     and snapshots never run a tool.
     ///   - powerAssertion: What keeps the Mac awake; only the app itself passes one, so tests and snapshots never
     ///     do.
-    ///   - systemEvents: Reports open apps and clock changes; only the app itself passes it.
+    ///   - systemEvents: Reports open apps and clock changes; only the app itself passes this Mac's.
+    ///   - appDirectory: Finds the installed apps and their icons; only the app itself passes this Mac's, so tests
+    ///     and snapshots never read them.
+    ///   - keepAwakeNow: The moment Keep awake's schedule is judged at; snapshots pin it.
     init(
         loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
         now: Date = Date(), clock: ClockStyle = .current, diskRecorder: (@Sendable () -> DiskRecorder)? = nil,
         usageReaders: [UsageVendor: any UsageReader] = [:],
-        powerAssertion: (any PowerAssertion)? = nil, systemEvents: (any SystemEvents)? = nil
+        powerAssertion: (any PowerAssertion)? = nil, systemEvents: (any SystemEvents)? = nil,
+        appDirectory: (any AppDirectory)? = nil, keepAwakeNow: @escaping () -> Date = Date.init
     ) {
         self.loader = loader
         self.defaults = defaults
@@ -212,7 +225,9 @@ final class AppModel {
         disk = DiskMonitor(defaults: defaults, makeRecorder: diskRecorder)
         usage = UsageMonitor(defaults: defaults, readers: usageReaders)
         keepAwake = KeepAwakeMonitor(
-            defaults: defaults, assertion: powerAssertion, events: systemEvents, calendar: calendar)
+            defaults: defaults, assertion: powerAssertion, events: systemEvents, calendar: calendar,
+            now: keepAwakeNow)
+        appLibrary = AppLibrary(directory: appDirectory)
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =
@@ -373,7 +388,8 @@ final class AppModel {
         switch action {
         case .search:
             selectedJob = nil
-            screen = .schedule
+            // Choose an app has a search field of its own.
+            if screen != .chooseApp { screen = .schedule }
             wantsSearchFocus = true
         case .refresh:
             reload(acknowledged: true)
@@ -402,14 +418,15 @@ final class AppModel {
         showPopover()
     }
 
-    /// Goes back one page: from a job to the schedule, from Settings to the part it was opened from, from shortcuts or Appearance to Settings; on
-    /// the schedule it clears the row picked with the arrow keys, then closes the popover.
+    /// Goes back one page: from a job to the schedule, from Settings to the part it was opened from, from shortcuts,
+    /// Appearance or Choose an app to Settings; on the schedule it clears the row picked with the arrow keys, then
+    /// closes the popover.
     func back() {
         if recordingAction != nil {
             recordingAction = nil
         } else if selectedJob != nil {
             selectedJob = nil
-        } else if screen == .shortcuts || screen == .appearance {
+        } else if screen == .shortcuts || screen == .appearance || screen == .chooseApp {
             screen = .settings
         } else if screen == .settings {
             screen = tab.screen
@@ -446,6 +463,8 @@ final class AppModel {
             }
             return true
         }
+        // Return finishes a time being typed.
+        if editedTimeField != nil, combo == KeyCombo(.returnKey) { return false }
         guard let action = shortcuts.action(for: combo) else { return false }
         if !isRepeat || action.repeatsWhileHeld { perform(action) }
         return true
@@ -624,6 +643,28 @@ extension AppModel {
     /// Why the Mac is being kept awake and how to stop, for the footer; nil when it may sleep.
     var awakeFooter: (reason: String, turnOff: () -> Void)? {
         keepAwake.footerReason(clock: clock).map { ($0, { self.keepAwake.turnOffActive() }) }
+    }
+
+    /// The apps the Choose an app page lists.
+    var appPickerList: AppPickerList {
+        AppPickerList(
+            running: keepAwake.runningApps, dockBundleIDs: appLibrary.dockBundleIDs,
+            installed: appLibrary.installed ?? [], chosen: keepAwake.rules.apps, query: appSearchText)
+    }
+
+    /// Opens the Choose an app page, ready to search.
+    func openAppPicker() {
+        appSearchText = ""
+        wantsSearchFocus = true
+        screen = .chooseApp
+    }
+
+    /// Adds an app to those that keep the Mac awake while open; one already there stays as it is.
+    ///
+    /// - Parameter app: The app.
+    func choose(_ app: KeepAwakeApp) {
+        guard !keepAwake.rules.apps.contains(where: { $0.bundleIdentifier == app.bundleIdentifier }) else { return }
+        keepAwake.rules.apps.append(app)
     }
 
     /// How a part is doing.

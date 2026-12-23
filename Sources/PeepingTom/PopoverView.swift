@@ -27,6 +27,7 @@ struct PopoverView: View {
                     SettingsView(model: model, sceneMoment: sceneMoment, showsEnd: showsSettingsEnd)
                 case .shortcuts: ShortcutsView(model: model)
                 case .appearance: AppearanceView(model: model)
+                case .chooseApp: AppPickerView(model: model)
                 }
             }
         }
