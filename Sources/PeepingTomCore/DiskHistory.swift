@@ -131,7 +131,7 @@ public struct DiskHistory: Codable, Equatable, Sendable {
 }
 
 /// Adds two byte counts, stopping at the largest number instead of trapping on a damaged file.
-private func clampedSum(_ first: UInt64, _ second: UInt64) -> UInt64 {
+func clampedSum(_ first: UInt64, _ second: UInt64) -> UInt64 {
     let (sum, overflow) = first.addingReportingOverflow(second)
     return overflow ? .max : sum
 }
