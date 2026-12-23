@@ -194,8 +194,8 @@ struct SettingsView: View {
                     isOn: Binding(get: { usage.showsNumbers }, set: { usage.showsNumbers = $0 })
                 )
                 .toggleStyle(InkSwitchStyle(isMuted: !usage.isOn))
+                // Dims it further.
                 .disabled(!usage.isOn)
-                .opacity(usage.isOn ? 1 : 0.5)
             }
         }
         .padding(.leading, 16)
