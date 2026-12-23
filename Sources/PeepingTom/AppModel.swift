@@ -163,6 +163,8 @@ final class AppModel {
     /// Looks for a new version and installs it, or nil where the app can't replace itself: unbundled, or run from
     /// the disk image.
     var updateInApp: (() -> Void)?
+    /// Opens the popover unless it is open; set by the app delegate.
+    var showPopover: () -> Void = {}
     /// Gives the popover the light or dark appearance, or the system's; set by the app delegate.
     var applyAppearanceMode: (AppearanceMode) -> Void = { _ in }
 
@@ -375,6 +377,16 @@ final class AppModel {
         }
     }
 
+    /// Opens the popover on a part's page, closing whatever else it showed; a click on a notification does this.
+    ///
+    /// - Parameter part: The part.
+    func open(_ part: PartTab) {
+        recordingAction = nil
+        selectedJob = nil
+        screen = part.screen
+        showPopover()
+    }
+
     /// Goes back one page: from a job to the schedule, from Settings to the part it was opened from, from shortcuts or Appearance to Settings; on
     /// the schedule it clears the row picked with the arrow keys, then closes the popover.
     func back() {
@@ -562,7 +574,7 @@ final class AppModel {
 }
 
 /// The parts of the app, as the header's tabs list them.
-enum PartTab: CaseIterable {
+enum PartTab: String, CaseIterable {
     case jobs, disk, usage
 
     /// The tab a page belongs to, or nil for Settings and its pages.

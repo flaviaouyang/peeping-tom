@@ -28,8 +28,34 @@ private final class FakeDisk: DiskReader {
     }
 }
 
+/// Keeps what would have been asked of macOS.
+private final class FakeNotifier: Notifier {
+    private(set) var requests = 0
+    private(set) var posted: [(text: DiskNotificationText, part: PartTab)] = []
+
+    func requestPermission() { requests += 1 }
+
+    func post(_ text: DiskNotificationText, opening part: PartTab) { posted.append((text, part)) }
+}
+
 private struct NoCauses: DiskCauseFinding {
     func cause(of program: String, since: Date) throws -> DiskCause? { nil }
+}
+
+/// Holds a judgement until the test lets it go.
+private final class HeldCauses: DiskCauseFinding {
+    private let asked = Mutex(false)
+    private let held = DispatchSemaphore(value: 0)
+
+    var isAsked: Bool { asked.withLock { $0 } }
+
+    func release() { held.signal() }
+
+    func cause(of program: String, since: Date) throws -> DiskCause? {
+        asked.withLock { $0 = true }
+        _ = held.wait(timeout: .now() + 10)
+        return nil
+    }
 }
 
 @MainActor
@@ -41,9 +67,11 @@ private struct NoCauses: DiskCauseFinding {
         DiskMonitor(defaults: defaults, makeRecorder: recorder(disk), interval: interval)
     }
 
-    private func recorder(_ disk: FakeDisk) -> @Sendable () -> DiskRecorder {
+    private func recorder(
+        _ disk: FakeDisk, causes: any DiskCauseFinding = NoCauses()
+    ) -> @Sendable () -> DiskRecorder {
         let store = DiskHistoryStore(directory: folder)
-        return { DiskRecorder(reader: disk, store: store, causes: NoCauses()) }
+        return { DiskRecorder(reader: disk, store: store, causes: causes) }
     }
 
     /// Waits for something the sampling task does, for at most ten seconds.
@@ -174,6 +202,100 @@ private struct NoCauses: DiskCauseFinding {
         try await wait { !model.disk.isRefreshing }
         #expect(disk.count == 2)
         model.disk.setOn(false)
+    }
+
+    @Test func permissionIsAskedOnlyWhenTheUserTurnsDiskOn() {
+        defer { removeFolder() }
+        let notifier = FakeNotifier()
+        let monitor = monitor(FakeDisk())
+        monitor.notifier = notifier
+        monitor.refresh()
+        monitor.setOn(false)
+        #expect(notifier.requests == 0)
+        monitor.setOn(true)
+        monitor.setOn(true)
+        #expect(notifier.requests == 1)
+        monitor.setOn(false)
+        #expect(notifier.requests == 1)
+    }
+
+    @Test func diskLeftOnAsksForNoPermissionAtLaunch() async throws {
+        defer { removeFolder() }
+        defaults.set(true, forKey: "showsDisk")
+        let notifier = FakeNotifier()
+        let monitor = monitor(FakeDisk())
+        monitor.notifier = notifier
+        try await wait { monitor.checkedAt != nil }
+        #expect(notifier.requests == 0)
+        monitor.setOn(false)
+    }
+
+    @Test func aProgramOverItsLimitIsToldOnce() async throws {
+        defer { removeFolder() }
+        let notifier = FakeNotifier()
+        let monitor = monitor(FakeDisk(step: 6_000_000_000))
+        monitor.notifier = notifier
+        monitor.setOn(true)
+        try await wait { monitor.checkedAt != nil }
+        // One reading has nothing to compare with.
+        #expect(notifier.posted.isEmpty)
+        for _ in 1...2 {
+            monitor.refresh()
+            try await wait { !monitor.isRefreshing }
+        }
+        #expect(notifier.posted.map(\.text.title) == ["com.example.indexer is writing a lot"])
+        #expect(notifier.posted.map(\.part) == [.disk])
+        monitor.setOn(false)
+    }
+
+    @Test func turningDiskOffDuringACheckSendsNothing() async throws {
+        defer { removeFolder() }
+        let notifier = FakeNotifier()
+        let causes = HeldCauses()
+        let monitor = DiskMonitor(
+            defaults: defaults, makeRecorder: recorder(FakeDisk(step: 6_000_000_000), causes: causes),
+            interval: .seconds(3_600))
+        monitor.notifier = notifier
+        monitor.setOn(true)
+        try await wait { monitor.checkedAt != nil }
+        monitor.refresh()
+        try await wait { causes.isAsked }
+        monitor.setOn(false)
+        causes.release()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(notifier.posted.isEmpty)
+    }
+
+    @Test func aClickedNotificationOpensTheDiskPage() {
+        let model = AppModel(loader: { [] }, defaults: defaults)
+        var shown = 0
+        model.showPopover = { shown += 1 }
+        let job = Job(label: "com.example.first", source: .userAgent, triggers: [.atLoad])
+        for screen in [AppModel.Screen.schedule, .settings, .appearance, .shortcuts] {
+            model.screen = screen
+            model.selectedJob = job
+            model.recordingAction = .refresh
+            model.open(.disk)
+            #expect(model.screen == .disk)
+            #expect(model.tab == .disk)
+            #expect(model.selectedJob == nil)
+            #expect(model.recordingAction == nil)
+        }
+        #expect(shown == 4)
+    }
+
+    @Test func aNotificationNamesThePartItOpens() {
+        for part in PartTab.allCases { #expect(PartTab(userInfo: part.userInfo) == part) }
+        #expect(PartTab(userInfo: [:]) == nil)
+        #expect(PartTab(userInfo: ["part": "com.example"]) == nil)
+    }
+
+    @Test func onlyAnAppBundleMayUseTheSystemsNotifications() {
+        let app = URL(filePath: "/com.example/Example.app")
+        #expect(SystemNotifier.isAvailable(bundle: app, identifier: "com.example.app"))
+        #expect(!SystemNotifier.isAvailable(bundle: app, identifier: nil))
+        #expect(!SystemNotifier.isAvailable(bundle: URL(filePath: "/com.example/debug"), identifier: "com.example.app"))
+        #expect(SystemNotifier { _ in } == nil)
     }
 
     @Test func settingsGoesBackToTheTabItWasOpenedFrom() {

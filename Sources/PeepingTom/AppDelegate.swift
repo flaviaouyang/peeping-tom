@@ -43,6 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         statusItem = item
+
+        // Last, since a click that launched the app is handed over at once and needs the status item.
+        model.showPopover = { [weak self] in self?.showPopover() }
+        model.disk.notifier = SystemNotifier { [weak self] in self?.model.open($0) }
     }
 
     /// A main menu with only an Edit menu, so the search field gets ⌘X, ⌘C, ⌘V, ⌘A, ⌘Z and ⇧⌘Z. An accessory app
@@ -73,13 +77,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     @objc private func togglePopover() {
-        guard let button = statusItem?.button else { return }
         if popover.isShown {
             popover.performClose(nil)
             return
         }
         // A transient popover closes on the click that reaches this button; don't reopen it.
         guard Date().timeIntervalSince(lastClosed) > 0.3 else { return }
+        showPopover()
+    }
+
+    private func showPopover() {
+        guard let button = statusItem?.button else { return }
+        if popover.isShown {
+            NSApp.activate()
+            popover.contentViewController?.view.window?.makeKey()
+            return
+        }
         if let window = button.window, let screen = window.screen ?? NSScreen.main {
             let anchor = window.convertToScreen(button.convert(button.bounds, to: nil)).midX
             model.preparePopover(anchor: anchor, screen: screen.visibleFrame)
