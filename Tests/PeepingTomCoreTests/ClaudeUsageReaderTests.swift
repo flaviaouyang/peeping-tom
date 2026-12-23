@@ -54,6 +54,12 @@ import Testing
             ])
     }
 
+    @Test(arguments: ["true", "false", "-1", "101", "1e30", #""95""#])
+    func anOddPercentageIsUnknown(percent: String) async throws {
+        let reading = try await read(report(#"{"limits":[{"kind":"session","percent":\#(percent)}]}"#))
+        #expect(reading.limits.map(\.usedPercent) == [nil])
+    }
+
     @Test func resetsComeWithAReadyReadingAndWhileSignedOut() async throws {
         let resets = LimitResets(availableCount: 2, resets: nil, readAt: date("2026-12-16T15:00:00Z"))
         let lines = report(#"{"limits":[]}"#)

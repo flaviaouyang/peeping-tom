@@ -58,11 +58,11 @@ struct RPCConversation: Equatable, Sendable {
     }
 
     private static func reply(_ line: String) -> (Int, Reply)? {
-        guard let message = JSON.object(line), message["method"] == nil, let id = message["id"] as? Int else {
+        guard let message = JSON.object(line), message["method"] == nil, let id = JSON.integer(message["id"]) else {
             return nil
         }
         if let error = message["error"] as? [String: Any] {
-            return (id, .failure(code: error["code"] as? Int, message: error["message"] as? String ?? ""))
+            return (id, .failure(code: JSON.integer(error["code"]), message: error["message"] as? String ?? ""))
         }
         return (id, .result(message["result"] as? [String: Any] ?? [:]))
     }

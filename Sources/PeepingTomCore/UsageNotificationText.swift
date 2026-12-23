@@ -30,7 +30,7 @@ public struct UsageNotificationText: NotificationText, Equatable {
                 ?? ""
         case .reset(let reset, let readAt):
             let name = reset.title ?? "Limit reset"
-            let expires = reset.expiresAt.map { Int($0.timeIntervalSince1970) } ?? 0
+            let expires = String(format: "%.0f", reset.expiresAt?.timeIntervalSince1970.rounded(.down) ?? 0)
             id = "usage:\(alert.vendor.rawValue):reset:\(name):\(expires)"
             title = "\(vendor) reset expires soon"
             var sentences: [String] = []
@@ -52,7 +52,7 @@ public struct UsageNotificationText: NotificationText, Equatable {
 
     /// A length of time in its two largest units: "3 days 20 hours", "1 hour 5 minutes" or "12 minutes".
     private static func duration(_ seconds: TimeInterval) -> String {
-        let minutes = max(Int((seconds / 60).rounded(.up)), 1)
+        let minutes = UsageText.minutes(in: seconds)
         let (days, hours) = (minutes / 1_440, minutes / 60 % 24)
         let parts =
             days > 0

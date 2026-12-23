@@ -51,6 +51,18 @@ private func reset(title: String? = "Full reset", readAt: Date? = nil) -> UsageA
         #expect(text(.chatGPT, limit(94)).body == "")
     }
 
+    @Test(arguments: [1e30, .infinity, .greatestFiniteMagnitude])
+    func anAbsurdlyLateTimeIsStillWorded(seconds: TimeInterval) {
+        #expect(text(.chatGPT, limit(94, after: seconds)).body == "It resets in 36500 days.")
+        #expect(UsageText.timeLeft(until: now + seconds, now: now) == "36500d")
+        #expect(UsageText.timeLeft(until: now - seconds, now: now) == "1m")
+    }
+
+    @Test func anAbsurdlyLateExpiryIsStillWorded() {
+        let reset = LimitResets.Reset(title: "Full reset", status: nil, expiresAt: Date(timeIntervalSince1970: 1e30))
+        #expect(text(.claude, .reset(reset, readAt: nil)).body.hasPrefix("Full reset, "))
+    }
+
     @Test func aResetSaysWhenItExpires() {
         let text = text(.claude, reset())
         #expect(text.title == "Claude reset expires soon")

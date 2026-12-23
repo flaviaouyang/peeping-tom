@@ -36,6 +36,15 @@ import Testing
             ])
     }
 
+    @Test(arguments: ["false", "true", "-0.5", "1.5", "1e30", #""0.5""#, "null"])
+    func anOddShareIsUnknown(fraction: String) async throws {
+        let group = #"[{"name":"Gemini Models","buckets":[{"window":"5h","remaining_fraction":\#(fraction)}]}]"#
+        let reading = try await read(answer(group))
+        #expect(reading.limits.map(\.usedPercent) == [nil])
+        var alerts = UsageAlerts()
+        #expect(alerts.judge(VendorUsage(reading), at: Date()).isEmpty)
+    }
+
     @Test func severalOtherGroupsKeepTheirNames() async throws {
         let bucket = #""buckets":[{"window":"5h"}]"#
         let groups = "[{\"name\":\"Example models\",\(bucket)},{\"name\":\"Sample models\",\(bucket)},{\(bucket)}]"

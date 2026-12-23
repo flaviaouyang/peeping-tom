@@ -91,7 +91,7 @@ public struct ClaudeUsageReader: UsageReader {
         }
         // Claude Code leaves out the length, which its kinds fix.
         return UsageLimit(
-            window: window, scope: scope, usedPercent: row["percent"] as? Double,
+            window: window, scope: scope, usedPercent: JSON.percent(row["percent"]),
             windowDuration: window == .session ? 5 * 3_600 : 7 * 86_400, resetsAt: JSON.date(row["resets_at"]))
     }
 }
