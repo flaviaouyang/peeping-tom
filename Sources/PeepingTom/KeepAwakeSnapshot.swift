@@ -5,7 +5,8 @@ import SwiftUI
 extension Snapshot {
     /// Writes Keep awake, light and dark, at the initial, smallest and an enlarged size: the end of Settings with it
     /// off and on, the Choose an app page, and the footer for each reason to stay awake; then the page searched, the
-    /// return from it to Settings, and the times on a 12-hour clock.
+    /// return from it to Settings, and the times on a 12-hour clock. Last, the edges: no app chosen, long names, times
+    /// with two-digit hours, and the page while it looks for apps and when there are none.
     static func writeKeepAwake(calendar: Calendar, to directory: URL) throws {
         let suite = "io.github.flaviaouyang.peeping-tom.snapshot-keep-awake"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
@@ -14,10 +15,14 @@ extension Snapshot {
         // The day of the approved frames, a Tuesday, inside the default schedule.
         let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 8, minute: 52)) ?? Date()
         // Without a power assertion the Mac is never really kept awake.
-        func makeModel(_ clock: ClockStyle) -> AppModel {
+        func makeModel(
+            _ clock: ClockStyle, at moment: Date? = nil, events: DemoApps.Events = DemoApps.Events(),
+            directory: DemoApps.Directory? = DemoApps.Directory()
+        ) -> AppModel {
+            let now = moment ?? now
             let model = AppModel(
-                loader: { [] }, defaults: defaults, clock: clock, systemEvents: DemoApps.Events(),
-                appDirectory: DemoApps.Directory(), keepAwakeNow: { now })
+                loader: { [] }, defaults: defaults, clock: clock, systemEvents: events, appDirectory: directory,
+                keepAwakeNow: { now })
             model.loginItem = LoginItem(isEnabled: { true }, setEnabled: { _ in })
             model.show(DemoJobs.all, at: now)
             model.disk.setOn(true)
@@ -92,6 +97,39 @@ extension Snapshot {
         twelveHour.keepAwake.rules = allOn
         twelveHour.screen = .settings
         try shot("on-12-hour", twelveHour, sizes: initial)
+
+        // The first use of "While chosen apps are open".
+        model.keepAwake.rules = KeepAwakeRules(isAppsOn: true)
+        model.screen = .settings
+        try shot("on-no-apps", model, sizes: initial)
+
+        let longNames = makeModel(.twentyFourHour, directory: DemoApps.Directory(adding: DemoApps.longest))
+        longNames.keepAwake.rules = KeepAwakeRules(isAppsOn: true, apps: [DemoApps.longest[0]])
+        longNames.screen = .settings
+        try shot("on-long-name", longNames, sizes: initial)
+        longNames.openAppPicker()
+        longNames.appSearchText = "Very Long"
+        try shot("choose-app-long-name", longNames, sizes: initial)
+
+        // 12:52 in the afternoon, inside an overnight window that ends at 12:30 the next day.
+        let afterNoon = calendar.date(bySettingHour: 12, minute: 52, second: 0, of: now) ?? now
+        let afternoon = makeModel(.twelveHour, at: afterNoon)
+        afternoon.keepAwake.rules = KeepAwakeRules(
+            isManualOn: true, isScheduleOn: true,
+            schedule: KeepAwakeSchedule(from: TimeOfDay(hour: 12, minute: 45), to: TimeOfDay(hour: 12, minute: 30)))
+        try shot("footer-12-hour-wide-times", afternoon, sizes: initial)
+        afternoon.screen = .settings
+        try shot("on-12-hour-wide-times", afternoon, sizes: initial)
+
+        // With no directory the search for apps never finishes.
+        let looking = makeModel(.twentyFourHour, directory: nil)
+        looking.openAppPicker()
+        try shot("choose-app-loading", looking, sizes: initial)
+        let none = makeModel(
+            .twentyFourHour, events: DemoApps.Events(running: []),
+            directory: DemoApps.Directory(installed: [], dock: []))
+        none.openAppPicker()
+        try shot("choose-app-empty", none, sizes: initial)
     }
 }
 
@@ -120,6 +158,11 @@ enum DemoApps {
     }
 
     static let longNamed = app("Very Long Video Exporter Name")
+    /// Names too long for a row.
+    static let longest = [
+        app("Very Long Video Exporter Name for Archived Footage"),
+        app("Very Long Photo Backup and Archive Companion"),
+    ]
     /// The four open apps of the approved frame.
     private static let open = drawings.prefix(4).map { app($0.name) }
     static let chosen = [app("Video Exporter"), app("Photo Backup")]
@@ -130,14 +173,24 @@ enum DemoApps {
 
     /// The open apps, one that only the footer's long name needs, and a background process that is never listed.
     final class Events: SystemEvents {
-        let runningApps = DemoApps.open + [DemoApps.longNamed, DemoApps.app("Background Helper")]
+        let runningApps: [KeepAwakeApp]
+        init(running: [KeepAwakeApp] = DemoApps.open + [DemoApps.longNamed, DemoApps.app("Background Helper")]) {
+            runningApps = running
+        }
         func start(onChange: @escaping @MainActor () -> Void) {}
         func stop() {}
     }
 
     final class Directory: AppDirectory {
-        private let installed = DemoApps.installed
-        let dockBundleIDs = Set(DemoApps.open.map(\.bundleIdentifier))
+        private let installed: [KeepAwakeApp]
+        let dockBundleIDs: Set<String>
+        init(
+            installed: [KeepAwakeApp] = DemoApps.installed, adding extra: [KeepAwakeApp] = [],
+            dock: [KeepAwakeApp] = DemoApps.open
+        ) {
+            self.installed = installed + extra
+            dockBundleIDs = Set(dock.map(\.bundleIdentifier))
+        }
         nonisolated func installedApps() -> [KeepAwakeApp] { installed }
         func icon(for bundleIdentifier: String) -> NSImage? { DemoApps.icons[bundleIdentifier] }
     }
