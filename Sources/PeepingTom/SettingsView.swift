@@ -159,7 +159,8 @@ struct SettingsView: View {
     }
 
     /// Usage, what it does, and under it the vendors it asks and the menu bar's numbers. The vendors can be chosen
-    /// while Usage is off, so none is asked unwanted once it is on.
+    /// while Usage is off, so none is asked unwanted once it is on; they are muted then, and the numbers can't be
+    /// changed, since neither does anything yet.
     @ViewBuilder private var usageSwitches: some View {
         let usage = model.usage
         line {
@@ -180,10 +181,11 @@ struct SettingsView: View {
                     ) {
                         HStack(spacing: 8) {
                             VendorLogo(vendor: vendor, size: 16).accessibilityHidden(true)
+                                .opacity(usage.isOn ? 1 : 0.5)
                             Text(UsageText.name(vendor))
                         }
                     }
-                    .toggleStyle(InkSwitchStyle())
+                    .toggleStyle(InkSwitchStyle(isMuted: !usage.isOn))
                 }
             }
             line {
@@ -191,7 +193,9 @@ struct SettingsView: View {
                     "Numbers in the menu bar",
                     isOn: Binding(get: { usage.showsNumbers }, set: { usage.showsNumbers = $0 })
                 )
-                .toggleStyle(InkSwitchStyle())
+                .toggleStyle(InkSwitchStyle(isMuted: !usage.isOn))
+                .disabled(!usage.isOn)
+                .opacity(usage.isOn ? 1 : 0.5)
             }
         }
         .padding(.leading, 16)
@@ -309,7 +313,11 @@ struct MiniArt: View {
 
 /// The design's switch: an ink-outlined pill whose knob turns paper on ink when on.
 struct InkSwitchStyle: ToggleStyle {
+    /// Whether it has no effect for now, which draws it in the muted ink.
+    var isMuted = false
+
     func makeBody(configuration: Configuration) -> some View {
+        let ink = isMuted ? Theme.inkMuted : Theme.ink
         Button {
             configuration.isOn.toggle()
         } label: {
@@ -317,14 +325,15 @@ struct InkSwitchStyle: ToggleStyle {
                 configuration.label
                 Spacer()
                 Capsule(style: .circular)
-                    .fill(configuration.isOn ? Theme.ink : .clear)
-                    .overlay(Capsule(style: .circular).strokeBorder(Theme.ink))
+                    .fill(configuration.isOn ? ink : .clear)
+                    .overlay(Capsule(style: .circular).strokeBorder(ink))
                     .frame(width: 32, height: 18)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle().fill(configuration.isOn ? Theme.ground : Theme.ink).frame(width: 12, height: 12)
+                        Circle().fill(configuration.isOn ? Theme.ground : ink).frame(width: 12, height: 12)
                             .padding(3)
                     }
             }
+            .foregroundStyle(ink)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
