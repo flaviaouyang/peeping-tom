@@ -2,6 +2,14 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+Three new parts, all optional and off until you turn them on. Each works only while Peeping Tom is open.
+
+- Disk shows the last 24 hours of writes to your SSD and the programs that wrote the most, and notifies you when one program or the whole disk writes unusually much. It can name some known causes of Docker's writes.
+- Usage shows the limits and limit resets of your Claude, Antigravity and ChatGPT plans, can put the numbers in the menu bar, and notifies you when a limit is nearly used up or a reset is about to expire. It asks each vendor's own installed tool, which goes online with its own sign-in. Peeping Tom never reads your tokens or keychain and never spends a reset.
+- Keep awake stops your Mac from sleeping until you turn it off, while apps you choose are open, or on a schedule. The display can still sleep. It never touches your jobs.
+
 ## 1.4.0 (2026-12-16)
 
 - You can update from inside the app. Click Check for updates in Settings, and Peeping Tom asks GitHub whether there is a newer version, shows what changed and, if you agree, installs it and reopens. That click is the only time the app connects to the internet.
