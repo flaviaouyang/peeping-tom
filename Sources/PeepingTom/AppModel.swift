@@ -115,6 +115,8 @@ final class AppModel {
     private(set) var tab = PartTab.jobs
     /// The Disk part: its switch, its sampling and what it last read.
     let disk: DiskMonitor
+    /// The Usage part: its switches, its checks and what they last found.
+    let usage: UsageMonitor
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
     /// How far the Appearance page is scrolled, kept for the same reason.
@@ -190,15 +192,19 @@ final class AppModel {
     ///   - clock: How times read; snapshots pin it, so their pictures don't follow this Mac's setting.
     ///   - diskRecorder: Makes what samples the disk while Disk is on; only the app itself passes one, so tests and
     ///     snapshots never read this Mac's disk.
+    ///   - usageReaders: What asks each vendor's tool while Usage is on; only the app itself passes them, so tests
+    ///     and snapshots never run a tool.
     init(
         loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
-        now: Date = Date(), clock: ClockStyle = .current, diskRecorder: (@Sendable () -> DiskRecorder)? = nil
+        now: Date = Date(), clock: ClockStyle = .current, diskRecorder: (@Sendable () -> DiskRecorder)? = nil,
+        usageReaders: [UsageVendor: any UsageReader] = [:]
     ) {
         self.loader = loader
         self.defaults = defaults
         self.now = now
         self.clock = clock
         disk = DiskMonitor(defaults: defaults, makeRecorder: diskRecorder)
+        usage = UsageMonitor(defaults: defaults, readers: usageReaders)
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =
@@ -364,6 +370,7 @@ final class AppModel {
         case .refresh:
             reload(acknowledged: true)
             if screen == .disk { disk.refresh() }
+            if screen == .usage { usage.refresh() }
         case .previous: moveHighlight(by: -1)
         case .next: moveHighlight(by: 1)
         case .open:
@@ -508,6 +515,7 @@ final class AppModel {
         now = Date()
         regroup()
         reload()
+        usage.refreshIfOld()
         ticker?.cancel()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
@@ -608,12 +616,12 @@ extension AppModel {
     /// How a part is doing.
     ///
     /// - Parameter tab: The part.
-    /// - Returns: Its tone; Usage is always off until it is built.
+    /// - Returns: Its tone.
     func tone(of tab: PartTab) -> PartTone {
         switch tab {
         case .jobs: .plain
         case .disk: disk.tone
-        case .usage: .none
+        case .usage: usage.tone(at: now)
         }
     }
 }
