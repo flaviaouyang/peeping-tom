@@ -56,12 +56,61 @@ extension Snapshot {
         try render(
             PopoverView(model: twelveHour, showsResets: true),
             to: directory.appending(path: "usage-resets-open-12-hour.png"))
+        try writeMenuBarUsage(demo: demo, to: directory)
         model.usage.showsNumbers = true
         model.screen = .settings
         try shot("settings-usage")
         for vendor in UsageVendor.allCases { model.usage.set(vendor, isOn: false) }
         model.screen = .usage
         try shot("usage-no-vendor", sizes: initial)
+    }
+
+    /// Writes the menu bar numbers on a light and a dark strip: as approved, then with vendors that can't be read.
+    private static func writeMenuBarUsage(demo: DemoUsage, to directory: URL) throws {
+        for (name, readings) in [("menubar-usage", demo.menuBar), ("menubar-usage-unknown", demo.cannotRead)] {
+            var usage: [UsageVendor: VendorUsage] = [:]
+            for reading in readings {
+                if usage[reading.vendor]?.update(with: reading) == nil { usage[reading.vendor] = VendorUsage(reading) }
+            }
+            guard
+                let numbers = UsageMenuBar(
+                    isOn: true, showsNumbers: true, vendors: Set(UsageVendor.allCases), usage: usage, now: demo.now)
+            else { continue }
+            let image = MenuBarUsage.image(numbers)
+            for (tone, appearance, ground) in [
+                ("light", NSAppearance.Name.aqua, 0xDFE3EE), ("dark", .darkAqua, 0x18171C),
+            ] {
+                try writeStrip(
+                    image, appearance: appearance, ground: ground,
+                    to: directory.appending(path: "\(name)-\(tone).png"))
+            }
+        }
+    }
+
+    /// Writes an image at twice its size on a strip as high as a menu bar.
+    private static func writeStrip(_ image: NSImage, appearance: NSAppearance.Name, ground: Int, to url: URL) throws {
+        let size = CGSize(width: image.size.width + 24, height: 24)
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)
+        else { throw CocoaError(.fileWriteUnknown) }
+        // Set before the context is made, so that it draws at twice the size.
+        bitmap.size = size
+        guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw CocoaError(.fileWriteUnknown) }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = context
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            NSColor(
+                srgbRed: CGFloat(ground >> 16 & 0xFF) / 255, green: CGFloat(ground >> 8 & 0xFF) / 255,
+                blue: CGFloat(ground & 0xFF) / 255, alpha: 1
+            ).setFill()
+            CGRect(origin: .zero, size: size).fill()
+            image.draw(in: CGRect(origin: CGPoint(x: 12, y: 1), size: image.size))
+        }
+        try bitmap.representation(using: .png, properties: [:])?.write(to: url)
     }
 }
 
@@ -134,6 +183,14 @@ struct DemoUsage {
         [
             claude(firstExpires: date(2026, 12, 25, 23, 59)), antigravity,
             chatGPT(readAt: now, session: 4 * Self.hour + 56 * 60, weekly: 94),
+        ]
+    }
+
+    /// The numbers of the approved menu bar frame.
+    var menuBar: [UsageReading] {
+        [
+            claude(firstExpires: date(2026, 12, 25, 23, 59)), antigravity,
+            chatGPT(readAt: now, session: 4 * Self.hour + 56 * 60, weekly: 92),
         ]
     }
 
