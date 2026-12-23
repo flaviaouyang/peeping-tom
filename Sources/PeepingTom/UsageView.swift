@@ -84,7 +84,7 @@ private struct VendorCard: View {
                 VendorLogo(vendor: card.vendor)
                 Spacer()
                 if let label = card.label {
-                    Text(label).font(Theme.text(12, .medium)).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    Text(label).font(Theme.text(12)).foregroundStyle(Theme.inkMuted).lineLimit(1)
                 }
             }
             .frame(height: 20)
@@ -144,7 +144,7 @@ private struct LimitLine: View {
             Text(limit.name).font(Theme.text(13)).minimumScaleFactor(0.8).help(limit.name)
                 .frame(width: 96, alignment: .leading)
             bar.padding(.leading, 8)
-            Text(limit.used).font(Theme.text(13, limit.needsAttention ? .semibold : .medium))
+            Text(limit.used).font(Theme.text(13, limit.needsAttention ? .bold : .regular))
                 .foregroundStyle(limit.needsAttention ? Theme.failed : Theme.ink)
                 .frame(width: 44, alignment: .trailing)
             Text(limit.left ?? "").font(Theme.text(12)).foregroundStyle(Theme.inkMuted)
@@ -190,7 +190,7 @@ private struct FactLine: View {
             Text(fact.name).font(Theme.text(13))
             Spacer(minLength: 0)
             if let detail = fact.detail { Text(detail).font(Theme.text(12)).foregroundStyle(Theme.inkMuted) }
-            Text(fact.value).font(Theme.text(13, .medium))
+            Text(fact.value).font(Theme.text(13))
         }
         .lineLimit(1)
         .frame(height: 20)
@@ -232,10 +232,10 @@ private struct ResetLines: View {
             Spacer(minLength: 0)
             if !isOpen, let detail = resets.detail {
                 // Red here says why the tab is.
-                Text(detail).font(Theme.text(12, resets.needsAttention ? .semibold : .regular))
+                Text(detail).font(Theme.text(12, resets.needsAttention ? .bold : .regular))
                     .foregroundStyle(resets.needsAttention ? Theme.failed : Theme.inkMuted)
             }
-            Text(resets.value).font(Theme.text(13, .medium))
+            Text(resets.value).font(Theme.text(13))
         }
         .lineLimit(1)
         .frame(height: 20)
@@ -248,7 +248,7 @@ private struct ResetLines: View {
                 DottedRule(color: Theme.inkMuted)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 8) {
-                        Text(item.title).font(Theme.text(12, .medium)).lineLimit(1).help(item.title)
+                        Text(item.title).font(Theme.text(12)).lineLimit(1).help(item.title)
                         Spacer(minLength: 0)
                         if let expires = item.expires { Text(expires).font(Theme.text(12)).fixedSize() }
                     }
