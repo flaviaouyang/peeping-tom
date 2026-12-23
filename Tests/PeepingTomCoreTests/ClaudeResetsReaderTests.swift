@@ -112,7 +112,8 @@ import Testing
     }
 
     @Test(arguments: [
-        "https://example.com/api/usage?cedar_ember=10", "https://example.com/api/usage?cedar_ember=1&other=2",
+        "https://example.com/api/usage?cedar_ember=10", "https://example.com/api/usage?cedar_ember=1&cedar_ember=2",
+        "https://example.com/api/usage?not_cedar_ember=1", "https://example.com/api/usage?cedar_ember",
         "https://example.com/api/usage?other=/usage?cedar_ember=1", "https://example.com/usage/other?cedar_ember=1",
         "https://example.com/other?next=/usage?cedar_ember=1", "https://example.com/other#/usage?cedar_ember=1",
         "https://example.com/api/example-usage?cedar_ember=1",
@@ -122,6 +123,10 @@ import Testing
         #expect(try read([other]) == nil)
         // Nor does a newer one hide the real response.
         #expect(try read([entry(#"{"cedar_ember":{"grants":[]}}"#), other])?.availableCount == 0)
+    }
+
+    @Test func otherParametersMayFollow() throws {
+        #expect(try read([entry(Self.grants, address: "\(Self.usage)&example=1")])?.availableCount == 3)
     }
 
     @Test func aKeyMayNameItsSites() throws {
