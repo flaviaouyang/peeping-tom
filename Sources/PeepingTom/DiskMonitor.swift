@@ -55,6 +55,8 @@ final class DiskMonitor {
         isOn = defaults.bool(forKey: "showsDisk")
     }
 
+    deinit { sampling?.cancel() }
+
     /// How the Disk tab is coloured.
     var tone: PartTone {
         guard isOn, case .ready(let summary) = state else { return .none }
@@ -116,7 +118,8 @@ final class DiskMonitor {
         sampling = Task { [weak self] in
             let recorder = await recorder.value
             while !Task.isCancelled {
-                await self?.check(recorder)
+                // Held only during the check, so the monitor can go away between two.
+                guard await self?.check(recorder) != nil else { return }
                 guard (try? await Task.sleep(for: interval)) != nil else { return }
             }
         }
