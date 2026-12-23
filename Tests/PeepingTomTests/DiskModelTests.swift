@@ -395,7 +395,7 @@ private final class HeldCauses: DiskCauseFinding {
         #expect(closed)
     }
 
-    @Test func jobsIsAlwaysPlainAndUsageIsOff() {
+    @Test func jobsIsAlwaysPlainAndTheOthersStartOff() {
         let model = AppModel(loader: { [] }, defaults: defaults)
         #expect(model.tone(of: .jobs) == .plain)
         #expect(model.tone(of: .disk) == .none)

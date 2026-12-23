@@ -5,7 +5,11 @@ import SwiftUI
 /// Owns the status item and the popover it opens.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
-    private let model = AppModel(diskRecorder: { DiskRecorder() })
+    private let model = AppModel(
+        diskRecorder: { DiskRecorder() },
+        usageReaders: [
+            .claude: ClaudeUsageReader(), .antigravity: AntigravityUsageReader(), .chatGPT: CodexUsageReader(),
+        ])
     private let updater = Updater()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
@@ -48,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.showPopover = { [weak self] in self?.showPopover() }
         model.disk.notifier = SystemNotifier { [weak self] in self?.model.open($0) }
         model.disk.startIfNeeded()
+        model.usage.startIfNeeded()
     }
 
     /// A main menu with only an Edit menu, so the search field gets ⌘X, ⌘C, ⌘V, ⌘A, ⌘Z and ⇧⌘Z. An accessory app
