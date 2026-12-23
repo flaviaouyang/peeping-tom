@@ -15,6 +15,8 @@ final class Subprocess: @unchecked Sendable {
             case failed
             /// It took too long and was stopped; it may have printed something first.
             case timedOut
+            /// It printed more than the app holds and was stopped; what it printed is dropped.
+            case tooLong
         }
 
         /// The lines of its standard output.
@@ -27,9 +29,13 @@ final class Subprocess: @unchecked Sendable {
 
     /// Why the command was ended before it exited by itself.
     private enum Stop {
-        case answered, timedOut, cancelled
+        case answered, timedOut, tooLong, cancelled
     }
 
+    /// The most bytes kept of its standard output, and of its standard error.
+    static let maxOutput = 4 << 20
+    /// The most bytes in one line of a conversation.
+    static let maxLine = 2 << 20
     /// How long the command has to end by itself before it is killed.
     private static let grace: TimeInterval = 1
     /// The time between two looks at whether everything has ended.
@@ -119,7 +125,7 @@ final class Subprocess: @unchecked Sendable {
         try? outputPipe.fileHandleForWriting.close()
         try? errorPipe?.fileHandleForWriting.close()
         read(outputPipe) { self.receive($0) }
-        if let errorPipe { read(errorPipe) { self.errors.append($0) } }
+        if let errorPipe { read(errorPipe) { if self.fits($0, after: self.errors) { self.errors.append($0) } } }
         let source = DispatchSource.makeProcessSource(identifier: group.id, eventMask: .exit, queue: queue)
         source.setEventHandler { self.exited() }
         exitSource = source
@@ -147,13 +153,24 @@ final class Subprocess: @unchecked Sendable {
         }
     }
 
+    /// Whether there is room for more output; without it the command is stopped.
+    private func fits(_ chunk: Data, after kept: Data) -> Bool {
+        if kept.count + chunk.count > Self.maxOutput { stop(.tooLong) }
+        return stopped != .tooLong && kept.count + chunk.count <= Self.maxOutput
+    }
+
     private func receive(_ chunk: Data) {
+        guard fits(chunk, after: output) else { return }
         output.append(chunk)
         guard conversation != nil, stopped == nil else { return }
         partialLine.append(chunk)
-        guard chunk.contains(UInt8(ascii: "\n")) else { return }
+        guard chunk.contains(UInt8(ascii: "\n")) else {
+            if partialLine.count > Self.maxLine { stop(.tooLong) }
+            return
+        }
         let lines = partialLine.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
         partialLine = Data(lines.last ?? Data())
+        if lines.contains(where: { $0.count > Self.maxLine }) { return stop(.tooLong) }
         for line in lines.dropLast() {
             switch conversation?.receive(String(decoding: line, as: UTF8.self)) {
             case .send(let messages): send(messages)
@@ -226,6 +243,7 @@ final class Subprocess: @unchecked Sendable {
 
     private func finishStopped() {
         if stopped == .cancelled { return finish { $0.resume(throwing: CancellationError()) } }
+        if stopped == .tooLong { return finish { $0.resume(returning: Output(lines: [], end: .tooLong)) } }
         finish(stopped == .answered ? .finished : .timedOut)
     }
 

@@ -180,7 +180,7 @@ public struct DockerCauses: DiskCauseFinding {
         let output = try await Subprocess(path, arguments, timeout: timeout).run()
         switch output.end {
         case .finished: return output.lines
-        case .failed: throw DockerError.failed
+        case .failed, .tooLong: throw DockerError.failed
         case .timedOut: throw DockerError.timedOut
         }
     }
