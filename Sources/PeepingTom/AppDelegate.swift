@@ -54,7 +54,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         // Last, since a click that launched the app is handed over at once and needs the status item.
         model.showPopover = { [weak self] in self?.showPopover() }
-        model.disk.notifier = SystemNotifier { [weak self] in self?.model.open($0) }
+        // One notifier for both parts: the system takes only one delegate.
+        let notifier = SystemNotifier { [weak self] in self?.model.open($0) }
+        model.disk.notifier = notifier
+        model.usage.notifier = notifier
         model.disk.startIfNeeded()
         model.usage.startIfNeeded()
     }
