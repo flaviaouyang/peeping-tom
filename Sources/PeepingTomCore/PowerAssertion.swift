@@ -1,7 +1,7 @@
 import Foundation
 import IOKit.pwr_mgt
 
-/// Keeps the Mac from sleeping when idle, while held. The display may still sleep.
+/// Keeps the Mac, or its display too, from sleeping when idle, while held.
 public protocol PowerAssertion: AnyObject {
     /// Holds the assertion, or gives the one already held a new reason.
     ///
@@ -14,27 +14,46 @@ public protocol PowerAssertion: AnyObject {
     func release()
 }
 
-/// macOS's `PreventUserIdleSystemSleep` assertion, at most one at a time. macOS drops it if the process ends.
+/// One of macOS's idle sleep assertions, at most one at a time. macOS drops it if the process ends.
 public final class SystemPowerAssertion: PowerAssertion {
     typealias Create = (CFString, IOPMAssertionLevel, CFString, UnsafeMutablePointer<IOPMAssertionID>) -> IOReturn
     typealias Release = (IOPMAssertionID) -> IOReturn
 
+    /// What an assertion keeps from sleeping.
+    public enum Scope: Sendable {
+        /// The Mac; its display may still sleep.
+        case system
+        /// The display, and with it the Mac.
+        case display
+
+        var type: String {
+            switch self {
+            case .system: kIOPMAssertionTypePreventUserIdleSystemSleep
+            case .display: kIOPMAssertionTypePreventUserIdleDisplaySleep
+            }
+        }
+    }
+
     /// Errors that mean there is no such assertion left to release.
     private static let gone: Set<IOReturn> = [kIOReturnNotFound, kIOReturnBadArgument, kIOReturnInvalid]
 
+    private let scope: Scope
     private let create: Create
     private let releaseID: Release
     private var id: IOPMAssertionID?
     private var reason = ""
 
     /// Creates one that holds nothing yet.
-    public convenience init() {
+    ///
+    /// - Parameter scope: What it keeps from sleeping.
+    public convenience init(_ scope: Scope) {
         self.init(
-            create: { IOPMAssertionCreateWithName($0, $1, $2, $3) }, release: { IOPMAssertionRelease($0) })
+            scope, create: { IOPMAssertionCreateWithName($0, $1, $2, $3) }, release: { IOPMAssertionRelease($0) })
     }
 
     /// Stands in for macOS's calls in tests.
-    init(create: @escaping Create, release: @escaping Release) {
+    init(_ scope: Scope = .system, create: @escaping Create, release: @escaping Release) {
+        self.scope = scope
         self.create = create
         releaseID = release
     }
@@ -55,7 +74,7 @@ public final class SystemPowerAssertion: PowerAssertion {
         }
         var created = IOPMAssertionID(kIOPMNullAssertionID)
         let status = create(
-            kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+            scope.type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
             reason as CFString, &created)
         guard status == kIOReturnSuccess else {
             NSLog("Peeping Tom couldn't keep the Mac awake: error %d", status)

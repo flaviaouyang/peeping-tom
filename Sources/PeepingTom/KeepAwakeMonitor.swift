@@ -38,6 +38,7 @@ final class KeepAwakeMonitor {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let assertion: (any PowerAssertion)?
+    @ObservationIgnored private let displayAssertion: (any PowerAssertion)?
     @ObservationIgnored private let events: (any SystemEvents)?
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let now: () -> Date
@@ -51,17 +52,20 @@ final class KeepAwakeMonitor {
     /// - Parameters:
     ///   - defaults: Where the rules are saved.
     ///   - assertion: Keeps the Mac awake; nil never does, for snapshots and tests.
+    ///   - displayAssertion: Keeps the display on as well, when the rules don't let it sleep; nil never does.
     ///   - events: Reports the open apps and clock changes; nil reports none.
     ///   - calendar: Supplies the time zone for the schedule.
     ///   - now: The current moment.
     ///   - sleep: Waits for a length of time.
     init(
-        defaults: UserDefaults, assertion: (any PowerAssertion)? = nil, events: (any SystemEvents)? = nil,
-        calendar: Calendar, now: @escaping () -> Date = Date.init,
+        defaults: UserDefaults, assertion: (any PowerAssertion)? = nil,
+        displayAssertion: (any PowerAssertion)? = nil, events: (any SystemEvents)? = nil, calendar: Calendar,
+        now: @escaping () -> Date = Date.init,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.defaults = defaults
         self.assertion = assertion
+        self.displayAssertion = displayAssertion
         self.events = events
         self.calendar = calendar
         self.now = now
@@ -100,6 +104,7 @@ final class KeepAwakeMonitor {
         wakeup?.cancel()
         wakeup = nil
         assertion?.release()
+        displayAssertion?.release()
     }
 
     /// Switches off the ways that are holding the Mac awake now.
@@ -107,7 +112,7 @@ final class KeepAwakeMonitor {
         rules.turnOffActive(runningBundleIDs: runningBundleIdentifiers, now: now(), calendar: calendar)
     }
 
-    /// Reads the open apps and the moment again, then holds or releases the assertion to match.
+    /// Reads the open apps and the moment again, then holds or releases the assertions to match.
     private func update() {
         let apps = events?.runningApps ?? []
         if apps != runningApps { runningApps = apps }
@@ -119,8 +124,14 @@ final class KeepAwakeMonitor {
         var isRefused = false
         if let reason = KeepAwakeText.footer(current) {
             isRefused = assertion?.hold(reason: "Peeping Tom \(reason)") == false
+            if rules.letsDisplaySleep {
+                displayAssertion?.release()
+            } else {
+                displayAssertion?.hold(reason: "Peeping Tom \(reason)")
+            }
         } else {
             assertion?.release()
+            displayAssertion?.release()
         }
         if isRefused != self.isRefused { self.isRefused = isRefused }
         scheduleWakeup(after: moment)
