@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Peeping Tom: see what runs in the background on your Mac</title>
-<meta name="description" content="Peeping Tom is a menu bar app that shows what runs in the background on your Mac. Read-only and open source under the MIT licence.">
+<title>Peeping Tom: background jobs, SSD writes, AI limits and keep awake for Mac</title>
+<meta name="description" content="Peeping Tom is a macOS menu bar app for watching background jobs, SSD writes and AI plan limits, and keeping your Mac awake. Never touches your jobs; open source under the MIT licence.">
 <meta property="og:title" content="Peeping Tom">
-<meta property="og:description" content="See what runs in the background on your Mac.">
+<meta property="og:description" content="Background jobs, SSD writes, AI plan limits and keeping your Mac awake, from the menu bar.">
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-64.png" type="image/png" sizes="64x64">
@@ -28,11 +28,14 @@
 body{margin:0;padding:8px;background:var(--color-accent-ink);color:var(--color-ink);font:18px/1.52 var(--font-body)}
 main{max-width:1600px;margin:auto;display:grid;gap:8px}
 section,article{border-radius:16px;overflow:hidden}
-section{display:grid;gap:8px}
+section{display:grid;gap:8px;min-width:0}
+section>*{min-width:0}
 article{background:var(--color-ground);position:relative}
 h1,h2,p{margin:0}
 h1,h2{font:italic 600 60px/.99 var(--font-display);letter-spacing:-.03em;text-wrap:balance}
-p{margin-top:22px;text-wrap:pretty}
+p{margin-top:20px;text-wrap:pretty}
+strong{font-weight:500}
+code{font:inherit}
 a{display:inline-flex;align-items:center;gap:7px;font-size:15px;color:inherit;text-decoration:underline;text-underline-offset:4px}
 a:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:var(--radius-control)}
 img{display:block;width:100%;height:auto}
@@ -40,7 +43,7 @@ img{display:block;width:100%;height:auto}
 .intro{padding:clamp(30px,4vw,68px);display:flex;flex-direction:column;justify-content:center;align-items:start}
 .logo{width:88px;margin-bottom:28px}
 h1{font-size:clamp(58px,6.1vw,96px)}
-.intro p{font:italic 500 clamp(34px,3.32vw,52px)/1.03 var(--font-display);letter-spacing:-.02em;margin:14px 0 36px}
+.intro p{font:italic 500 clamp(30px,2.9vw,46px)/1.06 var(--font-display);letter-spacing:-.02em;margin:14px 0 36px}
 .intro small{margin:14px 0 32px;font-size:14px}
 .intro .download{background:var(--color-ink);color:var(--color-ground);justify-content:center;gap:14px;padding:17px 24px;border-radius:var(--radius-control);font:500 17px var(--font-body);text-decoration:none;white-space:nowrap}
 .intro .download:focus-visible{outline-color:var(--color-ink)}
@@ -50,15 +53,25 @@ h1{font-size:clamp(58px,6.1vw,96px)}
 .night .shot{width:min(90%,390px)}
 .shot img,.detail img{border-radius:4%}
 .day img{outline:1px solid var(--color-line)}
-.feature{background:var(--reader-night-paper);color:var(--color-ground);grid-template-columns:45fr 55fr;align-items:center;position:relative}
+.night img{outline:1px solid #ffffff26}
+.parts{grid-template-columns:1fr 1fr}
+.part{display:flex;flex-direction:column;justify-content:space-between}
+.part.dark{background:var(--reader-night-paper);color:var(--color-ground)}
+.part.light{background:var(--color-panel);color:var(--color-ink)}
+.part .copy{padding:52px 4vw 24px}
+.part h2{font-size:clamp(42px,3.6vw,54px)}
+.part p{font-size:16px;line-height:1.56}
+.detail{width:min(76%,360px);height:495px;align-self:center;transform:translateY(3%) rotate(-3deg);filter:drop-shadow(0 15px 30px #0003)}
+.part.light .detail img{outline:1px solid var(--color-line)}
+.part.dark .detail img{outline:1px solid #ffffff26}
 .copy{padding:64px 5vw}
-.feature .copy{padding-right:0}
-.detail{width:80%;justify-self:center;transform:translate(5%,14%) rotate(-7deg);height:480px;filter:drop-shadow(0 15px 30px #0003)}
 .sources{padding:64px 5vw;background:var(--color-panel);grid-template-columns:40fr 60fr;gap:6%;align-items:start}
+.sources p{font-size:16px;line-height:1.56;margin-top:16px}
 .sources p:first-child{margin-top:0}
-.sources p:last-child{padding-top:20px;border-top:1px solid var(--color-line);font-size:16px}
+.sources p:last-child{padding-top:20px;margin-top:22px;border-top:1px solid var(--color-line);font-size:15px}
 .end{grid-template-columns:42fr 58fr}
 .end h2{font-size:50px}
+.end p{font-size:16px;line-height:1.56}
 .end article:last-child{background:var(--color-ink);color:var(--color-ground)}
 .links{display:flex;gap:14px 26px;flex-wrap:wrap;margin-top:28px}
 .links svg{display:block}
@@ -69,10 +82,10 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
   .hero{grid-template-columns:1fr 1fr;min-height:0}
   .night{display:none}
   .day{padding:32px 0}
-  .sources,.feature,.end{grid-template-columns:1fr;gap:8px}
-  .sources,.copy{padding:42px 7vw}
-  .feature .copy{padding-right:7vw}
-  .detail{height:350px;width:min(80%,500px);transform:rotate(-5deg)}
+  .parts,.sources,.end{grid-template-columns:1fr;gap:8px}
+  .sources,.copy,.part .copy{padding:42px 7vw}
+  .part .copy{padding-bottom:20px}
+  .detail{height:440px;width:min(82%,360px);transform:translateY(3%) rotate(-2.5deg)}
   .sources h2{margin-bottom:20px}
 }
 @media(max-width:680px){
@@ -83,9 +96,10 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
   .intro p{margin:12px 0 28px}
   .intro small{margin:12px 0 20px}
   .intro a{font-size:13px}
-  h2,.end h2{font-size:42px}
+  h2,.part h2,.end h2{font-size:42px}
+  .part p,.sources p,.end p{font-size:15px}
   .shot{width:min(86%,360px)}
-  .detail{height:290px;width:min(90%,400px)}
+  .detail{height:380px;width:min(86%,340px)}
   footer{flex-wrap:wrap;gap:18px}
   .brand{font-size:24px}
   footer{font-size:13px}
@@ -99,39 +113,68 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
     <article class="intro">
       <img class="logo" src="icon.svg" width="88" height="88" alt="">
       <h1>Peeping Tom</h1>
-      <p>See what runs in the background on your Mac.</p>
+      <p>Background jobs, SSD writes, AI plan limits and keeping your Mac awake.</p>
       <a class="download" href="https://github.com/flaviaouyang/peeping-tom/releases/download/v1.4.0/PeepingTom-1.4.0.dmg">
         <svg width="21" height="21" viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M10.5 2v12m-5-5 5 5 5-5M3 15v4h15v-4"/></svg>Download for Mac</a>
-      <small>macOS 15 or later</small>
+      <small>macOS 15 or later · Menu bar app</small>
       <a href="https://github.com/flaviaouyang/peeping-tom">Open source · MIT licence</a>
     </article>
     <article class="day">
-      <div class="shot"><img src="screenshots/schedule-indigo-light.png" width="720" height="1080" fetchpriority="high" alt="Sample schedule with Morning report due at 09:00 and Sync notes running."></div>
+      <div class="shot"><img src="screenshots/schedule-indigo-light.png" width="720" height="1080" fetchpriority="high" alt="The Jobs schedule in light mode with Morning report due at 09:00 and Sync notes running, under the Jobs, Disk and Usage tabs."></div>
     </article>
     <article class="night">
-      <div class="shot"><img src="screenshots/appearance-dark.png" width="720" height="1080" alt="Appearance in dark mode with Indigo for light and Press for dark."></div>
+      <div class="shot"><img src="screenshots/usage-dark.png" width="720" height="1080" alt="The Usage page in dark mode showing Claude, Antigravity and ChatGPT plan limits, limit resets and token counts."></div>
     </article>
   </section>
-  <section class="feature">
-    <div class="copy">
-      <h2>What’s running and what’s next</h2>
-      <p>Click the Peeping Tom icon in your menu bar. You’ll see running jobs and the next scheduled runs in order. For jobs that run at intervals, you’ll see how often they run.</p>
-      <p>Open a job to see its command and where it’s defined. If there’s a log, you can open it in Console.</p>
-    </div>
-    <div class="detail"><img src="screenshots/job-details-indigo-light.png" width="720" height="1080" loading="lazy" alt="Sync notes is running. Its next run is at 09:15."></div>
+  <section class="parts">
+    <article class="part dark">
+      <div class="copy">
+        <h2>Background jobs</h2>
+        <p>Click Peeping Tom in your menu bar to see launchd agents, daemons and cron jobs in the order they run next, with each job’s origin and state. Interval, always-on, login and event jobs are grouped underneath.</p>
+        <p>Open a job for its schedule in plain English and as written, its command, its definition in Finder and its logs in Console. Search by name, label or command, and hide jobs or sections without stopping them.</p>
+      </div>
+      <div class="detail"><img src="screenshots/job-details-indigo-light.png" width="720" height="1080" loading="lazy" alt="Details of Sync notes, running with PID 4182 and its next run at 09:15."></div>
+    </article>
+    <article class="part light">
+      <div class="copy">
+        <h2>SSD writes</h2>
+        <p>Watch what is written to your startup SSD over the last 24 hours, hour by hour, alongside the programs that wrote the most, checked every 5 minutes.</p>
+        <p>Get a notification, at most once a day each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours. On Docker spikes, it checks for a waiting Docker Desktop update or new images and build cache.</p>
+      </div>
+      <div class="detail"><img src="screenshots/disk-indigo-light.png" width="720" height="1080" loading="lazy" alt="The Disk page showing a 64.2 GB hourly write spike, its likely cause, an hour-by-hour chart and top writers."></div>
+    </article>
+    <article class="part light">
+      <div class="copy">
+        <h2>AI plan limits</h2>
+        <p>See session and weekly limits and reset times for Claude, Antigravity and ChatGPT, limit resets left on Claude and ChatGPT, and daily and 30-day token counts on ChatGPT, checked every 5 minutes.</p>
+        <p>Turn off any vendor you don’t use, show the fullest percentages in the menu bar if you want, and get notified once per window or reset when a limit reaches 90% used or a reset expires within 3 days.</p>
+      </div>
+      <div class="detail"><img src="screenshots/usage-indigo-light.png" width="720" height="1080" loading="lazy" alt="The Usage page showing Claude, Antigravity and ChatGPT limits, a 94% weekly warning, limit resets and token totals."></div>
+    </article>
+    <article class="part dark">
+      <div class="copy">
+        <h2>Keep your Mac awake</h2>
+        <p>Stop your Mac from sleeping on its own until you turn it off, while apps you choose are open, or on a weekly schedule. You can combine all three; outside your schedule, your Mac’s own sleep settings apply.</p>
+        <p>The footer of every tab shows why your Mac is awake, with a link to turn off active holds while keeping your apps and schedule. The display can still sleep, and it can’t wake a Mac that is already asleep.</p>
+      </div>
+      <div class="detail"><img src="screenshots/keep-awake-indigo-light.png" width="720" height="1080" loading="lazy" alt="Keep awake in Settings with Until I turn it off, While chosen apps are open, and a Monday to Friday schedule."></div>
+    </article>
   </section>
   <section class="sources">
     <h2>How Peeping Tom gets this information</h2>
     <div>
-      <p>Peeping Tom reads the files macOS uses to schedule background jobs (launch agents and daemons). It also reads your list of cron jobs.</p>
-      <p>Peeping Tom uses launchctl, a built-in macOS tool, to check which launch agents and daemons are running or disabled. It refreshes when you open it and once a minute while it’s open.</p>
-      <p>It doesn’t read the Login Items &amp; Extensions list in System Settings.</p>
+      <p><strong>Jobs.</strong> Reads launch agent and daemon plists (including Apple’s under /System/Library if turned on), your crontab and live state from <code>launchctl</code>. Refreshes when you open the popover and once a minute while it stays open. It doesn’t read Login Items &amp; Extensions in System Settings.</p>
+      <p><strong>Disk.</strong> Reads your startup disk’s write total from its NVMe SMART log (or the macOS storage driver) and bytes written by each program your account can inspect; other users’ processes count only in the disk total. On Docker spikes of 5 GB or more in an hour, it reads Docker Desktop’s log or asks <code>docker</code> for images and build cache.</p>
+      <p><strong>Usage.</strong> Runs each vendor’s installed command-line tool (Claude Code, <code>agy</code>, Codex), which must be signed in. Claude’s limit resets come from Claude Desktop’s local cache, refreshed only while Claude Desktop’s usage page is open, so they show with their date.</p>
+      <p><strong>Keep awake.</strong> Checks which apps are open, and lists apps in your Applications folders when you pick one.</p>
+      <p>Jobs is on from the start. Disk, Usage and Keep awake are off until you turn them on, and work only while Peeping Tom is open; turn on Open at login in Settings if you want them running all the time. Light and dark appearance come with three palettes each (Indigo, Press and Pine), a pixel-art reading room and editable keyboard shortcuts.</p>
     </div>
   </section>
   <section class="end">
     <article class="copy">
-      <h2>Read-only, on your Mac</h2>
-      <p>Peeping Tom never changes a job. It connects to the internet only when you check for updates.</p>
+      <h2>Never touches your jobs</h2>
+      <p>Peeping Tom sends no telemetry. It never creates, edits, loads, unloads, starts or stops a job, never stops a process it didn’t start and never spends a limit reset.</p>
+      <p>The app itself connects to the internet only when you click Check for updates (to GitHub). With Usage on, it runs each vendor’s own tool in an empty temporary folder; those tools go online with your existing sign-in, and Peeping Tom never reads tokens, credentials or keychain items. Disk saves 24 hours of samples in Application Support, and Keep awake holds a macOS sleep assertion while active, dropped when the app quits.</p>
     </article>
     <article id="source" class="copy">
       <h2>Open source under the MIT licence</h2>
