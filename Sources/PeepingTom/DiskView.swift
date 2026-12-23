@@ -251,11 +251,12 @@ private struct DiskMeter: View {
             Text(title).font(Theme.text(13)).frame(height: 20)
             Text(DiskText.size(bytes)).font(Theme.text(21, .medium)).frame(height: 27)
             Canvas { context, size in
-                // Blocks 4 points wide and 2 apart; a wider card gets more of them.
+                // Blocks 4 points wide and 2 apart, centred; a wider card gets more of them.
                 let count = Int((size.width + 2) / 6)
+                let left = ((size.width - (CGFloat(count) * 6 - 2)) / 2).rounded()
                 let filled = DiskChart.filledBlocks(bytes, limit: limit, count: count)
                 for index in 0..<count {
-                    let block = CGRect(x: CGFloat(index) * 6, y: 0, width: 4, height: size.height)
+                    let block = CGRect(x: left + CGFloat(index) * 6, y: 0, width: 4, height: size.height)
                     let color = index >= filled ? Theme.line : isOver ? Theme.failed : Theme.ink
                     context.fill(Path(block), with: .color(color))
                 }
