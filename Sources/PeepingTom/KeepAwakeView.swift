@@ -307,23 +307,31 @@ private struct AppPickerRow: View {
     let choose: () -> Void
 
     var body: some View {
-        Button(action: choose) {
-            HStack(spacing: 8) {
-                AppIcon(image: icon)
-                Text(entry.app.name).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 0)
-                if entry.isAdded {
-                    Text("added").font(Theme.mono(12)).foregroundStyle(Theme.inkMuted).fixedSize()
-                } else {
-                    DialIcon.plus.view
-                }
-            }
-            .settingsLine(hasRule: hasRule)
-            .contentShape(.rect)
+        // An added app has nothing left to do, so it is plain content: no button to focus or to press.
+        if entry.isAdded {
+            row
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(entry.app.name)
+                .accessibilityValue("Added")
+        } else {
+            Button(action: choose) { row.contentShape(.rect) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(entry.app.name)
+                .accessibilityHint("Adds it to the apps that keep your Mac awake")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(entry.app.name)
-        .accessibilityValue(entry.isAdded ? "Added" : "")
-        .accessibilityHint(entry.isAdded ? "" : "Adds it to the apps that keep your Mac awake")
+    }
+
+    private var row: some View {
+        HStack(spacing: 8) {
+            AppIcon(image: icon)
+            Text(entry.app.name).lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 0)
+            if entry.isAdded {
+                Text("added").font(Theme.mono(12)).foregroundStyle(Theme.inkMuted).fixedSize()
+            } else {
+                DialIcon.plus.view
+            }
+        }
+        .settingsLine(hasRule: hasRule)
     }
 }
