@@ -24,6 +24,8 @@ final class DiskMonitor {
     private(set) var checkedAt: Date?
     /// Whether a check the user asked for is in progress.
     private(set) var isRefreshing = false
+    /// Set for a moment after a check the user asked for, so the footer can say it happened.
+    private(set) var justRefreshed = false
 
     /// The time between two samples.
     static let interval = Duration.seconds(300)
@@ -36,6 +38,8 @@ final class DiskMonitor {
     /// Made once, when first needed, so no two recorders ever write the same file.
     @ObservationIgnored private var recorder: Task<DiskRecorder, Never>?
     @ObservationIgnored private var sampling: Task<Void, Never>?
+    /// Clears `justRefreshed`.
+    @ObservationIgnored private var acknowledgement: Task<Void, Never>?
     @ObservationIgnored private var isChecking = false
 
     /// Creates the monitor. When Disk was left on, sampling waits for `startIfNeeded()`.
@@ -94,6 +98,7 @@ final class DiskMonitor {
     func refresh() {
         guard isOn, makeRecorder != nil else { return }
         isRefreshing = true
+        clearAcknowledgement()
         // A sample already under way answers the refresh.
         if !isChecking { start() }
     }
@@ -130,6 +135,20 @@ final class DiskMonitor {
         sampling = nil
         isChecking = false
         isRefreshing = false
+        clearAcknowledgement()
+    }
+
+    private func acknowledge() {
+        justRefreshed = true
+        acknowledgement = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            self?.justRefreshed = false
+        }
+    }
+
+    private func clearAcknowledgement() {
+        acknowledgement?.cancel()
+        justRefreshed = false
     }
 
     /// Takes one sample and shows it, unless sampling was stopped meanwhile.
@@ -141,6 +160,7 @@ final class DiskMonitor {
         show(result, at: Date())
         notify(alerts)
         isChecking = false
+        if isRefreshing { acknowledge() }
         isRefreshing = false
     }
 

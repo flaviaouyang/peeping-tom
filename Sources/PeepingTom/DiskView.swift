@@ -38,7 +38,7 @@ struct DiskView: View {
                 }
             }
             PopoverFooter(
-                isLoading: disk.isRefreshing, trailing: updated, emphasizesTrailing: disk.isOn && model.justRefreshed)
+                isLoading: disk.isRefreshing, trailing: updated, emphasizesTrailing: disk.justRefreshed)
         }
     }
 
@@ -47,7 +47,7 @@ struct DiskView: View {
         guard model.disk.isOn, let date = model.disk.checkedAt else { return "" }
         let time = DiskText.time(date, calendar: model.calendar, style: model.clock)
         if model.disk.state == .unreadable { return "tried \(time)" }
-        return "\(model.justRefreshed ? "refreshed" : "updated") \(time)"
+        return "\(model.disk.justRefreshed ? "refreshed" : "updated") \(time)"
     }
 }
 
