@@ -326,13 +326,15 @@ struct SearchField: View {
 }
 
 /// The popover's footer: on the left the promise never to touch the user's jobs or, while the Mac is kept awake, why
-/// and a way to stop; on the right a time, or a spinner and "refreshing" while jobs are read. Right after something
+/// and a way to stop; on the right a time and the Refresh shortcut, which a click runs too, or a spinner and "refreshing" while jobs are read. Right after something
 /// is hidden it names that instead, with a way to undo.
 struct PopoverFooter: View {
     let isLoading: Bool
     let trailing: String
     /// Shows the trailing text in full ink, to acknowledge a refresh the user asked for.
     var emphasizesTrailing = false
+    /// The Refresh shortcut, shown after the time, and what a click on the two does.
+    var refresh: (keys: String, action: () -> Void)?
     /// What was just hidden, and how to take it back.
     var undo: (text: String, action: () -> Void)?
     /// Why the Mac is being kept awake, and how to stop.
@@ -371,6 +373,18 @@ struct PopoverFooter: View {
                 } else if isLoading {
                     Spinner()
                     Text("refreshing")
+                } else if let refresh, !emphasizesTrailing, !trailing.isEmpty {
+                    Button(action: refresh.action) {
+                        HStack(spacing: 6) {
+                            Text(trailing)
+                            Text(refresh.keys).font(.system(size: 10)).foregroundStyle(Theme.ink)
+                        }
+                        // Easier to hit, without making the footer taller.
+                        .padding(6).contentShape(.rect).padding(-6)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Refresh (\(refresh.keys))")
+                    .accessibilityLabel("\(trailing). Refresh")
                 } else {
                     Text(trailing)
                         .foregroundStyle(emphasizesTrailing ? Theme.ink : Theme.inkMuted)

@@ -35,6 +35,7 @@ struct UsageView: View {
             }
             PopoverFooter(
                 isLoading: usage.isRefreshing, trailing: updated, emphasizesTrailing: usage.justRefreshed,
+                refresh: model.footerRefresh,
                 awake: model.awakeFooter)
         }
     }
