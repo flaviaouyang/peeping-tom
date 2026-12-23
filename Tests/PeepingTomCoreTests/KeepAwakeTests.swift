@@ -135,6 +135,12 @@ import Testing
         #expect(next(across, utc("2027-03-14T04:00:00Z")) == utc("2027-03-14T10:00:00Z"))
     }
 
+    @Test func aWindowSwallowedByTheClockChangeLeavesTheNextWeeks() {
+        let swallowed = schedule([.sunday], (2, 10), (2, 30))
+        // Friday, two days before the clocks jump.
+        #expect(next(swallowed, utc("2027-03-12T17:00:00Z")) == utc("2027-03-21T06:10:00Z"))
+    }
+
     // Toronto's clocks go from 02:00 back to 01:00 on Sunday, November 1, 2026, which is 06:00 UTC.
     @Test func aRepeatedTimeCountsAtItsFirstOccurrence() {
         let inside = schedule([.sunday], (1, 0), (1, 30))

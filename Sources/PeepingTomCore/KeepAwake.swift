@@ -81,7 +81,8 @@ public struct KeepAwakeSchedule: Hashable, Codable, Sendable {
     /// - Returns: The first change strictly after `now`, or `nil` if the schedule is never active.
     public func nextTransition(after now: Date, calendar: Calendar) -> Date? {
         let isActiveNow = isActive(at: now, calendar: calendar)
-        return windows(around: now, days: -1...8, zone: calendar.timeZone)
+        // Two weeks and a day: a clock change can swallow a whole weekly window.
+        return windows(around: now, days: -1...15, zone: calendar.timeZone)
             .flatMap { [$0.start, $0.end] }
             .filter { $0 > now }
             .sorted()
