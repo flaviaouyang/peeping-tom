@@ -4,7 +4,7 @@
 
 <h1 align="center">Peeping Tom</h1>
 
-<p align="center"><em>See what runs in the background on your Mac.</em></p>
+<p align="center"><em>Background jobs, SSD writes, AI plan limits and keeping your Mac awake, from the menu bar.</em></p>
 
 <p align="center">
   <a href="https://github.com/flaviaouyang/peeping-tom/releases/latest"><b>Download for Mac</b></a>
@@ -12,54 +12,60 @@
   &nbsp;·&nbsp; macOS 15 or later &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a>
 </p>
 
-Peeping Tom is a macOS menu bar app that shows what your Mac runs in the background and when: launchd agents and daemons, and cron jobs, listed in the order they fire next.
+Peeping Tom is a macOS menu bar app for four things: what runs in the background and when, how much is written to your SSD, how close you are to your AI plan limits, and keeping your Mac awake.
 
-It never touches your jobs: it doesn't create, edit, load, unload, start or stop one. It can also watch how much is written to your SSD, show the limits of your AI plans and keep your Mac awake. These three are optional and off until you turn them on.
+Jobs is on from the start. Disk, Usage and Keep awake are off until you turn them on, and work only while Peeping Tom is open (turn on Open at login in Settings if you want them running all the time). Peeping Tom never touches your jobs: it doesn't create, edit, load, unload, start or stop one.
 
 <p align="center">
-  <img src="docs/readme/schedule.png" width="880" alt="The schedule in Indigo, by day and by night: the reading-room scene above a search field and the jobs that run next, with each job's time, where it comes from and its state">
-  <img src="docs/readme/details.png" width="880" alt="Details of a running job (next run, status and process ID, schedule, command, definition file and log) and the Appearance page with System, Light or Dark and three light and three dark palettes">
+  <img src="docs/readme/schedule.png" width="880" alt="The Jobs schedule in Indigo, by day and by night: the Jobs, Disk and Usage tabs and the reading-room scene above a search field and the jobs that run next">
+  <img src="docs/readme/disk-usage.png" width="880" alt="The Disk page showing a 64.2 GB hourly write spike with its likely cause, hour-by-hour chart and top writers, alongside the Usage page showing Claude, Antigravity and ChatGPT plan limits, limit resets and tokens">
+  <img src="docs/readme/details.png" width="880" alt="Details of a running job (next run, status and process ID, schedule, command, definition file and log) alongside the Keep awake section in Settings">
 </p>
 
-<p align="center"><sub>Invented jobs (<code>com.example.*</code>), rendered by the app's snapshot mode.</sub></p>
+<p align="center"><sub>Invented data (<code>com.example.*</code>), rendered by the app's snapshot mode.</sub></p>
 
-## Features
+## What it covers
 
-- A schedule of what runs next, with each job's time, how soon it runs, where it comes from when that's known (its app, its project folder or your crontab) and its state (running, exit code, off, not loaded). Jobs that don't run on the clock are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
-- Job details: next and following runs, status and process ID, the schedule in plain English and as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
-- Search by name, label or command.
-- Hide a job you don't want to see, or a whole section, with the eye on its row or heading. The end of the schedule says how many jobs are hidden; Show hidden lists the hidden jobs and sections there, each with an eye that puts it back. Hiding changes only the list: the job still runs.
+### Jobs
+
+- Lists launchd agents, launchd daemons and cron jobs in the order they run next, with each job's time, how soon it runs, where it comes from when known (its app, its git project folder or your crontab) and its state (running, exit code, off, not loaded). Untimed jobs are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
+- Opens full details for any job: next and following runs, status and process ID, the schedule in plain English and as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
+- Searches by name, label or command, and hides a job or a whole section from the list with the eye on its row, heading or details bar. Hidden items sit under Show hidden at the end of the schedule (with Undo in the footer right after hiding); the jobs themselves still run.
+- Refreshes when you open the popover and once a minute while it stays open.
+
+### Disk
+
+- Tracks writes to your startup SSD over the last 24 hours, hour by hour, and lists the top writing programs, checking every 5 minutes while on.
+- Sends a notification, at most once a day for each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours.
+- Names known causes of Docker's writes when a Docker process hits 5 GB in an hour: Docker Desktop preparing a waiting update, or images and build cache Docker added.
+- Counts programs owned by other users, root's included, in the disk's total (shown under Not named), because macOS restricts per-process I/O counts to your own account.
+
+### Usage
+
+- Shows session and weekly limits and reset times for your Claude, Antigravity and ChatGPT plans, limit resets left on Claude and ChatGPT, and Today, Yesterday and Last 30 days token counts on ChatGPT. Checks every 5 minutes while on, and when you open the popover if the last check is at least a minute old.
+- Asks each vendor's own command-line tool (Claude Code, `agy`, Codex), which must be installed and signed in. Any vendor can be turned off in Settings.
+- Can show each enabled vendor's fullest short and weekly percentages in the menu bar.
+- Sends a notification, at most once per window or reset, when a limit reaches 90% used or a usable limit reset expires within 3 days.
+
+### Keep awake
+
+- Stops your Mac from sleeping on its own in three ways you can combine: until you turn it off, while apps you choose are open, or on a weekly schedule (an end time earlier than the start finishes the next day; outside the window, your Mac's own sleep settings apply).
+- Lives in Settings, with a line in the footer of every tab saying why your Mac is awake and a link to turn off active holds without clearing your chosen apps or schedule.
+- Lets the display sleep normally. It can't wake a sleeping Mac.
+
+### Interface and settings
+
 - Light and dark appearance, following macOS or set by hand, with three palettes for each: Indigo, Press and Pine.
-- A small pixel-art reading room at the top of the popover. Pick who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In the dark appearance it's night and the lamp is lit.
-- Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting. You can change each one in Settings.
-- A popover you can resize by dragging its corner; it remembers the size.
-- Open at login, off until you turn it on in Settings.
-
-Jobs are read when you open the popover and once a minute while it stays open.
-
-### Optional parts
-
-All three are off by default and work only while Peeping Tom is open, so turn on Open at login if you want them all the time.
-
-- **Disk** shows what has been written to your SSD in the last 24 hours, hour by hour, and which programs wrote the most, checking every 5 minutes. It sends a notification, at most once a day for each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours. It can name a known cause of Docker's writes: Docker Desktop preparing an update, or images and builds Docker added. Programs of other users, root's included, count only in the disk's total.
-- **Usage** shows the limits of your Claude, Antigravity and ChatGPT plans and when they reset, and the limit resets you have left on Claude and ChatGPT. It asks each vendor's own command-line tool (Claude Code, `agy`, Codex), which must be installed and signed in, and you can turn off any vendor. The menu bar can show the numbers. It sends a notification when a limit is 90% used or a reset expires within three days.
-- **Keep awake** stops your Mac from sleeping on its own: until you turn it off, while apps you choose are open, or on a schedule. The display can still sleep. It can't wake a sleeping Mac.
+- A pixel-art reading room at the top of the popover: choose who sits in it (Tom, the Academic, the Homebody or the Neighbour) and what they're doing. In dark appearance it is night and the lamp is lit.
+- Keyboard shortcuts for search, refresh, moving between jobs, opening one, Settings, going back and quitting, each editable in Settings.
+- A resizable popover that remembers its size, and an Open at login switch (off by default).
 
 ## What it reads
 
-- Launch agents and daemons: `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, and Apple's own under `/System/Library` (not shown unless you turn on Show Apple's jobs in Settings).
-- Your crontab (`crontab -l`).
-- Live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. `launchctl list` sees only your logged-in GUI session, so the command-line listing (`ptom`, below) run over SSH shows every agent as not loaded.
-
-Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times. Interval jobs (`StartInterval`) count from when launchd loaded them, which macOS doesn't report, so they show how often they run, without a clock time.
-
-With Disk on, it reads the startup disk's write total (from its SMART log, or else from the macOS storage driver) and the bytes written by each program you're allowed to inspect. If `com.docker.backend` wrote more than 5 GB in an hour, it also reads Docker Desktop's log, and if Docker's virtual machine did, it asks `docker` to list its images and build cache.
-
-With Usage on, it reads what the vendors' tools print. Claude's limit resets come from the cache Claude Desktop keeps on your Mac; Claude Desktop refreshes them only while its own usage page is open, so they're shown with their date.
-
-With Keep awake, it looks at which apps are open, and the Choose an app page lists the apps in your Applications folders.
-
-Login items and background items registered with the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered.
+- **Jobs:** `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, Apple's jobs under `/System/Library` (hidden unless you turn on Show Apple's jobs in Settings), your crontab (`crontab -l`), and live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times; interval jobs (`StartInterval`) show how often they run, without a clock time, because macOS doesn't report when launchd loaded them. `launchctl list` sees only your logged-in GUI session, so the command-line listing (`ptom`, below) run over SSH shows every agent as not loaded. Login items and background items registered in the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered.
+- **Disk:** the startup disk's write total from its NVMe SMART log (or else from the macOS storage driver) and the bytes written by each program you're allowed to inspect. If `com.docker.backend` writes 5 GB or more in an hour, it reads Docker Desktop's log; if Docker's virtual machine does, it asks `docker` for its images and build cache.
+- **Usage:** what each vendor's installed tool prints (Claude Code, `agy`, Codex). Claude's limit resets come from the cache Claude Desktop keeps on your Mac; Claude Desktop refreshes them only while its own usage page is open, so they're shown with their date.
+- **Keep awake:** which apps are open, and the apps in `/Applications`, `/System/Applications` and `~/Applications` when you open Choose an app.
 
 ## Requirements
 
@@ -91,20 +97,20 @@ Other commands:
 ```sh
 ./scripts/check.sh            # swift format lint, build, tests
 swift run ptom                # command-line listing of the next 24 hours (--hours N, --all)
-swift run PeepingTom --snapshot /tmp/peeping-tom   # renders every screen with invented jobs to PNG files
+swift run PeepingTom --snapshot /tmp/peeping-tom   # renders every screen with invented data to PNG files
 ```
 
 Maintainers: [docs/releasing.md](docs/releasing.md) describes how a release is built, notarized and published.
 
 ## Privacy
 
-Peeping Tom sends no telemetry, and it never touches your jobs.
+Peeping Tom sends no telemetry. It never changes a job, stops a process it didn't start or spends a limit reset.
 
-**Network.** The app itself connects to the internet only when you click Check for updates, and then only to GitHub. With Usage on, it runs the vendors' own tools, which go online with the sign-in you already have. Peeping Tom never reads a token, credential or keychain item, and it never spends a limit reset.
+**Network.** The app itself connects to the internet only when you click Check for updates, and then only to GitHub. With Usage on, it runs each vendor's own tool, which goes online with the sign-in you already have. Peeping Tom never reads a token, credential or keychain item.
 
-**Jobs.** It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files are there without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and a project there isn't named.
+**Jobs and guarded folders.** It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files exist without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and projects there aren't named.
 
-**What it saves and changes.** Its settings, such as palettes, shortcuts, hidden jobs, the apps chosen for Keep awake and which usage alerts it has given, are in its macOS preferences. It adds itself to your login items only if you turn on Open at login. With Disk on, it keeps 24 hours of samples, with program names and bytes written, in `~/Library/Application Support/PeepingTom`. With Usage on, the vendors' tools run in an empty temporary folder. While Keep awake holds your Mac awake, it holds a macOS `PreventUserIdleSystemSleep` power assertion, which macOS drops when the app quits.
+**What it saves and changes.** Its settings (palettes, shortcuts, hidden jobs, Keep awake rules and which usage alerts it has sent) stay in its macOS preferences. It adds itself to your login items only if you turn on Open at login. With Disk on, it keeps 24 hours of samples, with program names and bytes written, in `~/Library/Application Support/PeepingTom`. With Usage on, the vendors' tools run in an empty temporary folder so they see none of your projects. While Keep awake holds your Mac awake, it holds a macOS `PreventUserIdleSystemSleep` power assertion, which macOS drops when the app quits.
 
 ## Credits
 
