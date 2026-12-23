@@ -621,6 +621,11 @@ enum PartTab: String, CaseIterable {
 }
 
 extension AppModel {
+    /// Why the Mac is being kept awake and how to stop, for the footer; nil when it may sleep.
+    var awakeFooter: (reason: String, turnOff: () -> Void)? {
+        keepAwake.footerReason(clock: clock).map { ($0, { self.keepAwake.turnOffActive() }) }
+    }
+
     /// How a part is doing.
     ///
     /// - Parameter tab: The part.
