@@ -9,8 +9,11 @@ private final class FakeAssertion: PowerAssertion {
     private(set) var reason: String?
     private(set) var releases = 0
     var isRefused = false
+    /// Runs while the assertion is being applied, to let time pass.
+    var onHold: () -> Void = {}
 
     func hold(reason: String) -> Bool {
+        onHold()
         if !isRefused { self.reason = reason }
         return !isRefused
     }
@@ -178,6 +181,27 @@ private final class Clock {
 
         #expect(await asked.next() == .seconds(10 * 3600))
         #expect(assertion.reason == "Peeping Tom awake: schedule to 18:00")
+        monitor.stop()
+    }
+
+    /// The schedule ends while the assertion is applied, after the holds were read and before the wait is set.
+    @Test(.timeLimit(.minutes(1))) func aBoundaryPassedDuringAnUpdateIsAppliedAtOnce() async {
+        let (delays, delayed) = AsyncStream.makeStream(of: Duration.self)
+        let monitor = monitor { delay in
+            delayed.yield(delay)
+            if delay > .zero { try await Task.sleep(for: delay) }
+        }
+        var asked = delays.makeAsyncIterator()
+        clock.now += 11 * 3600 - 1
+        assertion.onHold = { [clock] in MainActor.assumeIsolated { clock.now += 2 } }
+        monitor.rules.isScheduleOn = true
+        monitor.start()
+        #expect(assertion.reason == "Peeping Tom awake: schedule to 18:00")
+
+        #expect(await asked.next() == .zero)
+        // The next wait, for tomorrow morning, follows the reevaluation.
+        #expect(await asked.next() == .seconds(14 * 3600 - 1))
+        #expect(assertion.reason == nil)
         monitor.stop()
     }
 
