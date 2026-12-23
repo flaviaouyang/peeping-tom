@@ -21,7 +21,8 @@ With only the Command Line Tools:
 
 ## Rules
 
-- The app is read-only. It never creates, edits, loads, unloads, starts or stops a job. Revealing a file in Finder or opening a log is fine. It writes outside its preferences only when asked to: its own login item, from the Open at login switch in Settings (off by default), and an update to itself, from Check for updates. It connects to the internet only when the user clicks Check for updates, and then only to GitHub.
+- The app never touches your jobs: it never creates, edits, loads, unloads, starts or stops one, never stops a process it didn't start, and never spends a limit reset. Revealing a file in Finder or opening a log is fine. It changes things only when asked to: its preferences, its login item (Open at login), an update to itself (Check for updates), Disk's day of samples in `~/Library/Application Support/PeepingTom`, Usage's empty temporary folder and Keep awake's power assertion. Disk, Usage and Keep awake stay off by default.
+- The app connects to the internet only when the user clicks Check for updates, and then only to GitHub. Usage runs the vendors' own tools, which go online; the app never reads credentials, token files or keychain items.
 - Test fixtures, screenshots and examples use invented jobs (`com.example.*`). Don't commit real labels or paths from your Mac.
 - Schedule semantics follow the man pages (`man launchd.plist`, `man 5 crontab`). Dates are always Gregorian.
 - `launchctl print` output is undocumented, so parsers skip lines they don't recognize.
