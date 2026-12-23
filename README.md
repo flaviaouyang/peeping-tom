@@ -90,6 +90,8 @@ Peeping Tom sends no telemetry and connects to the internet only when you click 
 
 [Sparkle](https://sparkle-project.org) installs the updates. It is under the MIT licence, and the few parts it bundles are under similar permissive licences. All of their texts are inside the app, in `Contents/Resources/Sparkle-LICENSE.txt`.
 
+[zstd](https://github.com/facebook/zstd) by Meta decompresses what the app reads from Claude Desktop's cache. It is under the BSD licence, whose text is inside the app, in `Contents/Resources/zstd-LICENSE.txt`.
+
 The app bundles two typefaces under the SIL Open Font License 1.1, with their licence texts in `Sources/PeepingTom/Fonts`:
 
 - [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) by the Cormorant Project Authors
@@ -97,4 +99,4 @@ The app bundles two typefaces under the SIL Open Font License 1.1, with their li
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The bundled fonts and Sparkle keep their own licences (see Credits).
+MIT. See [LICENSE](LICENSE). The bundled fonts, Sparkle and zstd keep their own licences (see Credits).
