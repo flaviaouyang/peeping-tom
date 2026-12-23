@@ -127,7 +127,7 @@ final class AppModel {
     /// How far Settings is scrolled, kept while an app is chosen.
     @ObservationIgnored var settingsScrollOffset: CGFloat = 0
     /// The time field being typed in, if any, which gets the Return key.
-    @ObservationIgnored var editedTimeField: String?
+    @ObservationIgnored var editedField: String?
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
     /// How far the Appearance page is scrolled, kept for the same reason.
@@ -464,7 +464,7 @@ final class AppModel {
             return true
         }
         // Return finishes a time being typed.
-        if editedTimeField != nil, combo == KeyCombo(.returnKey) { return false }
+        if editedField != nil, combo == KeyCombo(.returnKey) { return false }
         guard let action = shortcuts.action(for: combo) else { return false }
         if !isRepeat || action.repeatsWhileHeld { perform(action) }
         return true
