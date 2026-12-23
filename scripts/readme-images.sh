@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds the README's two picture rows in docs/readme/ from the snapshots in docs/screenshots/, framed in the
+# Rebuilds the README's three picture rows in docs/readme/ from the snapshots in docs/screenshots/, framed in the
 # product page's day and night panels. Run it after the screenshots change. Needs Google Chrome.
 set -eu
 cd "$(dirname "$0")/.."
@@ -33,4 +33,5 @@ EOF
 }
 
 row schedule day schedule-indigo-light.png night schedule-indigo-dark.png
-row details night job-details-indigo-light.png day appearance.png
+row disk-usage night disk-indigo-light.png day usage-indigo-light.png
+row details day job-details-indigo-light.png night keep-awake-indigo-light.png
