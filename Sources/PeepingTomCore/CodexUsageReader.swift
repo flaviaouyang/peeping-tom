@@ -92,9 +92,10 @@ public struct CodexUsageReader: UsageReader {
         var days: [String: Int] = [:]
         for bucket in buckets {
             guard let bucket = bucket as? [String: Any], let day = bucket["startDate"] as? String,
+                TokenHistory.isDay(day),
                 let tokens = JSON.integer(bucket["tokens"], in: 0...1_000_000_000_000_000)
             else { return nil }
-            days[String(day.prefix(10))] = tokens
+            days[day] = tokens
         }
         return TokenHistory(days: days)
     }

@@ -135,6 +135,14 @@ public struct TokenHistory: Codable, Equatable, Sendable {
         self.days = days
     }
 
+    /// Whether a text is a day that exists in the Gregorian calendar, written `yyyy-MM-dd`.
+    static func isDay(_ text: String) -> Bool {
+        guard let match = text.wholeMatch(of: #/([0-9]{4})-([0-9]{2})-([0-9]{2})/#) else { return false }
+        return DateComponents(
+            calendar: Calendar(identifier: .gregorian), year: Int(match.1), month: Int(match.2), day: Int(match.3)
+        ).isValidDate
+    }
+
     /// Adds up the days that end with a given one.
     ///
     /// - Parameters:
