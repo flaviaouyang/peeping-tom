@@ -111,7 +111,9 @@ final class KeepAwakeMonitor {
     private func update() {
         let apps = events?.runningApps ?? []
         if apps != runningApps { runningApps = apps }
-        let current = rules.holds(runningBundleIDs: runningBundleIdentifiers, now: now(), calendar: calendar)
+        // One moment for both the holds and the next change, so none can fall between them.
+        let moment = now()
+        let current = rules.holds(runningBundleIDs: runningBundleIdentifiers, now: moment, calendar: calendar)
         if current != holds { holds = current }
         guard isStarted else { return }
         var isRefused = false
@@ -121,18 +123,18 @@ final class KeepAwakeMonitor {
             assertion?.release()
         }
         if isRefused != self.isRefused { self.isRefused = isRefused }
-        scheduleWakeup()
+        scheduleWakeup(after: moment)
     }
 
-    /// Waits for the schedule's next change, replacing any earlier wait.
-    private func scheduleWakeup() {
+    /// Waits for the schedule's first change after `moment`, replacing any earlier wait. One that has already
+    /// passed is waited for no time at all, so it applies on the next turn.
+    private func scheduleWakeup(after moment: Date) {
         wakeup?.cancel()
         wakeup = nil
-        let moment = now()
         guard rules.isScheduleOn, let next = rules.schedule.nextTransition(after: moment, calendar: calendar) else {
             return
         }
-        let delay = Duration.seconds(next.timeIntervalSince(moment))
+        let delay = Duration.seconds(max(0, next.timeIntervalSince(now())))
         let sleep = sleep
         wakeup = Task { [weak self] in
             guard (try? await sleep(delay)) != nil, !Task.isCancelled else { return }
