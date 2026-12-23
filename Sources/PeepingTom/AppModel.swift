@@ -117,6 +117,8 @@ final class AppModel {
     let disk: DiskMonitor
     /// The Usage part: its switches, its checks and what they last found.
     let usage: UsageMonitor
+    /// The Keep awake part: its rules and why the Mac is awake.
+    let keepAwake: KeepAwakeMonitor
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
     /// How far the Appearance page is scrolled, kept for the same reason.
@@ -194,10 +196,14 @@ final class AppModel {
     ///     snapshots never read this Mac's disk.
     ///   - usageReaders: What asks each vendor's tool while Usage is on; only the app itself passes them, so tests
     ///     and snapshots never run a tool.
+    ///   - powerAssertion: What keeps the Mac awake; only the app itself passes one, so tests and snapshots never
+    ///     do.
+    ///   - systemEvents: Reports open apps and clock changes; only the app itself passes it.
     init(
         loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
         now: Date = Date(), clock: ClockStyle = .current, diskRecorder: (@Sendable () -> DiskRecorder)? = nil,
-        usageReaders: [UsageVendor: any UsageReader] = [:]
+        usageReaders: [UsageVendor: any UsageReader] = [:],
+        powerAssertion: (any PowerAssertion)? = nil, systemEvents: (any SystemEvents)? = nil
     ) {
         self.loader = loader
         self.defaults = defaults
@@ -205,6 +211,8 @@ final class AppModel {
         self.clock = clock
         disk = DiskMonitor(defaults: defaults, makeRecorder: diskRecorder)
         usage = UsageMonitor(defaults: defaults, readers: usageReaders)
+        keepAwake = KeepAwakeMonitor(
+            defaults: defaults, assertion: powerAssertion, events: systemEvents, calendar: calendar)
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =

@@ -9,7 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         diskRecorder: { DiskRecorder() },
         usageReaders: [
             .claude: ClaudeUsageReader(), .antigravity: AntigravityUsageReader(), .chatGPT: CodexUsageReader(),
-        ])
+        ],
+        powerAssertion: SystemPowerAssertion(), systemEvents: WorkspaceEvents())
     private let updater = Updater()
     private var statusItem: NSStatusItem?
     /// Redraws the status item when a limit it shows starts again.
@@ -60,6 +61,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.usage.notifier = notifier
         model.disk.startIfNeeded()
         model.usage.startIfNeeded()
+        model.keepAwake.start()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model.keepAwake.stop()
     }
 
     /// Draws the status item, and again whenever what it shows changes.
