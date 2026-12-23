@@ -2,13 +2,15 @@ import AppKit
 import PeepingTomCore
 import SwiftUI
 
-/// The popover: the schedule, or one job's details.
+/// The popover: one of the parts, Settings and its pages, or one job's details.
 struct PopoverView: View {
     @Bindable var model: AppModel
     /// Opens job details with the definition's own words shown, for snapshots.
     var showsSource = false
     /// Holds the scene at one moment, for snapshots.
     var sceneMoment: SceneMoment?
+    /// Opens Settings scrolled to its end, for snapshots.
+    var showsSettingsEnd = false
 
     var body: some View {
         Group {
@@ -17,7 +19,10 @@ struct PopoverView: View {
             } else {
                 switch model.screen {
                 case .schedule: ScheduleView(model: model, sceneMoment: sceneMoment)
-                case .settings: SettingsView(model: model, sceneMoment: sceneMoment)
+                case .disk: DiskView(model: model, sceneMoment: sceneMoment)
+                case .usage: UsageView(model: model, sceneMoment: sceneMoment)
+                case .settings:
+                    SettingsView(model: model, sceneMoment: sceneMoment, showsEnd: showsSettingsEnd)
                 case .shortcuts: ShortcutsView(model: model)
                 case .appearance: AppearanceView(model: model)
                 }
@@ -52,7 +57,7 @@ struct ScheduleView: View {
         let groups = model.groups
         let content = model.scheduleContent
         VStack(spacing: 0) {
-            header(badge: content == .loading ? "All jobs" : groups.count == 1 ? "1 job" : "\(groups.count) jobs")
+            PopoverHeader(model: model)
             ReadingRoomView(
                 character: model.character, activity: model.activity,
                 moment: sceneMoment ?? (model.isOpen ? nil : SceneMoment())
@@ -103,43 +108,6 @@ struct ScheduleView: View {
                 undo: model.isRefreshing ? nil : model.lastHidden.map { ($0.text, { model.undoHide() }) }
             )
         }
-    }
-
-    /// The title and settings, then a badge with the number of jobs and the date.
-    private func header(badge: String) -> some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text("Peeping Tom").font(Theme.display(26, .semibold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                settingsButton
-            }
-            HStack {
-                Text(badge)
-                    .foregroundStyle(Theme.ground)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 1)
-                    .background(Theme.ink, in: .rect(cornerRadius: Theme.controlRadius))
-                Spacer()
-                HStack(spacing: 7) {
-                    DialIcon.calendar.view
-                    Text(Self.dateLabel(model.now, calendar: model.calendar))
-                }
-            }
-            .font(Theme.mono(14, .medium))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-    }
-
-    private var settingsButton: some View {
-        Button {
-            model.perform(.settings)
-        } label: {
-            DialIcon.settings.view
-        }
-        .buttonStyle(IconButtonStyle())
-        .help("Settings (\(model.shortcuts.combo(for: .settings).display))")
-        .accessibilityLabel("Settings")
     }
 
     private func list(_ groups: JobGroups) -> some View {
@@ -298,16 +266,6 @@ struct ScheduleView: View {
                 }
             }
         }
-    }
-
-    /// "Sat 13 Dec", in the Gregorian calendar whatever the user's.
-    private static func dateLabel(_ date: Date, calendar: Calendar) -> String {
-        date.formatted(
-            Date.FormatStyle(
-                locale: Locale(identifier: "en_GB"), calendar: Calendar(identifier: .gregorian),
-                timeZone: calendar.timeZone
-            )
-            .weekday(.abbreviated).day(.defaultDigits).month(.abbreviated))
     }
 }
 

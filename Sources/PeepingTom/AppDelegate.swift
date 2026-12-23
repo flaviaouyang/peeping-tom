@@ -5,7 +5,7 @@ import SwiftUI
 /// Owns the status item and the popover it opens.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
-    private let model = AppModel()
+    private let model = AppModel(diskRecorder: { DiskRecorder() })
     private let updater = Updater()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()

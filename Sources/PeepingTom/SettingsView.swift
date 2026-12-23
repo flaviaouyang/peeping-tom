@@ -46,11 +46,13 @@ extension View {
 }
 
 /// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh; Quit;
-/// then opening at login (when the app runs installed) and the version with the check for updates, last so
-/// Quit stays in view at the initial size.
+/// then opening at login (when the app runs installed) and the version with the check for updates, so that Quit
+/// stays in view at the initial size; last, the switches of the optional parts.
 struct SettingsView: View {
     @Bindable var model: AppModel
     var sceneMoment: SceneMoment?
+    /// Opens scrolled to the end, for snapshots.
+    var showsEnd = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -139,12 +141,18 @@ struct SettingsView: View {
                     .help(
                         model.updateInApp == nil
                             ? "Opens the releases page in your browser" : "Asks GitHub whether there is a new version")
+                    PreferenceHeading(title: "Disk and Usage").padding(.top, 12).padding(.bottom, 6)
+                    line {
+                        Toggle("Disk", isOn: Binding(get: { model.disk.isOn }, set: { model.disk.setOn($0) }))
+                            .toggleStyle(InkSwitchStyle())
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
                 .pageColumn()
             }
             .scrollIndicators(.never)
+            .defaultScrollAnchor(showsEnd ? .bottom : .top)
         }
         .font(Theme.mono(14))
     }

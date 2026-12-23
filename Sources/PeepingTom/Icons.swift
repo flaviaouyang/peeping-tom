@@ -27,6 +27,8 @@ enum DialIcon: CaseIterable {
     case settings, calendar, back, search, clear, copy, open, chevron, spinner
     /// State marks: a filled dot, a triangle, a ring and four corners.
     case running, failed, off, notLoaded
+    /// The large triangle at the head of the Disk page while something is over a limit.
+    case attention
     /// The index card that marks a job on its details page.
     case index
     /// An eye struck through, which hides a job or section from the list, and an open eye, which puts it back.
@@ -58,6 +60,7 @@ enum DialIcon: CaseIterable {
         case .failed: ("M4 .8L7.4 6.4H.6Z", CGSize(width: 8, height: 7), 1.15)
         case .off: ("M3 .75A2.25 2.25 0 1 1 3 5.25A2.25 2.25 0 1 1 3 .75Z", CGSize(width: 6, height: 6), 1.15)
         case .notLoaded: ("M1 2V1H2M5 1H6V2M6 5V6H5M2 6H1V5", CGSize(width: 7, height: 7), 1.15)
+        case .attention: ("M20 6L36 34H4ZM20 16V24M20 28.8V29", CGSize(width: 40, height: 40), 2.5)
         case .index:
             (
                 "M4 14Q4 11 7 11H33Q36 11 36 14V31Q36 34 33 34H7Q4 34 4 31ZM9 6H31M10 18H16M10 23H29M10 28H23",
