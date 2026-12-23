@@ -53,7 +53,7 @@ private struct Recording {
         recording.read(disk: 200 * gigabyte, program: 6 * gigabyte)
         #expect(
             recording.judge().alerts == [
-                DiskAlert(subject: .program("indexer"), bytes: 6 * gigabyte),
+                DiskAlert(subject: .program("indexer"), bytes: 6 * gigabyte, since: at(0)),
                 DiskAlert(subject: .diskHour, bytes: 200 * gigabyte),
                 DiskAlert(subject: .diskDay, bytes: 200 * gigabyte),
             ])
@@ -112,7 +112,7 @@ private struct Recording {
         recording.read(program: 6 * gigabyte)
         #expect(
             recording.judge(StubCauses(fails: true)).alerts == [
-                DiskAlert(subject: .program("indexer"), bytes: 6 * gigabyte)
+                DiskAlert(subject: .program("indexer"), bytes: 6 * gigabyte, since: at(0))
             ])
     }
 

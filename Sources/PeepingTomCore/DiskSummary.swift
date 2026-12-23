@@ -37,6 +37,8 @@ public struct DiskWriter: Equatable, Sendable {
     public var hourBytes: UInt64
     /// `dayBytes` as a fraction of what the disk took in the last 24 hours, or nil when the disk's total is unknown.
     public var share: Double?
+    /// About when its writes began within the last hour; only known for programs over their limit.
+    public var since: Date?
 }
 
 /// What the head of the page says while something is over a limit.
@@ -129,6 +131,13 @@ public struct DiskSummary: Equatable, Sendable {
                 .prefix(Self.writerCount))
         offenders = writers.filter { $0.hourBytes >= DiskLimit.programHour.bytes }
             .sorted { ($1.hourBytes, $0.name) < ($0.hourBytes, $1.name) }
+            .map { writer in
+                var writer = writer
+                // Trickles of under a hundredth of the total don't count as the start of a spike.
+                writer.since =
+                    lastHour.first { ($0.programs?[writer.name] ?? 0) >= writer.hourBytes / 100 }?.start
+                return writer
+            }
 
         var exceeded: Set<DiskLimit> = []
         if !offenders.isEmpty { exceeded.insert(.programHour) }
@@ -137,9 +146,7 @@ public struct DiskSummary: Equatable, Sendable {
         self.exceeded = exceeded
 
         if let leader = offenders.first {
-            // Trickles of under a hundredth of the total don't count as the start of a spike.
-            let first = lastHour.first { ($0.programs?[leader.name] ?? 0) >= leader.hourBytes / 100 }
-            spike = DiskSpike(program: leader.name, bytes: leader.hourBytes, since: first?.start)
+            spike = DiskSpike(program: leader.name, bytes: leader.hourBytes, since: leader.since)
         } else if !exceeded.isEmpty {
             spike = DiskSpike(bytes: hourBytes)
         }
