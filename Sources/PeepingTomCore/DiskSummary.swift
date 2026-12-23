@@ -121,9 +121,14 @@ public struct DiskSummary: Equatable, Sendable {
         let disk = dayBytes
         let writers = Set(dayTotals.keys).union(hourTotals.keys).map { name in
             let day = dayTotals[name] ?? 0
+            let hour = hourTotals[name] ?? 0
+            // Trickles of under a hundredth of the total don't count as the start of a spike.
+            let since =
+                hour >= DiskLimit.programHour.bytes
+                ? lastHour.first { ($0.programs?[name] ?? 0) >= hour / 100 }?.start : nil
             return DiskWriter(
-                name: name, dayBytes: day, hourBytes: hourTotals[name] ?? 0,
-                share: disk > 0 ? min(Double(day) / Double(disk), 1) : nil)
+                name: name, dayBytes: day, hourBytes: hour,
+                share: disk > 0 ? min(Double(day) / Double(disk), 1) : nil, since: since)
         }
         topWriters = Array(
             writers.filter { $0.dayBytes > 0 }
@@ -131,13 +136,6 @@ public struct DiskSummary: Equatable, Sendable {
                 .prefix(Self.writerCount))
         offenders = writers.filter { $0.hourBytes >= DiskLimit.programHour.bytes }
             .sorted { ($1.hourBytes, $0.name) < ($0.hourBytes, $1.name) }
-            .map { writer in
-                var writer = writer
-                // Trickles of under a hundredth of the total don't count as the start of a spike.
-                writer.since =
-                    lastHour.first { ($0.programs?[writer.name] ?? 0) >= writer.hourBytes / 100 }?.start
-                return writer
-            }
 
         var exceeded: Set<DiskLimit> = []
         if !offenders.isEmpty { exceeded.insert(.programHour) }

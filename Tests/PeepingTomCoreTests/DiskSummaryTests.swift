@@ -103,6 +103,17 @@ private struct Recording {
         #expect(summary.spike == DiskSpike(program: "indexer", bytes: 9_002_000_000, since: at(300)))
     }
 
+    @Test func theTopWritersOverTheirLimitAreTheOffenders() {
+        var recording = Recording.started("editor", "indexer", "sync")
+        recording.read(300, ["editor": gigabyte])
+        recording.read(600, ["indexer": 8 * gigabyte, "sync": 6 * gigabyte])
+        let summary = DiskSummary(history: recording.history, now: at(600))
+        #expect(summary.topWriters.map(\.name) == ["indexer", "sync", "editor"])
+        #expect(summary.topWriters.filter(summary.offenders.contains) == summary.offenders)
+        #expect(summary.offenders.map(\.since) == [at(300), at(300)])
+        #expect(summary.topWriters.last?.since == nil)
+    }
+
     @Test func theDayIsSplitIntoHoursEndingNow() {
         var recording = Recording.started()
         recording.read(600, disk: 3)
