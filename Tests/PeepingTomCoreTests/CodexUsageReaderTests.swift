@@ -64,6 +64,25 @@ import Testing
         #expect(try await read([none]).resets == LimitResets(availableCount: 0, resets: []))
     }
 
+    @Test(arguments: [
+        "2026-02-30", "2026-13-01", "2026-00-10", "2026-12-6", "16-12-2026", "2026/12/16", "20261216",
+        "2026-12-16T00:00:00Z", "1797422400", "",
+    ])
+    func aDayThatCannotBeReadMakesTheTokensUnknown(day: String) async throws {
+        let tokens = """
+            {"id":2,"result":{"dailyUsageBuckets":[{"startDate":"2026-12-15","tokens":20},\
+            {"startDate":"\(day)","tokens":3}]}}
+            """
+        let reading = try await read([Self.opened, Self.limits, tokens])
+        #expect(reading.limits.count == 2)
+        #expect(reading.tokens == nil)
+    }
+
+    @Test func aLeapDayIsADay() {
+        #expect(TokenHistory.isDay("2028-02-29"))
+        #expect(!TokenHistory.isDay("2026-02-29"))
+    }
+
     @Test(arguments: ["true", "1e30", "-1"])
     func oddNumbersAreUnknown(odd: String) async throws {
         let line = """
