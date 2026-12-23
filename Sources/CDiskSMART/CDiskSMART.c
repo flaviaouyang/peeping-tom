@@ -27,6 +27,7 @@ static io_registry_entry_t copy_smart_service(io_registry_entry_t entry) {
 }
 
 bool disk_smart_bytes_written(io_registry_entry_t media, uint64_t *bytes) {
+    if (bytes == NULL) return false;
     io_registry_entry_t service = copy_smart_service(media);
     if (service == IO_OBJECT_NULL) return false;
 
