@@ -132,6 +132,27 @@ private final class HeldCauses: DiskCauseFinding {
         #expect(DiskMonitor.interval == .seconds(300))
     }
 
+    @Test func aChangedLimitIsSavedAndAppliedAtOnce() async throws {
+        defer { removeFolder() }
+        let disk = FakeDisk()
+        let monitor = monitor(disk)
+        monitor.limits[.diskHour] = 60
+        #expect(!monitor.isSampling)
+
+        monitor.setOn(true)
+        try await wait { monitor.checkedAt != nil }
+        monitor.refresh()
+        try await wait { if case .ready = monitor.state { true } else { false } }
+        monitor.limits[.diskHour] = 1
+
+        try await wait {
+            if case .ready(let summary) = monitor.state { summary.exceeded.contains(.diskHour) } else { false }
+        }
+        #expect(monitor.tone == .attention)
+        #expect(DiskMonitor(defaults: defaults, makeRecorder: nil).limits[.diskHour] == 1)
+        monitor.setOn(false)
+    }
+
     @Test func turningOnSamplesAtOnceAndIsRemembered() async throws {
         defer { removeFolder() }
         let disk = FakeDisk()

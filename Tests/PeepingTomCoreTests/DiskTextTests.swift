@@ -47,8 +47,8 @@ private func summary(_ hours: [UInt64]) -> DiskSummary {
     }
 
     @Test func meterLinesNameTheirLimit() {
-        #expect(DiskText.meterDetail(.diskHour, isOver: true) == "over 50 GB alert")
-        #expect(DiskText.meterDetail(.diskDay, isOver: false) == "alert at 200 GB")
+        #expect(DiskText.meterDetail(.diskHour, of: .standard, isOver: true) == "over 50 GB alert")
+        #expect(DiskText.meterDetail(.diskDay, of: .standard, isOver: false) == "alert at 200 GB")
     }
 
     @Test func aProgramsSpikeSaysSinceWhenOnEitherClock() {
@@ -161,12 +161,14 @@ private func summary(_ hours: [UInt64]) -> DiskSummary {
             (0, 0), (1, 1), (3_200_000_000, 2), (49_999_999_999, 23), (50_000_000_000, 24), (90_000_000_000, 24),
         ] as [(UInt64, Int)])
     func onlyAReachedLimitFillsTheHourMeter(bytes: UInt64, filled: Int) {
-        #expect(DiskChart.filledBlocks(bytes, limit: .diskHour, count: 24) == filled)
+        #expect(DiskChart.filledBlocks(bytes, limit: 50_000_000_000, count: 24) == filled)
     }
 
     @Test func theDayMeterMatchesTheApprovedFrames() {
-        for count in [0, -1] { #expect(DiskChart.filledBlocks(60_000_000_000, limit: .diskHour, count: count) == 0) }
-        #expect(DiskChart.filledBlocks(50_400_000_000, limit: .diskDay, count: 24) == 6)
-        #expect(DiskChart.filledBlocks(111_400_000_000, limit: .diskDay, count: 24) == 14)
+        for count in [0, -1] {
+            #expect(DiskChart.filledBlocks(60_000_000_000, limit: 50_000_000_000, count: count) == 0)
+        }
+        #expect(DiskChart.filledBlocks(50_400_000_000, limit: 200_000_000_000, count: 24) == 6)
+        #expect(DiskChart.filledBlocks(111_400_000_000, limit: 200_000_000_000, count: 24) == 14)
     }
 }

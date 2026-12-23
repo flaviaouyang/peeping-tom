@@ -22,18 +22,34 @@ public enum DiskText {
 
     /// A limit in whole gigabytes: "50 GB".
     ///
+    /// - Parameters:
+    ///   - limit: The limit.
+    ///   - limits: How much each allows.
+    /// - Returns: The label.
+    public static func limit(_ limit: DiskLimit, of limits: DiskLimits) -> String { "\(limits[limit]) GB" }
+
+    /// What a limit covers, as Settings names it.
+    ///
     /// - Parameter limit: The limit.
     /// - Returns: The label.
-    public static func limit(_ limit: DiskLimit) -> String { "\(limit.bytes / 1_000_000_000) GB" }
+    public static func scope(_ limit: DiskLimit) -> String {
+        switch limit {
+        case .programHour: "One program, 1 hour"
+        case .diskHour: "Whole disk, 1 hour"
+        case .diskDay: "Whole disk, 24 hours"
+        }
+    }
 
     /// The line under a meter: "alert at 50 GB", or "over 50 GB alert" once the limit is reached.
     ///
     /// - Parameters:
     ///   - limit: The meter's limit.
+    ///   - limits: How much each limit allows.
     ///   - isOver: Whether it is exceeded.
     /// - Returns: The line.
-    public static func meterDetail(_ limit: DiskLimit, isOver: Bool) -> String {
-        isOver ? "over \(self.limit(limit)) alert" : "alert at \(self.limit(limit))"
+    public static func meterDetail(_ limit: DiskLimit, of limits: DiskLimits, isOver: Bool) -> String {
+        let amount = self.limit(limit, of: limits)
+        return isOver ? "over \(amount) alert" : "alert at \(amount)"
     }
 
     /// A fraction as a whole percentage: "22%", or "<1%" for less than half of one.

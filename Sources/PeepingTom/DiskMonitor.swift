@@ -18,6 +18,14 @@ final class DiskMonitor {
 
     /// Whether Disk is on; saved across launches, and off until the user turns it on.
     private(set) var isOn: Bool
+    /// The amounts that call for attention; saved, and applied with a new check at once when they change.
+    var limits: DiskLimits {
+        didSet {
+            guard limits != oldValue else { return }
+            limits.save(to: defaults)
+            if isSampling { start() }
+        }
+    }
     /// What the page shows while Disk is on.
     private(set) var state = State.collecting
     /// When the last check ended, or nil before one has.
@@ -57,6 +65,7 @@ final class DiskMonitor {
         self.makeRecorder = makeRecorder
         self.interval = interval
         isOn = defaults.bool(forKey: "showsDisk")
+        limits = DiskLimits(defaults: defaults)
     }
 
     deinit { sampling?.cancel() }
@@ -155,25 +164,27 @@ final class DiskMonitor {
     private func check(_ recorder: DiskRecorder) async {
         guard !Task.isCancelled else { return }
         isChecking = true
-        let (result, alerts) = await Self.sample(recorder)
+        let limits = limits
+        let (result, alerts) = await Self.sample(recorder, limits)
         guard !Task.isCancelled else { return }
         show(result, at: Date())
-        notify(alerts)
+        notify(alerts, limits)
         isChecking = false
         if isRefreshing { acknowledge() }
         isRefreshing = false
     }
 
-    private func notify(_ alerts: [DiskAlert]) {
+    private func notify(_ alerts: [DiskAlert], _ limits: DiskLimits) {
         guard let notifier else { return }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
         for alert in alerts {
-            notifier.post(DiskNotificationText(alert, calendar: calendar, style: .current), opening: .disk) { _ in }
+            let text = DiskNotificationText(alert, limits: limits, calendar: calendar, style: .current)
+            notifier.post(text, opening: .disk) { _ in }
         }
     }
 
-    private static func sample(_ recorder: DiskRecorder) async -> (State, [DiskAlert]) {
+    private static func sample(_ recorder: DiskRecorder, _ limits: DiskLimits) async -> (State, [DiskAlert]) {
         do {
             try await recorder.sample()
         } catch let error as DiskReadError {
@@ -186,7 +197,7 @@ final class DiskMonitor {
             NSLog("Peeping Tom couldn't save the disk history: %@", "\(error)")
         }
         // Judging fails only when it is cancelled, and then nothing is shown.
-        guard let report = try? await recorder.judge() else { return (.collecting, []) }
+        guard let report = try? await recorder.judge(by: limits) else { return (.collecting, []) }
         return (report.summary.hasReadings ? .ready(report.summary) : .collecting, report.alerts)
     }
 }

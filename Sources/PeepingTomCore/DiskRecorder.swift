@@ -73,15 +73,16 @@ public actor DiskRecorder {
 
     /// Judges the history now and saves which alerts were given. May run `docker`, so it can take a while.
     ///
+    /// - Parameter limits: The amounts that call for attention.
     /// - Returns: The report. It is returned even when saving fails; `sample()` reports that.
     /// - Throws: `CancellationError` when the task is cancelled, which records and saves nothing, so an alert nobody
     ///   saw stays due.
-    public func judge() async throws -> DiskReport {
+    public func judge(by limits: DiskLimits = .standard) async throws -> DiskReport {
         let now = now()
         // Judge the history as it is once the causes are in, since a sample may have been added meanwhile.
-        let found = await history.causes(at: now, from: causes)
+        let found = await history.causes(at: now, limits: limits, from: causes)
         try Task.checkCancellation()
-        let report = history.judge(at: now, causes: found)
+        let report = history.judge(at: now, limits: limits, causes: found)
         try? store.save(history)
         return report
     }
