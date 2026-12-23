@@ -34,6 +34,7 @@ enum Snapshot {
         model.show(DemoJobs.all, at: now)
         try writeDisk(now: now, calendar: calendar, to: directory)
         try writeUsage(calendar: calendar, to: directory)
+        try writeKeepAwake(calendar: calendar, to: directory)
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
