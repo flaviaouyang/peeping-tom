@@ -32,6 +32,7 @@ enum Snapshot {
         // The demo logs aren't on this Mac; show them as there, as the approved frames do.
         model.readableLogs = DemoJobs.logs
         model.show(DemoJobs.all, at: now)
+        try writeDisk(now: now, calendar: calendar, to: directory)
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
@@ -96,6 +97,60 @@ enum Snapshot {
         try writeNight(model: model, to: directory)
         try writeShortcuts(model: model, to: directory)
     }
+
+    /// Writes the Disk page in every state, light and dark, at the initial, smallest and an enlarged size, with the
+    /// end of Settings, where its switch is; then the Usage page's place and the Disk page on a 12-hour clock.
+    private static func writeDisk(now: Date, calendar: Calendar, to directory: URL) throws {
+        let suite = "io.github.flaviaouyang.peeping-tom.snapshot-disk"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        // Without a recorder nothing is sampled, even while Disk is on.
+        func makeModel(_ clock: ClockStyle) -> AppModel {
+            let model = AppModel(loader: { [] }, defaults: defaults, clock: clock)
+            model.loginItem = LoginItem(isEnabled: { true }, setEnabled: { _ in })
+            model.show(DemoJobs.all, at: now)
+            return model
+        }
+        let model = makeModel(.twentyFourHour)
+        func shot(_ name: String, sizes: [(String, CGSize)] = diskSizes) throws {
+            for (suffix, size) in sizes {
+                model.popoverSize = size
+                for (tone, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
+                    try render(
+                        PopoverView(model: model, sceneMoment: SceneMoment(), showsSettingsEnd: true),
+                        to: directory.appending(path: "\(name)\(suffix)\(tone).png"), size: size,
+                        appearance: NSAppearance(named: appearance))
+                }
+            }
+        }
+        model.screen = .disk
+        try shot("disk-off")
+        model.disk.setOn(true)
+        try shot("disk-collecting")
+        for (name, day) in DemoDisk.days {
+            model.disk.show(.ready(day.summary(at: now)), at: now)
+            try shot(name)
+        }
+        // Tall enough to show every writer.
+        try shot("disk-whole-page", sizes: [("", CGSize(width: 360, height: 840))])
+        model.disk.show(.unreadable, at: now)
+        try shot("disk-unreadable")
+        model.disk.show(.ready(DemoDisk.quiet.summary(at: now)), at: now)
+        model.screen = .settings
+        try shot("settings-disk")
+        model.screen = .usage
+        try shot("usage-off", sizes: [("", PopoverSizing.initial)])
+        let twelveHour = makeModel(.twelveHour)
+        twelveHour.disk.show(.ready(DemoDisk.spike.summary(at: now)), at: now)
+        twelveHour.screen = .disk
+        try render(PopoverView(model: twelveHour), to: directory.appending(path: "disk-spike-12-hour.png"))
+    }
+
+    /// The sizes the Disk page is drawn at, with what each adds to a file's name.
+    private static let diskSizes = [
+        ("", PopoverSizing.initial), ("-small", PopoverSizing.minimum), ("-large", CGSize(width: 560, height: 720)),
+    ]
 
     /// Writes hiding: the eye on a row under the pointer, on one picked with the keys and on a section heading; the
     /// footer's undo line; the end of the schedule with the Hidden list closed, open and open by night; a search
@@ -561,4 +616,111 @@ enum DemoJobs {
             triggers: [.watchPaths(["/Users/you/Inbox"])], triggerSource: "WatchPaths = /Users/you/Inbox"
         ),
     ]
+}
+
+/// Invented days of disk writes; the quiet day and both spikes match the approved frames.
+struct DemoDisk {
+    /// A program's writes in one day.
+    private struct Writer {
+        let name: String
+        /// Gigabytes before the last hour, spread over `hours` as the disk's own writes are.
+        let earlier: Double
+        /// Gigabytes in the last hour.
+        let lastHour: Double
+        /// The hours the earlier writes fall in.
+        var hours = 0..<23
+        /// Minutes into the last hour when its writes there begin.
+        var start = 0
+    }
+
+    /// Gigabytes the disk took in each hour, oldest first.
+    private let hours: [Double]
+    private let writers: [Writer]
+    private var cause: DiskCause?
+
+    private static let quietHours = [
+        2.1, 3.4, 2.8, 1.9, 4.2, 3.1, 2.6, 3.8, 2.2, 1.7, 1.4, 1.1, 0.9, 0.8, 0.7, 0.6, 0.5, 6.4, 3.2, 0.6, 0.5, 0.9,
+        1.8, 3.2,
+    ]
+    private static let quietWriters = [
+        Writer(name: "Web browser", earlier: 10.3, lastHour: 0.9),
+        Writer(name: "Virtual machine", earlier: 7.8, lastHour: 1.1),
+        Writer(name: "Nightly backup", earlier: 7.6, lastHour: 0, hours: 8..<23),
+        Writer(name: "Mail fetcher", earlier: 1.9, lastHour: 0.2),
+    ]
+
+    static let quiet = DemoDisk(hours: quietHours, writers: quietWriters)
+    static let spike = DemoDisk(
+        lastHour: 64.2, spike: Writer(name: "Photo indexer", earlier: 0, lastHour: 61.3, start: 5),
+        cause: DiskCause(reason: "Rebuilding its index after an update", size: 70_000_000_000, source: .log))
+
+    /// Each state with its file name.
+    static let days: [(name: String, day: DemoDisk)] = [
+        ("disk-quiet", quiet),
+        (
+            "disk-heavy-day",
+            DemoDisk(hours: [58, 61.5, 57] + quietHours.dropFirst(3), writers: quietWriters)
+        ),
+        (
+            "disk-spike-program",
+            DemoDisk(lastHour: 9.7, spike: Writer(name: "Sync helper", earlier: 0, lastHour: 6.8, start: 20))
+        ),
+        (
+            "disk-spike-unknown",
+            DemoDisk(lastHour: 61.6, spike: Writer(name: "Sync helper", earlier: 0, lastHour: 58.7, start: 15))
+        ),
+        ("disk-spike", spike),
+    ]
+
+    private init(hours: [Double], writers: [Writer], cause: DiskCause? = nil) {
+        self.hours = hours
+        self.writers = writers
+        self.cause = cause
+    }
+
+    /// The quiet day with one more program in its last hour.
+    private init(lastHour: Double, spike: Writer, cause: DiskCause? = nil) {
+        self.init(hours: Self.quietHours.dropLast() + [lastHour], writers: Self.quietWriters + [spike], cause: cause)
+    }
+
+    /// Records the day as a reading every five minutes and adds it up as the app does.
+    ///
+    /// - Parameter now: The time of the last reading.
+    /// - Returns: The summary.
+    func summary(at now: Date) -> DiskSummary {
+        let samplesPerHour = 12
+        var history = DiskHistory()
+        var disk = 0.0
+        var written = [Double](repeating: 0, count: writers.count)
+        for index in 0...(hours.count * samplesPerHour) {
+            if index > 0 {
+                let (hour, step) = (index - 1).quotientAndRemainder(dividingBy: samplesPerHour)
+                disk += hours[hour] / Double(samplesPerHour)
+                for (place, writer) in writers.enumerated() {
+                    if hour == hours.count - 1 {
+                        let first = writer.start / 5
+                        if step >= first { written[place] += writer.lastHour / Double(samplesPerHour - first) }
+                    } else if writer.hours.contains(hour) {
+                        let share = hours[hour] / hours[writer.hours].reduce(0, +)
+                        written[place] += writer.earlier * share / Double(samplesPerHour)
+                    }
+                }
+            }
+            let processes = zip(writers, written).map { writer, amount in
+                ProcessWrites(key: writer.name, name: writer.name, bytes: UInt64(amount * 1e9))
+            }
+            history.add(
+                DiskReading(
+                    bootSession: "demo", counter: DiskCounter(source: .smart, bytes: UInt64(disk * 1e9)),
+                    processes: processes),
+                at: now - Double(hours.count * samplesPerHour - index) * 300)
+        }
+        return history.judge(at: now, causes: Finder(cause: cause)).summary
+    }
+
+    private struct Finder: DiskCauseFinding {
+        let cause: DiskCause?
+
+        func cause(of program: String, since: Date) throws -> DiskCause? { cause }
+    }
 }
