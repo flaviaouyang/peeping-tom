@@ -146,6 +146,7 @@ struct SettingsView: View {
                         Toggle("Disk", isOn: Binding(get: { model.disk.isOn }, set: { model.disk.setOn($0) }))
                             .toggleStyle(InkSwitchStyle())
                     }
+                    usageSwitches
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
@@ -155,6 +156,45 @@ struct SettingsView: View {
             .defaultScrollAnchor(showsEnd ? .bottom : .top)
         }
         .font(Theme.mono(14))
+    }
+
+    /// Usage, what it does, and under it the vendors it asks and the menu bar's numbers. The vendors can be chosen
+    /// while Usage is off, so none is asked unwanted once it is on.
+    @ViewBuilder private var usageSwitches: some View {
+        let usage = model.usage
+        line {
+            Toggle("Usage", isOn: Binding(get: { usage.isOn }, set: { usage.setOn($0) }))
+                .toggleStyle(InkSwitchStyle())
+        }
+        // The design tucks the note up under the switch: 5 points into its row, 7 above the next.
+        Text("Asks the vendors\u{2019} own tools, which go online.")
+            .font(Theme.mono(12)).foregroundStyle(Theme.inkMuted)
+            .lineLimit(1).minimumScaleFactor(0.9)
+            .frame(height: 16)
+            .padding(.top, -5).padding(.bottom, 7)
+        VStack(spacing: 0) {
+            ForEach(UsageVendor.allCases, id: \.self) { vendor in
+                line {
+                    Toggle(
+                        isOn: Binding(get: { usage.vendors.contains(vendor) }, set: { usage.set(vendor, isOn: $0) })
+                    ) {
+                        HStack(spacing: 8) {
+                            VendorLogo(vendor: vendor, size: 16).accessibilityHidden(true)
+                            Text(UsageText.name(vendor))
+                        }
+                    }
+                    .toggleStyle(InkSwitchStyle())
+                }
+            }
+            line {
+                Toggle(
+                    "Numbers in the menu bar",
+                    isOn: Binding(get: { usage.showsNumbers }, set: { usage.showsNumbers = $0 })
+                )
+                .toggleStyle(InkSwitchStyle())
+            }
+        }
+        .padding(.leading, 16)
     }
 
     /// Where new versions are published, for a copy of the app that can't update itself.
