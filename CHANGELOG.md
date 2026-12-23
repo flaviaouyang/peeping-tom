@@ -8,6 +8,7 @@ Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versio
 - A cup appears beside Tom in the menu bar while Peeping Tom keeps your Mac awake, and Settings says whether Keep awake is active.
 - Keep awake has a switch, Let the display sleep. It is on unless you turn it off, so the display still sleeps as before.
 - The footer shows the Refresh shortcut, ⌘R unless you changed it, next to the time of the last update. Clicking it refreshes too.
+- Turning Usage off just as a check was due could still run the vendors' tools once. It no longer does.
 
 ## 1.5.0 (2026-12-23)
 

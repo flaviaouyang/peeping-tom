@@ -205,6 +205,8 @@ final class UsageMonitor {
     private func check(_ vendor: UsageVendor) {
         guard checks[vendor] == nil, let reader = readers[vendor] else { return }
         checks[vendor] = Task { [weak self] in
+            // Usage can be turned off before the check gets its turn; the tool must not run then.
+            guard !Task.isCancelled else { return }
             let reading = await Self.read(reader)
             // Cancelled when its vendor or Usage was turned off, and then nothing is shown.
             guard !Task.isCancelled, let self else { return }
