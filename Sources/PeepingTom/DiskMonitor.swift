@@ -38,7 +38,7 @@ final class DiskMonitor {
     @ObservationIgnored private var sampling: Task<Void, Never>?
     @ObservationIgnored private var isChecking = false
 
-    /// Creates the monitor, and starts sampling when Disk was left on.
+    /// Creates the monitor. When Disk was left on, sampling waits for `startIfNeeded()`.
     ///
     /// - Parameters:
     ///   - defaults: Where the switch is saved.
@@ -53,7 +53,6 @@ final class DiskMonitor {
         self.makeRecorder = makeRecorder
         self.interval = interval
         isOn = defaults.bool(forKey: "showsDisk")
-        if isOn { start() }
     }
 
     /// How the Disk tab is coloured.
@@ -64,6 +63,12 @@ final class DiskMonitor {
 
     /// Whether a sampling task is scheduled.
     var isSampling: Bool { sampling != nil }
+
+    /// Starts sampling when Disk was left on. Call it at launch once `notifier` is set: an alert from an earlier check
+    /// would count as given without being shown.
+    func startIfNeeded() {
+        if isOn, !isSampling { start() }
+    }
 
     /// Turns Disk on, which samples at once and then every interval, or off, which stops sampling at once.
     ///
