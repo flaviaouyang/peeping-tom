@@ -106,8 +106,15 @@ final class AppModel {
 
     /// The page the popover shows when no job is open.
     var screen = Screen.schedule {
-        didSet { changeRowFocus { $0.clearPointer() } }
+        didSet {
+            if let tab = PartTab(screen) { self.tab = tab }
+            changeRowFocus { $0.clearPointer() }
+        }
     }
+    /// The part last shown, which Settings goes back to.
+    private(set) var tab = PartTab.jobs
+    /// The Disk part: its switch, its sampling and what it last read.
+    let disk: DiskMonitor
     /// The Appearance control that last had keyboard focus, so focus survives the redraw a new palette causes.
     var appearanceFocus: AppearanceControl?
     /// How far the Appearance page is scrolled, kept for the same reason.
@@ -160,7 +167,7 @@ final class AppModel {
     var applyAppearanceMode: (AppearanceMode) -> Void = { _ in }
 
     /// The popover's pages besides a job's details.
-    enum Screen { case schedule, settings, shortcuts, appearance }
+    enum Screen { case schedule, disk, usage, settings, shortcuts, appearance }
 
     /// The Gregorian calendar in the Mac's time zone, following a change of zone while the app runs.
     let calendar = {
@@ -179,14 +186,17 @@ final class AppModel {
     ///   - defaults: Where choices are saved; snapshots pass a throwaway suite.
     ///   - now: The moment to show until the first load; snapshots pin it.
     ///   - clock: How times read; snapshots pin it, so their pictures don't follow this Mac's setting.
+    ///   - diskRecorder: Makes what samples the disk while Disk is on; only the app itself passes one, so tests and
+    ///     snapshots never read this Mac's disk.
     init(
         loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
-        now: Date = Date(), clock: ClockStyle = .current
+        now: Date = Date(), clock: ClockStyle = .current, diskRecorder: (@Sendable () -> DiskRecorder)? = nil
     ) {
         self.loader = loader
         self.defaults = defaults
         self.now = now
         self.clock = clock
+        disk = DiskMonitor(defaults: defaults, makeRecorder: diskRecorder)
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()
         shortcuts =
@@ -349,7 +359,9 @@ final class AppModel {
             selectedJob = nil
             screen = .schedule
             wantsSearchFocus = true
-        case .refresh: reload(acknowledged: true)
+        case .refresh:
+            reload(acknowledged: true)
+            if screen == .disk { disk.refresh() }
         case .previous: moveHighlight(by: -1)
         case .next: moveHighlight(by: 1)
         case .open:
@@ -363,7 +375,7 @@ final class AppModel {
         }
     }
 
-    /// Goes back one page: from a job or Settings to the schedule, from shortcuts or Appearance to Settings; on
+    /// Goes back one page: from a job to the schedule, from Settings to the part it was opened from, from shortcuts or Appearance to Settings; on
     /// the schedule it clears the row picked with the arrow keys, then closes the popover.
     func back() {
         if recordingAction != nil {
@@ -373,8 +385,8 @@ final class AppModel {
         } else if screen == .shortcuts || screen == .appearance {
             screen = .settings
         } else if screen == .settings {
-            screen = .schedule
-        } else if keyboardRow != nil {
+            screen = tab.screen
+        } else if screen == .schedule, keyboardRow != nil {
             // As in the approved study, Esc first clears the keyboard's marker.
             changeRowFocus { $0.clearKeyboard() }
         } else {
@@ -545,6 +557,51 @@ final class AppModel {
         changeRowFocus { $0.keep(Set(rowOrder)) }
         if let selected = selectedJob {
             selectedJob = loaded.first { $0.id == selected.id }
+        }
+    }
+}
+
+/// The parts of the app, as the header's tabs list them.
+enum PartTab: CaseIterable {
+    case jobs, disk, usage
+
+    /// The tab a page belongs to, or nil for Settings and its pages.
+    ///
+    /// - Parameter screen: The page.
+    init?(_ screen: AppModel.Screen) {
+        guard let tab = Self.allCases.first(where: { $0.screen == screen }) else { return nil }
+        self = tab
+    }
+
+    /// The tab's word.
+    var title: String {
+        switch self {
+        case .jobs: "Jobs"
+        case .disk: "Disk"
+        case .usage: "Usage"
+        }
+    }
+
+    /// The page it opens.
+    var screen: AppModel.Screen {
+        switch self {
+        case .jobs: .schedule
+        case .disk: .disk
+        case .usage: .usage
+        }
+    }
+}
+
+extension AppModel {
+    /// How a part is doing.
+    ///
+    /// - Parameter tab: The part.
+    /// - Returns: Its tone; Usage is always off until it is built.
+    func tone(of tab: PartTab) -> PartTone {
+        switch tab {
+        case .jobs: .plain
+        case .disk: disk.tone
+        case .usage: .none
         }
     }
 }
