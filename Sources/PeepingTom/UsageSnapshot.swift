@@ -36,6 +36,9 @@ extension Snapshot {
         }
         let initial = [("", PopoverSizing.initial)]
         try shot("usage-off")
+        model.screen = .settings
+        try shot("settings-usage-off")
+        model.screen = .usage
         model.disk.setOn(true)
         model.disk.show(.ready(DemoDisk.quiet.summary(at: now)), at: now)
         model.usage.setOn(true)
@@ -46,6 +49,7 @@ extension Snapshot {
         try shot("usage-out-of-date", sizes: initial)
         model.usage.show(demo.expiringReset, at: now)
         try shot("usage-reset-expiring", sizes: initial)
+        try shot("usage-reset-expiring-open", sizes: initial, showsResets: true)
         model.usage.show(demo.ready, at: now)
         try shot("usage")
         try shot("usage-resets-open", showsResets: true)
@@ -65,9 +69,13 @@ extension Snapshot {
         try shot("usage-no-vendor", sizes: initial)
     }
 
-    /// Writes the menu bar numbers on a light and a dark strip: as approved, then with vendors that can't be read.
+    /// Writes the menu bar numbers on a light and a dark strip: as approved, then with vendors that can't be read
+    /// and with several numbers nearly used up.
     private static func writeMenuBarUsage(demo: DemoUsage, to directory: URL) throws {
-        for (name, readings) in [("menubar-usage", demo.menuBar), ("menubar-usage-unknown", demo.cannotRead)] {
+        for (name, readings) in [
+            ("menubar-usage", demo.menuBar), ("menubar-usage-unknown", demo.cannotRead),
+            ("menubar-usage-alerts", demo.nearlyUsedUp),
+        ] {
             var usage: [UsageVendor: VendorUsage] = [:]
             for reading in readings {
                 if usage[reading.vendor]?.update(with: reading) == nil { usage[reading.vendor] = VendorUsage(reading) }
@@ -192,6 +200,18 @@ struct DemoUsage {
             claude(firstExpires: date(2026, 12, 25, 23, 59)), antigravity,
             chatGPT(readAt: now, session: 4 * Self.hour + 56 * 60, weekly: 92),
         ]
+    }
+
+    /// Both of Claude's numbers and Antigravity's week nearly used up, and ChatGPT's session used up.
+    var nearlyUsedUp: [UsageReading] {
+        func reading(_ vendor: UsageVendor, _ session: Double, _ weekly: Double) -> UsageReading {
+            UsageReading(
+                vendor: vendor, state: .ready, readAt: now,
+                limits: [
+                    limit(.session, used: session, left: Self.hour), limit(.weekly, used: weekly, left: Self.day),
+                ])
+        }
+        return [reading(.claude, 95, 92), reading(.antigravity, 2, 97), reading(.chatGPT, 100, 41)]
     }
 
     /// Claude Code signed out, Antigravity missing, and Codex silent since last night.
