@@ -3,19 +3,31 @@ import Synchronization
 
 /// A known, harmless reason for writes, found in a program's own records.
 public struct DiskCause: Codable, Equatable, Sendable {
+    /// Where a cause was found.
+    public enum Source: String, Codable, Sendable {
+        /// The program's own log.
+        case log
+        /// What the program answers when asked, such as its list of images.
+        case records
+    }
+
     /// What happened, as a sentence without the full stop.
     public var reason: String
     /// The most bytes it can account for.
     public var size: UInt64
+    /// Where it was found.
+    public var source: Source
 
     /// Creates a cause.
     ///
     /// - Parameters:
     ///   - reason: What happened, as a sentence without the full stop.
     ///   - size: The most bytes it can account for.
-    public init(reason: String, size: UInt64) {
+    ///   - source: Where it was found.
+    public init(reason: String, size: UInt64, source: Source = .records) {
         self.reason = reason
         self.size = size
+        self.source = source
     }
 }
 
@@ -99,7 +111,7 @@ public struct DockerCauses: DiskCauseFinding {
         let times = count == 1 ? "once" : "\(count) times"
         return DiskCause(
             reason: "Docker Desktop prepared its waiting update \(times); installing it stops this",
-            size: UInt64(count) * Self.updateBytes)
+            size: UInt64(count) * Self.updateBytes, source: .log)
     }
 
     private func images(since: Date) throws -> DiskCause? {
