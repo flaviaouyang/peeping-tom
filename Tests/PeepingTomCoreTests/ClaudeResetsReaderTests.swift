@@ -4,7 +4,7 @@ import Testing
 @testable import PeepingTomCore
 
 @Suite struct ClaudeResetsReaderTests {
-    private static let usage = "https://example.com/api/organizations/example\(ClaudeResetsReader.address)"
+    private static let usage = "https://example.com/api/organizations/example/usage?cedar_ember=1"
     private static let grants = """
         {"cedar_ember":{"grants":[\
         {"label":"Example full","resets_left":2,"ends_at":"2026-12-25T23:59:00Z","clears":["one","two"],\
@@ -35,12 +35,12 @@ import Testing
 
     private func entry(
         compressed body: Data, address: String = usage, status: Int = 200, encoding: String = "zstd",
-        date: String? = nil, hasKeyHash: Bool = true
+        date: String? = nil, hasKeyHash: Bool = true, version: UInt32 = 5
     ) -> Data {
         let key = Data("1/0/\(address)".utf8)
         let lines = ["HTTP/1.1 \(status)", date.map { "Date: \($0)" }, "content-encoding:\(encoding)"]
         let headers = Data([1, 2, 3, 4]) + Data((lines.compactMap { $0 }.joined(separator: "\0") + "\0\0").utf8)
-        var file = little(UInt64(0xfcfb_6d1b_a772_5c30)) + little(UInt32(5)) + little(UInt32(key.count))
+        var file = little(UInt64(0xfcfb_6d1b_a772_5c30)) + little(version) + little(UInt32(key.count))
         file += Data(count: 8) + key
         file += body + record(body, flags: 1, size: 0)
         file += headers + Data(count: hasKeyHash ? 32 : 0)
@@ -109,6 +109,40 @@ import Testing
         #expect(try read([entry(Self.grants, address: "https://example.com/usage")]) == nil)
         #expect(try read([entry(Self.grants, status: 500)]) == nil)
         #expect(try read([entry(Self.grants, encoding: "br")]) == nil)
+    }
+
+    @Test(arguments: [
+        "https://example.com/api/usage?cedar_ember=10", "https://example.com/api/usage?cedar_ember=1&other=2",
+        "https://example.com/api/usage?other=/usage?cedar_ember=1", "https://example.com/usage/other?cedar_ember=1",
+        "https://example.com/other?next=/usage?cedar_ember=1", "https://example.com/other#/usage?cedar_ember=1",
+        "https://example.com/api/example-usage?cedar_ember=1",
+    ])
+    func aNearMatchIsNotTheUsageResponse(address: String) throws {
+        let other = entry(Self.grants, address: address)
+        #expect(try read([other]) == nil)
+        // Nor does a newer one hide the real response.
+        #expect(try read([entry(#"{"cedar_ember":{"grants":[]}}"#), other])?.availableCount == 0)
+    }
+
+    @Test func aKeyMayNameItsSites() throws {
+        let site = "https://example.com"
+        #expect(try read([entry(Self.grants, address: "_dk_\(site) \(site) \(Self.usage)")])?.availableCount == 3)
+        // The sites' names are not the address.
+        let other = "_dk_\(Self.usage) \(site) \(site)/other"
+        #expect(try read([entry(Self.grants, address: other)]) == nil)
+    }
+
+    @Test(arguments: [0, 4, 6, UInt32.max])
+    func anUnknownVersionIsUnknown(version: UInt32) throws {
+        #expect(try read([entry(compressed: compress(Data(Self.grants.utf8)), version: version)]) == nil)
+    }
+
+    @Test func aFileReplacedAfterItWasChosenIsUnknown() {
+        let modified = Date(timeIntervalSince1970: 1_000)
+        let chosen = entry(Self.grants)
+        #expect(ClaudeResetsReader.resets(file: chosen, modified: modified)?.availableCount == 3)
+        let replaced = entry(Self.grants, address: "https://example.com/other")
+        #expect(ClaudeResetsReader.resets(file: replaced, modified: modified) == nil)
     }
 
     @Test func aDamagedFileIsUnknown() throws {

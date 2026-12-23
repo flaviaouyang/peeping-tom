@@ -5,12 +5,16 @@ import zlib
 /// the address), the body, a record about the body, the HTTP headers, sometimes a hash of the key, and a record about
 /// the headers. The format is Chromium's own (`net/disk_cache/simple/simple_entry_format.h`) and may change.
 struct ChromiumCacheEntry {
+    /// The version of the format this reads, which Chromium raises when it changes the layout.
+    private static let version: UInt32 = 5
     /// The size of the file's header.
     static let headerSize = 24
     private static let recordSize = 24
     private static let keyHashSize = 32
     private static let maxKeyLength = 8_192
 
+    /// The address the response came from.
+    let url: URL
     /// The HTTP status, such as 200.
     let status: Int
     /// The HTTP headers, by lowercase name.
@@ -21,12 +25,26 @@ struct ChromiumCacheEntry {
     /// Reads the length of the key from the start of a file.
     ///
     /// - Parameter header: The file's first `headerSize` bytes, or more.
-    /// - Returns: The key's length, or nil when this isn't a cache file or its key is implausibly long.
+    /// - Returns: The key's length, or nil when this isn't a cache file of the known version or its key is
+    ///   implausibly long.
     static func keyLength(header: Data) -> Int? {
-        guard header.count >= headerSize, header.integer(at: 0, as: UInt64.self) == 0xfcfb_6d1b_a772_5c30
+        guard header.count >= headerSize, header.integer(at: 0, as: UInt64.self) == 0xfcfb_6d1b_a772_5c30,
+            header.integer(at: 8, as: UInt32.self) == version
         else { return nil }
         let length = Int(header.integer(at: 12, as: UInt32.self))
         return length <= maxKeyLength ? length : nil
+    }
+
+    /// Finds the address in a key: what follows two numbers, as in `1/0/https://example.com/`, and, where the cache is
+    /// kept apart for each site, the sites' names, each before a space.
+    ///
+    /// - Parameter key: The key.
+    /// - Returns: The address, or nil when the key is laid out in another way.
+    static func url(key: Data) -> URL? {
+        guard let text = String(data: key, encoding: .utf8),
+            let match = text.wholeMatch(of: #/[0-9]+/[0-9]+/(?:_dk_[^ ]* (?:[^ ]+ )*)?([a-z]+://[^ ]+)/#)
+        else { return nil }
+        return URL(string: String(match.1))
     }
 
     /// Reads a whole file.
@@ -34,7 +52,8 @@ struct ChromiumCacheEntry {
     /// - Parameter file: The file's contents.
     /// - Returns: nil when the file is cut short, corrupt or laid out in another way.
     init?(file: Data) {
-        guard let keyLength = Self.keyLength(header: file),
+        guard let keyLength = Self.keyLength(header: file), file.count >= Self.headerSize + keyLength,
+            let url = Self.url(key: file.subdata(in: Self.headerSize..<Self.headerSize + keyLength)),
             let headersRecord = Record(file, at: file.count - Self.recordSize)
         else { return nil }
         let headersEnd = file.count - Self.recordSize - (headersRecord.followsKeyHash ? Self.keyHashSize : 0)
@@ -47,6 +66,7 @@ struct ChromiumCacheEntry {
         guard bodyRecord.matches(body), headersRecord.matches(headers),
             let (status, fields) = Self.http(headers)
         else { return nil }
+        self.url = url
         self.status = status
         self.headers = fields
         self.body = body
