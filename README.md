@@ -31,13 +31,13 @@ Jobs is on from the start. Disk, Usage and Keep awake are off until you turn the
 - Lists launchd agents, launchd daemons and cron jobs in the order they run next, with each job's time, how soon it runs, where it comes from when known (its app, its git project folder or your crontab) and its state (running, exit code, off, not loaded). Untimed jobs are grouped by how they start: on an interval, always on, at login or boot, or on events. Jobs that are off come last.
 - Opens full details for any job: next and following runs, status and process ID, the schedule in plain English and as written in the plist or crontab, the command, the definition file and the job's logs. From there you can reveal the file in Finder, open a log in Console, open Activity Monitor when a job is running, and copy a path or process ID.
 - Searches by name, label or command, and hides a job or a whole section from the list with the eye on its row, heading or details bar. Hidden items sit under Show hidden at the end of the schedule (with Undo in the footer right after hiding); the jobs themselves still run.
-- Refreshes when you open the popover and once a minute while it stays open.
+- Refreshes when you open the popover, once a minute while it stays open, and when you press ⌘R or click the time in the footer.
 
 ### Disk
 
 - Tracks writes to your startup SSD over the last 24 hours, hour by hour, and lists the top writing programs, checking every 5 minutes while on.
-- Sends a notification, at most once a day for each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours.
-- Names known causes of Docker's writes when a Docker process hits 5 GB in an hour: Docker Desktop preparing a waiting update, or images and build cache Docker added.
+- Sends a notification, at most once a day for each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours. You can change all three amounts in Settings.
+- Names known causes of Docker's writes when a Docker process reaches the one-program amount: Docker Desktop preparing a waiting update, or images and build cache Docker added.
 - Counts programs owned by other users, root's included, in the disk's total (shown under Not named), because macOS restricts per-process I/O counts to your own account.
 
 ### Usage
@@ -51,7 +51,8 @@ Jobs is on from the start. Disk, Usage and Keep awake are off until you turn the
 
 - Stops your Mac from sleeping on its own in three ways you can combine: until you turn it off, while apps you choose are open, or on a weekly schedule (an end time earlier than the start finishes the next day; outside the window, your Mac's own sleep settings apply).
 - Lives in Settings, with a line in the footer of every tab saying why your Mac is awake and a link to turn off active holds without clearing your chosen apps or schedule.
-- Lets the display sleep normally. It can't wake a sleeping Mac.
+- Shows a cup beside the menu bar icon while it keeps your Mac awake.
+- Lets the display sleep normally, unless you turn off Let the display sleep. It can't wake a sleeping Mac.
 
 ### Interface and settings
 
@@ -63,7 +64,7 @@ Jobs is on from the start. Disk, Usage and Keep awake are off until you turn the
 ## What it reads
 
 - **Jobs:** `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons`, Apple's jobs under `/System/Library` (hidden unless you turn on Show Apple's jobs in Settings), your crontab (`crontab -l`), and live state from `launchctl list`, `launchctl print system` and `launchctl print-disabled`. Calendar jobs (`StartCalendarInterval`, cron) get exact next-run times; interval jobs (`StartInterval`) show how often they run, without a clock time, because macOS doesn't report when launchd loaded them. `launchctl list` sees only your logged-in GUI session, so the command-line listing (`ptom`, below) run over SSH shows every agent as not loaded. Login items and background items registered in the Background Task Management database need `sudo sfltool dumpbtm` to read and aren't covered.
-- **Disk:** the startup disk's write total from its NVMe SMART log (or else from the macOS storage driver) and the bytes written by each program you're allowed to inspect. If `com.docker.backend` writes 5 GB or more in an hour, it reads Docker Desktop's log; if Docker's virtual machine does, it asks `docker` for its images and build cache.
+- **Disk:** the startup disk's write total from its NVMe SMART log (or else from the macOS storage driver) and the bytes written by each program you're allowed to inspect. If `com.docker.backend` reaches the one-program alert (5 GB in an hour unless you change it), it reads Docker Desktop's log; if Docker's virtual machine does, it asks `docker` for its images and build cache.
 - **Usage:** what each vendor's installed tool prints (Claude Code, `agy`, Codex). Claude's limit resets come from the cache Claude Desktop keeps on your Mac; Claude Desktop refreshes them only while its own usage page is open, so they're shown with their date.
 - **Keep awake:** which apps are open, and the apps in `/Applications`, `/System/Applications` and `~/Applications` when you open Choose an app.
 
@@ -110,7 +111,7 @@ Peeping Tom sends no telemetry. It never changes a job, stops a process it didn'
 
 **Jobs and guarded folders.** It runs `launchctl` and `crontab -l`, reads job definitions from the folders above, and checks whether each job's log files exist without reading them. To name the project a job comes from, it checks whether the folders holding what the job runs are git repositories. It never does either check in Desktop, Documents, Downloads or iCloud Drive, which macOS guards with a privacy prompt: logs there are offered unchecked, and projects there aren't named.
 
-**What it saves and changes.** Its settings (palettes, shortcuts, hidden jobs, Keep awake rules and which usage alerts it has sent) stay in its macOS preferences. It adds itself to your login items only if you turn on Open at login. With Disk on, it keeps 24 hours of samples, with program names and bytes written, in `~/Library/Application Support/PeepingTom`. With Usage on, the vendors' tools run in an empty temporary folder so they see none of your projects. While Keep awake holds your Mac awake, it holds a macOS `PreventUserIdleSystemSleep` power assertion, which macOS drops when the app quits.
+**What it saves and changes.** Its settings (palettes, shortcuts, hidden jobs, Disk's alert amounts, Keep awake rules and which usage alerts it has sent) stay in its macOS preferences. It adds itself to your login items only if you turn on Open at login. With Disk on, it keeps 24 hours of samples, with program names and bytes written, in `~/Library/Application Support/PeepingTom`. With Usage on, the vendors' tools run in an empty temporary folder so they see none of your projects. While Keep awake holds your Mac awake, it holds a macOS `PreventUserIdleSystemSleep` power assertion, and `PreventUserIdleDisplaySleep` too if you don't let the display sleep; macOS drops them when the app quits.
 
 ## Credits
 
