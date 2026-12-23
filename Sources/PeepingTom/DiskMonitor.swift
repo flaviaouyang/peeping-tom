@@ -31,6 +31,8 @@ final class DiskMonitor {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let makeRecorder: (@Sendable () -> DiskRecorder)?
     @ObservationIgnored private let interval: Duration
+    /// Where alerts go; the app delegate sets it in a real app, so tests and snapshots never touch the system's.
+    @ObservationIgnored var notifier: (any Notifier)?
     /// Made once, when first needed, so no two recorders ever write the same file.
     @ObservationIgnored private var recorder: Task<DiskRecorder, Never>?
     @ObservationIgnored private var sampling: Task<Void, Never>?
@@ -71,6 +73,7 @@ final class DiskMonitor {
         self.isOn = isOn
         defaults.set(isOn, forKey: "showsDisk")
         if isOn {
+            notifier?.requestPermission()
             start()
         } else {
             stop()
@@ -125,26 +128,36 @@ final class DiskMonitor {
     private func check(_ recorder: DiskRecorder) async {
         guard !Task.isCancelled else { return }
         isChecking = true
-        let result = await Self.sample(recorder)
+        let (result, alerts) = await Self.sample(recorder)
         guard !Task.isCancelled else { return }
         show(result, at: Date())
+        notify(alerts)
         isChecking = false
         isRefreshing = false
     }
 
-    private static func sample(_ recorder: DiskRecorder) async -> State {
+    private func notify(_ alerts: [DiskAlert]) {
+        guard let notifier else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        for alert in alerts {
+            notifier.post(DiskNotificationText(alert, calendar: calendar, style: .current), opening: .disk)
+        }
+    }
+
+    private static func sample(_ recorder: DiskRecorder) async -> (State, [DiskAlert]) {
         do {
             try await recorder.sample()
         } catch let error as DiskReadError {
             NSLog("Peeping Tom couldn't read the disk's writes: %@", "\(error)")
-            return .unreadable
+            return (.unreadable, [])
         } catch {
             // Only saving failed: the recorder still holds the new sample.
             NSLog("Peeping Tom couldn't save the disk history: %@", "\(error)")
         }
-        guard !Task.isCancelled else { return .collecting }
-        let summary = await recorder.judge().summary
-        return summary.hasReadings ? .ready(summary) : .collecting
+        guard !Task.isCancelled else { return (.collecting, []) }
+        let report = await recorder.judge()
+        return (report.summary.hasReadings ? .ready(report.summary) : .collecting, report.alerts)
     }
 }
 
