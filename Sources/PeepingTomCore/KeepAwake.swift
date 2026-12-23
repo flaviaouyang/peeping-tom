@@ -60,6 +60,9 @@ public struct KeepAwakeSchedule: Hashable, Codable, Sendable {
         self.to = to
     }
 
+    /// Whether a window ends on the day after it starts, which an end earlier than the start means.
+    public var endsNextDay: Bool { to.minutesAfterMidnight < from.minutesAfterMidnight }
+
     /// Whether a moment falls inside a window, its start included and its end excluded.
     ///
     /// - Parameters:
@@ -94,7 +97,7 @@ public struct KeepAwakeSchedule: Hashable, Codable, Sendable {
         var gmt = Calendar(identifier: .gregorian)
         gmt.timeZone = .gmt
         guard let today = gmt.date(from: local.dateComponents([.year, .month, .day], from: date)) else { return [] }
-        let daysToEnd = from.minutesAfterMidnight < to.minutesAfterMidnight ? 0 : 1
+        let daysToEnd = endsNextDay ? 1 : 0
 
         return offsets.compactMap { offset in
             guard let day = gmt.date(byAdding: .day, value: offset, to: today),
