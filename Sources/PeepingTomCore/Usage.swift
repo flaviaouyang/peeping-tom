@@ -161,7 +161,8 @@ public struct TokenHistory: Codable, Equatable, Sendable {
 public struct UsageReading: Codable, Equatable, Sendable {
     /// Whose usage it is.
     public var vendor: UsageVendor
-    /// How the check ended. The rest is empty unless it is `ready`.
+    /// How the check ended. The rest is empty unless it is `ready`, but for Claude's resets, which don't need Claude
+    /// Code to be signed in.
     public var state: UsageState
     /// When the check ended.
     public var readAt: Date
