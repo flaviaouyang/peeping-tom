@@ -135,6 +135,25 @@ private final class HeldCauses: DiskCauseFinding {
         #expect(monitor.tone == .none)
     }
 
+    @Test func onlyARefreshOfTheDiskIsAcknowledgedAndNotForLong() async throws {
+        defer { removeFolder() }
+        let model = AppModel(loader: { [] }, defaults: defaults, diskRecorder: recorder(FakeDisk()))
+        model.disk.setOn(true)
+        try await wait { model.disk.checkedAt != nil }
+        #expect(!model.disk.justRefreshed)
+        model.perform(.refresh)
+        try await wait { model.justRefreshed }
+        #expect(!model.disk.justRefreshed)
+        model.disk.refresh()
+        try await wait { model.disk.justRefreshed }
+        #expect(!model.disk.isRefreshing)
+        try await wait { !model.disk.justRefreshed }
+        model.disk.refresh()
+        try await wait { model.disk.justRefreshed }
+        model.disk.setOn(false)
+        #expect(!model.disk.justRefreshed)
+    }
+
     @Test func aProgramOverItsLimitTurnsTheTabRed() async throws {
         defer { removeFolder() }
         let monitor = monitor(FakeDisk(step: 6_000_000_000))
