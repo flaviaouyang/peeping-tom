@@ -84,7 +84,7 @@ final class DiskMonitor {
         self.isOn = isOn
         defaults.set(isOn, forKey: "showsDisk")
         if isOn {
-            notifier?.requestPermission()
+            notifier?.requestPermission { _ in }
             start()
         } else {
             stop()
@@ -169,7 +169,7 @@ final class DiskMonitor {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
         for alert in alerts {
-            notifier.post(DiskNotificationText(alert, calendar: calendar, style: .current), opening: .disk)
+            notifier.post(DiskNotificationText(alert, calendar: calendar, style: .current), opening: .disk) { _ in }
         }
     }
 

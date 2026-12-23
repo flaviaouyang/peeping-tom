@@ -81,11 +81,19 @@ extension LimitResets {
     /// - Parameter now: The current time.
     /// - Returns: Whether one needs attention.
     public func needsAttention(at now: Date) -> Bool {
-        usable(at: now).first?.expiresAt.map { $0.timeIntervalSince(now) <= Self.expiryNotice } ?? false
+        usable(at: now).first?.needsAttention(at: now) ?? false
     }
 }
 
 extension LimitResets.Reset {
+    /// Whether it expires within ``LimitResets/expiryNotice``.
+    ///
+    /// - Parameter now: The current time.
+    /// - Returns: Whether it needs attention.
+    public func needsAttention(at now: Date) -> Bool {
+        expiresAt.map { $0.timeIntervalSince(now) <= LimitResets.expiryNotice } ?? false
+    }
+
     /// Whether it hasn't been used, as far as the vendor says.
     fileprivate var isLeft: Bool {
         resetsLeft != 0 && (status.map { $0.lowercased() == "available" } ?? true)

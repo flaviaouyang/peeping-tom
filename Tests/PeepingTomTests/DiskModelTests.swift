@@ -31,11 +31,44 @@ private final class FakeDisk: DiskReader {
 /// Keeps what would have been asked of macOS.
 final class FakeNotifier: Notifier {
     private(set) var requests = 0
+    /// What macOS took.
     private(set) var posted: [(text: any NotificationText, part: PartTab)] = []
+    /// How many it refused.
+    private(set) var refused = 0
+    /// Whether macOS takes notifications.
+    var isAllowed = true
+    /// Whether the user leaves the question open, until `answer`.
+    var isUndecided = false
+    /// Whether macOS takes its time to say what became of a notification, until `settle`.
+    var isSlow = false
+    private var questions: [@MainActor (Bool) -> Void] = []
+    private var unsettled: [@MainActor () -> Void] = []
 
-    func requestPermission() { requests += 1 }
+    func requestPermission(then completion: @escaping @MainActor (Bool) -> Void) {
+        requests += 1
+        if isUndecided { questions.append(completion) } else { completion(isAllowed) }
+    }
 
-    func post(_ text: any NotificationText, opening part: PartTab) { posted.append((text, part)) }
+    func post(
+        _ text: any NotificationText, opening part: PartTab, then completion: @escaping @MainActor (Bool) -> Void
+    ) {
+        let isTaken = isAllowed && !isUndecided
+        if isTaken { posted.append((text, part)) } else { refused += 1 }
+        if isSlow { unsettled.append { completion(isTaken) } } else { completion(isTaken) }
+    }
+
+    /// Answers the open questions.
+    func answer(_ isAllowed: Bool) {
+        (self.isAllowed, isUndecided) = (isAllowed, false)
+        for question in questions { question(isAllowed) }
+        questions = []
+    }
+
+    /// Says what became of the notifications.
+    func settle() {
+        for report in unsettled { report() }
+        unsettled = []
+    }
 }
 
 private struct NoCauses: DiskCauseFinding {

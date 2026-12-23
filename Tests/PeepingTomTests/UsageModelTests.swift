@@ -311,6 +311,60 @@ private final class FakeReader: UsageReader {
         relaunched.setOn(false)
     }
 
+    @Test func anAlertWaitsForThePermissionAndIsThenGivenOnce() async throws {
+        let notifier = FakeNotifier()
+        notifier.isUndecided = true
+        let monitor = monitor()
+        monitor.notifier = notifier
+        fakes[.chatGPT]!.answer(.ready, used: 95)
+        try await turnOn(monitor)
+        try await checkAgain(monitor)
+        #expect(notifier.posted.isEmpty && notifier.refused == 0)
+        notifier.answer(true)
+        #expect(notifier.posted.map(\.text.title) == ["ChatGPT weekly: 95% used"])
+        try await checkAgain(monitor)
+        #expect(notifier.posted.count == 1)
+        monitor.setOn(false)
+
+        let relaunched = self.monitor()
+        relaunched.notifier = notifier
+        relaunched.startIfNeeded()
+        try await turnOn(relaunched)
+        #expect(notifier.posted.count == 1)
+        relaunched.setOn(false)
+    }
+
+    @Test func aRefusedNotificationIsTriedAgain() async throws {
+        let notifier = FakeNotifier()
+        notifier.isAllowed = false
+        let monitor = monitor()
+        monitor.notifier = notifier
+        fakes[.chatGPT]!.answer(.ready, used: 95)
+        try await turnOn(monitor)
+        #expect(notifier.posted.isEmpty && notifier.refused == 1)
+        notifier.isAllowed = true
+        for _ in 1...2 { try await checkAgain(monitor) }
+        #expect(notifier.posted.count == 1 && notifier.refused == 1)
+        monitor.setOn(false)
+    }
+
+    @Test func anAlertBeingSentIsNotSentAgain() async throws {
+        let notifier = FakeNotifier()
+        notifier.isSlow = true
+        let monitor = monitor()
+        monitor.notifier = notifier
+        fakes[.chatGPT]!.answer(.ready, used: 95)
+        try await turnOn(monitor)
+        try await checkAgain(monitor)
+        #expect(notifier.posted.count == 1)
+        #expect(defaults.data(forKey: "usageAlerts") == nil)
+        notifier.settle()
+        #expect(defaults.data(forKey: "usageAlerts") != nil)
+        try await checkAgain(monitor)
+        #expect(notifier.posted.count == 1)
+        monitor.setOn(false)
+    }
+
     @Test func aVendorTurnedOffPostsNothing() async throws {
         let notifier = FakeNotifier()
         let monitor = monitor()
