@@ -163,6 +163,22 @@ private final class HeldCauses: DiskCauseFinding {
         #expect(monitor.checkedAt == nil)
     }
 
+    @Test func samplingEndsWithItsMonitor() async throws {
+        defer { removeFolder() }
+        weak var disk: FakeDisk?
+        weak var gone: DiskMonitor?
+        do {
+            let reader = FakeDisk()
+            let monitor = monitor(reader)
+            (disk, gone) = (reader, monitor)
+            monitor.setOn(true)
+            try await wait { monitor.checkedAt != nil }
+        }
+        try await wait { gone == nil }
+        // The recorder, which holds the reader, is let go long before the next sample would be due.
+        try await wait { disk == nil }
+    }
+
     @Test func aFailedReadingIsMutedAndTheNextOneRecovers() async throws {
         defer { removeFolder() }
         let disk = FakeDisk()
