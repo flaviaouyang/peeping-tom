@@ -31,6 +31,10 @@ final class UsageMonitor {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let readers: [UsageVendor: any UsageReader]
     @ObservationIgnored private let interval: Duration
+    /// Where alerts go; the app delegate sets it in a real app, so tests and snapshots never touch the system's.
+    @ObservationIgnored var notifier: (any Notifier)?
+    /// The alerts already given; saved across launches.
+    @ObservationIgnored private var alerts: UsageAlerts
     @ObservationIgnored private var schedule: Task<Void, Never>?
     /// The checks in progress.
     @ObservationIgnored private var checks: [UsageVendor: Task<Void, Never>] = [:]
@@ -54,6 +58,8 @@ final class UsageMonitor {
         let off = defaults.stringArray(forKey: "usageVendorsOff") ?? []
         vendors = Set(UsageVendor.allCases.filter { !off.contains($0.rawValue) })
         showsNumbers = defaults.bool(forKey: "showsUsageNumbers")
+        let saved = defaults.data(forKey: "usageAlerts")
+        alerts = saved.flatMap { try? JSONDecoder().decode(UsageAlerts.self, from: $0) } ?? UsageAlerts()
     }
 
     deinit {
@@ -80,7 +86,7 @@ final class UsageMonitor {
         }
     }
 
-    /// Starts checking when Usage was left on. Call it at launch.
+    /// Starts checking when Usage was left on. Call it at launch once `notifier` is set.
     func startIfNeeded() {
         if isOn, !isScheduled { start() }
     }
@@ -93,7 +99,12 @@ final class UsageMonitor {
         guard isOn != self.isOn else { return }
         self.isOn = isOn
         defaults.set(isOn, forKey: "showsUsage")
-        if isOn { start() } else { stop() }
+        if isOn {
+            notifier?.requestPermission()
+            start()
+        } else {
+            stop()
+        }
     }
 
     /// Turns a vendor on, which checks it at once while Usage is on, or off, which stops its check and forgets what
@@ -195,7 +206,23 @@ final class UsageMonitor {
             take(reading ?? UsageReading(vendor: vendor, state: .notAnswering, readAt: Date()))
             checks[vendor] = nil
             checkedAt = Date()
+            notify(vendor)
             endIfDone()
+        }
+    }
+
+    /// Posts the alerts a vendor's latest check makes due. Without a notifier none is recorded as given.
+    private func notify(_ vendor: UsageVendor) {
+        guard let notifier, let known = usage[vendor] else { return }
+        let now = Date()
+        let before = alerts
+        let due = alerts.judge(known, at: now)
+        if alerts != before { defaults.set(try? JSONEncoder().encode(alerts), forKey: "usageAlerts") }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        for alert in due {
+            notifier.post(
+                UsageNotificationText(alert, now: now, calendar: calendar, style: .current), opening: .usage)
         }
     }
 

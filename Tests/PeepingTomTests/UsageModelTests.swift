@@ -15,6 +15,7 @@ private final class FakeReader: UsageReader {
         var isHeld = false
         var result = UsageState.ready
         var used = 10.0
+        var resetsAt = Date() + 86_400
     }
 
     private let vendor: UsageVendor
@@ -29,6 +30,7 @@ private final class FakeReader: UsageReader {
     func answer(_ result: UsageState, used: Double = 10) {
         state.withLock { ($0.result, $0.used) = (result, used) }
     }
+    func move(by seconds: TimeInterval) { state.withLock { $0.resetsAt += seconds } }
     func hold(_ isHeld: Bool) { state.withLock { $0.isHeld = isHeld } }
 
     func read() async throws -> UsageReading {
@@ -43,13 +45,13 @@ private final class FakeReader: UsageReader {
             state.withLock { $0.cancelled += 1 }
             throw error
         }
-        let (result, used) = state.withLock { ($0.result, $0.used) }
+        let (result, used, resetsAt) = state.withLock { ($0.result, $0.used, $0.resetsAt) }
         return UsageReading(
             vendor: vendor, state: result, readAt: Date(),
             limits: result == .ready
                 ? [
                     UsageLimit(
-                        window: .weekly, usedPercent: used, windowDuration: 604_800, resetsAt: Date() + 86_400)
+                        window: .weekly, usedPercent: used, windowDuration: 604_800, resetsAt: resetsAt)
                 ] : [])
     }
 }
@@ -261,6 +263,62 @@ private final class FakeReader: UsageReader {
         try await wait { !monitor.isRefreshing }
         #expect(monitor.usage[.claude]?.latest.state == .notAnswering)
         #expect(monitor.usage[.claude]?.shown?.limits.count == 1)
+        monitor.setOn(false)
+    }
+
+    /// Refreshes and waits for every vendor's answer.
+    private func checkAgain(_ monitor: UsageMonitor) async throws {
+        monitor.refresh()
+        try await wait { !monitor.isRefreshing }
+    }
+
+    @Test func onlyTurningUsageOnAsksForPermission() {
+        let notifier = FakeNotifier()
+        defaults.set(true, forKey: "showsUsage")
+        let monitor = UsageMonitor(defaults: defaults, readers: [:])
+        monitor.notifier = notifier
+        monitor.startIfNeeded()
+        monitor.setOn(true)
+        monitor.setOn(false)
+        #expect(notifier.requests == 0)
+        monitor.setOn(true)
+        #expect(notifier.requests == 1)
+        monitor.setOn(false)
+        #expect(notifier.requests == 1)
+    }
+
+    @Test func aNearlyUsedLimitIsPostedOncePerWindow() async throws {
+        let notifier = FakeNotifier()
+        let monitor = monitor()
+        monitor.notifier = notifier
+        fakes[.chatGPT]!.answer(.ready, used: 94)
+        try await turnOn(monitor)
+        #expect(notifier.posted.map(\.text.title) == ["ChatGPT weekly: 94% used"])
+        #expect(notifier.posted.map(\.part) == [.usage])
+        fakes[.chatGPT]!.move(by: 60)
+        try await checkAgain(monitor)
+        #expect(notifier.posted.count == 1)
+        monitor.setOn(false)
+
+        // A relaunch remembers it, and still posts the next window.
+        let relaunched = self.monitor()
+        relaunched.notifier = notifier
+        try await turnOn(relaunched)
+        #expect(notifier.posted.count == 1)
+        fakes[.chatGPT]!.move(by: 604_800)
+        try await checkAgain(relaunched)
+        #expect(notifier.posted.count == 2)
+        relaunched.setOn(false)
+    }
+
+    @Test func aVendorTurnedOffPostsNothing() async throws {
+        let notifier = FakeNotifier()
+        let monitor = monitor()
+        monitor.notifier = notifier
+        fakes[.claude]!.answer(.ready, used: 95)
+        monitor.set(.claude, isOn: false)
+        try await turnOn(monitor)
+        #expect(notifier.posted.isEmpty)
         monitor.setOn(false)
     }
 
