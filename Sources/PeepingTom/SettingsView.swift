@@ -45,14 +45,49 @@ extension View {
     }
 }
 
+extension View {
+    /// Sets a row 33 points tall, its one-point rule included, as the design sets every row.
+    ///
+    /// - Parameter hasRule: Whether the rule is drawn; its room is kept without it.
+    func settingsLine(hasRule: Bool = true) -> some View {
+        frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading).settingsRule(isDrawn: hasRule)
+    }
+
+    /// Adds the one-point rule above a row.
+    ///
+    /// - Parameter isDrawn: Whether the rule is drawn; its room is kept without it.
+    func settingsRule(isDrawn: Bool = true) -> some View {
+        padding(.top, 1)
+            .overlay(alignment: .top) { if isDrawn { Rectangle().fill(Theme.line).frame(height: 1) } }
+    }
+}
+
 /// Settings: who reads and what they hold, with a live preview; appearance; Apple's jobs; shortcuts; Refresh; Quit;
 /// then opening at login (when the app runs installed) and the version with the check for updates, so that Quit
-/// stays in view at the initial size; last, the switches of the optional parts.
+/// stays in view at the initial size; last, the switches of the optional parts and Keep awake.
 struct SettingsView: View {
     @Bindable var model: AppModel
     var sceneMoment: SceneMoment?
     /// Opens scrolled to the end, for snapshots.
-    var showsEnd = false
+    let showsEnd: Bool
+    /// Where the page is scrolled; set to bring Keep awake back after choosing an app.
+    private let position = State(initialValue: ScrollPosition())
+    /// Where the page was scrolled when the user left to choose an app, or 0. Held in state, since the page's first
+    /// layout overwrites the model's.
+    private let returnOffset: State<CGFloat>
+
+    /// Creates the page.
+    ///
+    /// - Parameters:
+    ///   - model: The app's model.
+    ///   - sceneMoment: Holds the scene at one moment, for snapshots.
+    ///   - showsEnd: Opens scrolled to the end, for snapshots.
+    init(model: AppModel, sceneMoment: SceneMoment? = nil, showsEnd: Bool = false) {
+        self.model = model
+        self.sceneMoment = sceneMoment
+        self.showsEnd = showsEnd
+        returnOffset = State(initialValue: model.settingsScrollOffset)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -147,13 +182,23 @@ struct SettingsView: View {
                             .toggleStyle(InkSwitchStyle())
                     }
                     usageSwitches
+                    KeepAwakeSettings(model: model, monitor: model.keepAwake)
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, ResizeGrip.side)
                 .pageColumn()
             }
             .scrollIndicators(.never)
-            .defaultScrollAnchor(showsEnd ? .bottom : .top)
+            .defaultScrollAnchor(showsEnd ? .bottom : nil)
+            .scrollPosition(position.projectedValue)
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentOffset.y
+            } action: { _, offset in
+                model.settingsScrollOffset = offset
+            }
+            .onAppear {
+                if returnOffset.wrappedValue > 0 { position.wrappedValue.scrollTo(y: returnOffset.wrappedValue) }
+            }
         }
         .font(Theme.mono(14))
     }
@@ -207,12 +252,8 @@ struct SettingsView: View {
     /// The app's version from its bundle, or nil when it runs unbundled, as `swift run` does.
     private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 
-    /// A row 33 points tall, its one-point rule included, as the design sets every row.
     private func line<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content()
-            .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
-            .padding(.top, 1)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+        content().settingsLine()
     }
 
     /// The Refresh row's shortcut, or what a refresh is doing, so the row answers a click.

@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         usageReaders: [
             .claude: ClaudeUsageReader(), .antigravity: AntigravityUsageReader(), .chatGPT: CodexUsageReader(),
         ],
-        powerAssertion: SystemPowerAssertion(), systemEvents: WorkspaceEvents())
+        powerAssertion: SystemPowerAssertion(), systemEvents: WorkspaceEvents(), appDirectory: SystemAppDirectory())
     private let updater = Updater()
     private var statusItem: NSStatusItem?
     /// Redraws the status item when a limit it shows starts again.

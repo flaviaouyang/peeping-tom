@@ -24,7 +24,7 @@ extension Path {
 /// The Dial icons from the approved frames, drawn at their design size in points, where one view box unit is one
 /// point, with the design's stroke widths and round caps and joins.
 enum DialIcon: CaseIterable {
-    case settings, calendar, back, search, clear, copy, open, chevron, spinner
+    case settings, calendar, back, search, clear, plus, copy, open, chevron, spinner
     /// State marks: a filled dot, a triangle, a ring and four corners.
     case running, failed, off, notLoaded
     /// The large triangle at the head of the Disk page while something is over a limit.
@@ -52,6 +52,7 @@ enum DialIcon: CaseIterable {
         case .back: ("M6 1L1 6L6 11M1 6H11", CGSize(width: 12, height: 12), 1.6)
         case .search: ("M9 5A4 4 0 1 1 1 5A4 4 0 1 1 9 5M8 8L11 11", CGSize(width: 12, height: 12), 1.6)
         case .clear: ("M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5", CGSize(width: 10, height: 10), 1.6)
+        case .plus: ("M5 1V9M1 5H9", CGSize(width: 10, height: 10), 1.6)
         case .copy: ("M1 8V2Q1 1 2 1H7M4 4H10V11H4Z", CGSize(width: 11, height: 12), 1.35)
         case .open: ("M1 9L9 1M2 1H9V8", CGSize(width: 10, height: 10), 1.35)
         case .chevron: ("M3 1L7 5L3 9", CGSize(width: 10, height: 10), 1.6)

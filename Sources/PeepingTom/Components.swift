@@ -50,13 +50,15 @@ struct SectionTitle<Trailing: View>: View {
     }
 }
 
-/// How many jobs a section holds, small and muted at the right of its title.
+/// How many jobs, or other things, a section holds, small and muted at the right of its title.
 struct SectionCount: View {
     let count: Int
+    /// What VoiceOver calls one of them.
+    var noun = "job"
 
     var body: some View {
         Text("\(count)").font(Theme.text(12)).foregroundStyle(Theme.inkMuted)
-            .accessibilityLabel(count == 1 ? "1 job" : "\(count) jobs")
+            .accessibilityLabel(count == 1 ? "1 \(noun)" : "\(count) \(noun)s")
     }
 }
 
@@ -273,6 +275,8 @@ struct JobRow: View {
 
 /// The search box: magnifier, italic prompt and, once filled, a clear button and a heavier border.
 struct SearchField: View {
+    /// What to search, shown while the box is empty.
+    var prompt = "Search jobs"
     @Binding var text: String
     /// Set to ask for focus, on appearing or later; cleared once focused.
     @Binding var wantsFocus: Bool
@@ -283,7 +287,7 @@ struct SearchField: View {
         HStack(spacing: 6) {
             DialIcon.search.view
             // A custom prompt, since a text field's own prompt ignores the font and colour given to it.
-            TextField("Search jobs", text: $text)
+            TextField(prompt, text: $text)
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .font(Theme.mono(14))
@@ -291,7 +295,7 @@ struct SearchField: View {
                 .focused($isFocused)
                 .overlay(alignment: .leading) {
                     if !isFilled {
-                        Text("Search jobs").font(Theme.mono(14, italic: true)).foregroundStyle(Theme.inkMuted)
+                        Text(prompt).font(Theme.mono(14, italic: true)).foregroundStyle(Theme.inkMuted)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
