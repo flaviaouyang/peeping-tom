@@ -35,7 +35,7 @@ private let replies = [
 
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    @Test func updatesAreCountedAcrossRotatedLogs() throws {
+    @Test func updatesAreCountedAcrossRotatedLogs() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let logs = [
             "com.docker.backend.log":
@@ -50,33 +50,94 @@ private let replies = [
             try FileManager.default.setAttributes([.modificationDate: noon], ofItemAtPath: file.path)
         }
         let causes = DockerCauses(logDirectory: folder) { _ in [] }
-        let cause = try causes.cause(of: "com.docker.backend", since: noon - 3_600)
+        let cause = try await causes.cause(of: "com.docker.backend", since: noon - 3_600)
         #expect(cause?.size == 9_400_000_000)
         #expect(cause?.reason.contains("2 times") == true)
-        #expect(try causes.cause(of: "com.docker.backend", since: noon + 1) == nil)
+        #expect(try await causes.cause(of: "com.docker.backend", since: noon + 1) == nil)
     }
 
-    @Test func imagesAndCacheAddedInTheWindowAreCounted() throws {
-        let cause = try docker(replies).cause(of: virtualMachine, since: noon - 3_600)
+    @Test func imagesAndCacheAddedInTheWindowAreCounted() async throws {
+        let cause = try await docker(replies).cause(of: virtualMachine, since: noon - 3_600)
         #expect(cause == DiskCause(reason: "Docker pulled or built com.example/app:latest", size: 5_250_000_000))
-        #expect(try docker(replies).cause(of: virtualMachine, since: noon) == nil)
+        #expect(try await docker(replies).cause(of: virtualMachine, since: noon) == nil)
         var withoutImages = replies
         withoutImages["ls"] = []
         #expect(
-            try docker(withoutImages).cause(of: virtualMachine, since: noon - 3_600)
+            try await docker(withoutImages).cause(of: virtualMachine, since: noon - 3_600)
                 == DiskCause(reason: "Docker ran a build", size: 2_250_000_000))
     }
 
-    @Test func otherProgramsAreNotLookedUp() throws {
+    @Test func otherProgramsAreNotLookedUp() async throws {
         let causes = DockerCauses(logDirectory: folder) { _ in throw DockerError.failed }
-        #expect(try causes.cause(of: "editor", since: noon) == nil)
-        #expect(throws: DockerError.failed) { try causes.cause(of: virtualMachine, since: noon) }
-        #expect(throws: (any Error).self) { try causes.cause(of: "com.docker.backend", since: noon) }
+        #expect(try await causes.cause(of: "editor", since: noon) == nil)
+        await #expect(throws: DockerError.failed) { try await causes.cause(of: virtualMachine, since: noon) }
+        await #expect(throws: (any Error).self) { try await causes.cause(of: "com.docker.backend", since: noon) }
     }
 
-    @Test func aCommandGivesItsLinesOrSaysWhyNot() throws {
-        #expect(try DockerCauses.run("/bin/echo", ["one\ntwo"], timeout: 20) == ["one", "two"])
-        #expect(throws: DockerError.failed) { try DockerCauses.run("/usr/bin/false", [], timeout: 20) }
-        #expect(throws: DockerError.timedOut) { try DockerCauses.run("/bin/sleep", ["30"], timeout: 0.2) }
+    @Test func aCommandGivesItsLinesOrSaysWhyNot() async throws {
+        #expect(try await DockerCommand("/bin/echo", ["one\ntwo"], timeout: 20).run() == ["one", "two"])
+        await #expect(throws: DockerError.failed) { try await DockerCommand("/usr/bin/false", [], timeout: 20).run() }
+        await #expect(throws: DockerError.timedOut) {
+            try await DockerCommand("/bin/sleep", ["30"], timeout: 0.2).run()
+        }
+        await #expect(throws: (any Error).self) {
+            try await DockerCommand("/com.example/missing", [], timeout: 20).run()
+        }
+    }
+
+    @Test(arguments: ["DEFAULT", "IGNORE"])
+    func aCommandThatHangsAfterClosingItsOutputIsEnded(onTerminate: String) async throws {
+        let command = try hangingCommand(onTerminate: onTerminate, timeout: 2)
+        let started = ContinuousClock.now
+        await #expect(throws: DockerError.timedOut) { try await command.run() }
+        #expect(ContinuousClock.now - started < .seconds(20))
+        try await expectGone()
+    }
+
+    @Test func cancellingTheTaskEndsTheCommand() async throws {
+        let command = try hangingCommand(onTerminate: "DEFAULT", timeout: 60)
+        let running = Task { try await command.run() }
+        try await wait { self.child != nil }
+        running.cancel()
+        await #expect(throws: CancellationError.self) { try await running.value }
+        try await expectGone()
+    }
+
+    @Test func aCancelledTaskStartsNoCommand() async throws {
+        let command = try hangingCommand(onTerminate: "DEFAULT", timeout: 60)
+        let running = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return try await command.run()
+        }
+        running.cancel()
+        await #expect(throws: CancellationError.self) { try await running.value }
+        #expect(child == nil)
+    }
+
+    private var pidFile: URL { folder.appending(path: "pid") }
+    /// The hanging command's process, once it has closed its output.
+    private var child: pid_t? { (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap { pid_t($0) } }
+
+    /// A command that closes its output, leaves its process number in a file and then hangs.
+    private func hangingCommand(onTerminate: String, timeout: TimeInterval) throws -> DockerCommand {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let script = """
+            $SIG{TERM} = $ARGV[1]; close STDOUT;
+            open my $file, '>', "$ARGV[0].new"; print $file $$; close $file; rename "$ARGV[0].new", $ARGV[0];
+            sleep 60;
+            """
+        return DockerCommand("/usr/bin/perl", ["-e", script, pidFile.path, onTerminate], timeout: timeout)
+    }
+
+    /// Expects the hanging command to have ended and been collected: a zombie would still take signals.
+    private func expectGone() async throws {
+        let child = try #require(child)
+        try await wait { kill(child, 0) == -1 && errno == ESRCH }
+    }
+
+    private func wait(until isDone: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !isDone(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(isDone())
     }
 }

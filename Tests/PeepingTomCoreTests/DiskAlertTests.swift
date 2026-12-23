@@ -43,7 +43,9 @@ private struct Recording {
     }
 
     mutating func judge(_ causes: StubCauses = StubCauses()) -> DiskReport {
-        history.judge(at: now, causes: causes)
+        var found: [String: DiskCause] = [:]
+        found["indexer"] = try? causes.cause(of: "indexer", since: now)
+        return history.judge(at: now, causes: found)
     }
 }
 
@@ -107,9 +109,21 @@ private struct Recording {
         #expect(recording.history.ledger?.explained.isEmpty == true)
     }
 
-    @Test func aFailedLookupLeavesTheAlertUnchanged() {
+    @Test func causesAreLookedUpForProgramsThatAreDueAnAlert() async {
+        var recording = Recording()
+        recording.read(program: 4 * gigabyte)
+        let causes = StubCauses(size: 9 * gigabyte)
+        #expect(await recording.history.causes(at: recording.now, from: causes).isEmpty)
+        recording.read(program: 2 * gigabyte)
+        #expect(await recording.history.causes(at: recording.now, from: causes).keys.sorted() == ["indexer"])
+        recording.read(after: 1_000)
+        #expect(await recording.history.causes(at: recording.now, from: causes).isEmpty)
+    }
+
+    @Test func aFailedLookupLeavesTheAlertUnchanged() async {
         var recording = Recording()
         recording.read(program: 6 * gigabyte)
+        #expect(await recording.history.causes(at: recording.now, from: StubCauses(fails: true)).isEmpty)
         #expect(
             recording.judge(StubCauses(fails: true)).alerts == [
                 DiskAlert(subject: .program("indexer"), bytes: 6 * gigabyte, since: at(0))

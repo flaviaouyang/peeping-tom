@@ -64,14 +64,34 @@ extension DiskHistory {
     /// How long explained writes stay in the hourly total.
     private static let explanationInterval: TimeInterval = 3_600
 
-    /// Adds up the day, looks for known causes, and decides which alerts are due. Records them, so save the history
-    /// afterwards. No alert is due when the latest sample is a first reading or follows a gap.
+    /// Looks for known causes of the writes that are due a judgement. Changes nothing.
     ///
     /// - Parameters:
     ///   - now: The time of the judgement.
-    ///   - causes: Looks for known causes; a failing check leaves the alert as it was.
+    ///   - finder: Looks for one program's cause; a failing check counts as no cause.
+    /// - Returns: The causes found, by program.
+    func causes(at now: Date, from finder: any DiskCauseFinding) async -> [String: DiskCause] {
+        guard canAlert(at: now) else { return [:] }
+        // The oldest sample in the hour covers writes from up to one interval before it.
+        let since = now - Self.explanationInterval - Self.maximumInterval
+        var causes: [String: DiskCause] = [:]
+        for writer in DiskSummary(history: self, now: now).offenders {
+            causes[writer.name] = try? await finder.cause(of: writer.name, since: since)
+        }
+        return causes
+    }
+
+    /// Whether the latest sample is neither a first reading nor follows a gap.
+    private func canAlert(at now: Date) -> Bool { samples.last { $0.end <= now }?.programs != nil }
+
+    /// Adds up the day and decides which alerts are due. Records them, so save the history afterwards. No alert is
+    /// due when the latest sample is a first reading or follows a gap.
+    ///
+    /// - Parameters:
+    ///   - now: The time of the judgement.
+    ///   - causes: The known causes of programs' writes, by program.
     /// - Returns: The report.
-    public mutating func judge(at now: Date, causes: some DiskCauseFinding) -> DiskReport {
+    public mutating func judge(at now: Date, causes: [String: DiskCause]) -> DiskReport {
         var summary = DiskSummary(history: self, now: now)
         var ledger = ledger ?? DiskAlertLedger()
         ledger.alerted = ledger.alerted.filter { (now - Self.alertInterval...now).contains($0.value) }
@@ -80,13 +100,11 @@ extension DiskHistory {
         }
 
         var alerts: [DiskAlert] = []
-        if samples.last(where: { $0.end <= now })?.programs != nil {
-            // The oldest sample in the hour covers writes from up to one interval before it.
-            let since = now - Self.explanationInterval - Self.maximumInterval
+        if canAlert(at: now) {
             for writer in summary.offenders {
                 let alert = DiskAlert(
                     subject: .program(writer.name), bytes: writer.hourBytes,
-                    cause: try? causes.cause(of: writer.name, since: since), since: writer.since)
+                    cause: causes[writer.name], since: writer.since)
                 if writer.name == summary.spike?.program { summary.spike?.cause = alert.cause }
                 if alert.isExplained, let cause = alert.cause {
                     ledger.explained[writer.name] = .init(date: now, bytes: alert.bytes, cause: cause)
