@@ -13,7 +13,7 @@ protocol Notifier: AnyObject {
     /// - Parameters:
     ///   - text: What it says.
     ///   - part: The part a click opens.
-    func post(_ text: DiskNotificationText, opening part: PartTab)
+    func post(_ text: any NotificationText, opening part: PartTab)
 }
 
 /// The key of a notification's `userInfo` that names the part a click opens.
@@ -68,7 +68,7 @@ final class SystemNotifier: NSObject, Notifier, UNUserNotificationCenterDelegate
         }
     }
 
-    func post(_ text: DiskNotificationText, opening part: PartTab) {
+    func post(_ text: any NotificationText, opening part: PartTab) {
         let content = UNMutableNotificationContent()
         content.title = text.title
         content.body = text.body

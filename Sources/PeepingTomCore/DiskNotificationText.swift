@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a notification about the disk says.
-public struct DiskNotificationText: Equatable, Sendable {
+public struct DiskNotificationText: NotificationText, Equatable {
     /// Identifies the alert, so a repeat replaces the earlier notification.
     public var id: String
     /// The bold first line.

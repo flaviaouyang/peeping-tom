@@ -29,13 +29,13 @@ private final class FakeDisk: DiskReader {
 }
 
 /// Keeps what would have been asked of macOS.
-private final class FakeNotifier: Notifier {
+final class FakeNotifier: Notifier {
     private(set) var requests = 0
-    private(set) var posted: [(text: DiskNotificationText, part: PartTab)] = []
+    private(set) var posted: [(text: any NotificationText, part: PartTab)] = []
 
     func requestPermission() { requests += 1 }
 
-    func post(_ text: DiskNotificationText, opening part: PartTab) { posted.append((text, part)) }
+    func post(_ text: any NotificationText, opening part: PartTab) { posted.append((text, part)) }
 }
 
 private struct NoCauses: DiskCauseFinding {
