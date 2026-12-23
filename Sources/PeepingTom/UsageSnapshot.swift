@@ -164,10 +164,10 @@ struct DemoUsage {
                 ], readAt: date(2026, 12, 21, 22, 18)))
     }
 
-    /// Antigravity, in its tool's order: the week first.
+    /// Antigravity, in its tool's order: the week first. Its plan is never known.
     private var antigravity: UsageReading {
         UsageReading(
-            vendor: .antigravity, state: .ready, readAt: now, plan: "Standard",
+            vendor: .antigravity, state: .ready, readAt: now,
             limits: [
                 limit(.weekly, "Gemini", used: 76, left: 3 * Self.day + 12 * Self.hour),
                 limit(.session, "Gemini", used: 2, left: 3 * Self.hour + 34 * 60),
@@ -224,11 +224,9 @@ struct DemoUsage {
         ]
     }
 
-    /// One tool too old and one silent, neither read before, beside Antigravity without its plan.
+    /// One tool too old and one silent, neither read before, beside Antigravity.
     var outOfDate: [UsageReading] {
-        var antigravity = antigravity
-        antigravity.plan = nil
-        return [
+        [
             UsageReading(vendor: .claude, state: .outOfDate, readAt: now), antigravity,
             UsageReading(vendor: .chatGPT, state: .notAnswering, readAt: now),
         ]
