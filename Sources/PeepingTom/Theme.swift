@@ -51,6 +51,8 @@ enum Theme {
     static let readerPaper = color(\.readerPaper)
     /// The sky in the scene's window.
     static let sky = color(\.sky)
+    /// A vendor's one-colour logo: black in light, white in dark.
+    static let logo = color(\.logo)
 
     /// The reader's ink laid over the reader's paper, as the night scene dims its lines and fades its glow.
     ///

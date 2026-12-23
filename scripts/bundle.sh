@@ -24,7 +24,7 @@ if [ -n "$archs" ]; then
 fi
 cp Resources/Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
-cp -R Sources/PeepingTom/Fonts Sources/PeepingTom/SceneArt Resources/AppIcon.icns "$app/Contents/Resources/"
+cp -R Sources/PeepingTom/Fonts Sources/PeepingTom/Logos Sources/PeepingTom/SceneArt Resources/AppIcon.icns "$app/Contents/Resources/"
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/Frameworks"
 ditto "$products/Sparkle.framework" "$sparkle"
