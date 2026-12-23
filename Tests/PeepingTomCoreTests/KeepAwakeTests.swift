@@ -203,4 +203,22 @@ import Testing
         defaults.set(Data("{".utf8), forKey: "keepAwake")
         #expect(KeepAwakeRules(defaults: defaults) == KeepAwakeRules())
     }
+
+    @Test(arguments: [("hour", 24), ("hour", -1), ("minute", 60), ("minute", -1), ("hour", Int.max)])
+    func savedTimesOutOfRangeReadAsNoRules(key: String, value: Int) throws {
+        let name = "com.example.keep-awake-range-tests.\(key).\(value)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let data = try JSONEncoder().encode(KeepAwakeRules(isManualOn: true, isScheduleOn: true))
+        var saved = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var schedule = try #require(saved["schedule"] as? [String: Any])
+        var from = try #require(schedule["from"] as? [String: Any])
+        from[key] = value
+        schedule["from"] = from
+        saved["schedule"] = schedule
+        defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: "keepAwake")
+
+        #expect(KeepAwakeRules(defaults: defaults) == KeepAwakeRules())
+    }
 }

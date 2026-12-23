@@ -28,6 +28,23 @@ public struct TimeOfDay: Hashable, Codable, Sendable {
         self.minute = min(max(minute, 0), 59)
     }
 
+    /// Decodes a saved time, refusing one out of range, so that damaged preferences read as none.
+    ///
+    /// - Parameter decoder: Where to decode from.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let hour = try values.decode(Int.self, forKey: .hour)
+        guard 0...23 ~= hour else {
+            throw DecodingError.dataCorruptedError(forKey: .hour, in: values, debugDescription: "Hour out of range")
+        }
+        let minute = try values.decode(Int.self, forKey: .minute)
+        guard 0...59 ~= minute else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .minute, in: values, debugDescription: "Minute out of range")
+        }
+        self.init(hour: hour, minute: minute)
+    }
+
     fileprivate var minutesAfterMidnight: Int { hour * 60 + minute }
 }
 
