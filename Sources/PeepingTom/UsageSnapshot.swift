@@ -1,0 +1,167 @@
+import AppKit
+import PeepingTomCore
+import SwiftUI
+
+extension Snapshot {
+    /// Writes the Usage page in every state, light and dark, at the initial, smallest and an enlarged size, with the
+    /// end of Settings, where its switches are; then the page on a 12-hour clock.
+    static func writeUsage(calendar: Calendar, to directory: URL) throws {
+        let suite = "io.github.flaviaouyang.peeping-tom.snapshot-usage"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        // The day of the approved frames.
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 8, minute: 52)) ?? Date()
+        let demo = DemoUsage(now: now, calendar: calendar)
+        // Without readers no tool is asked, even while Usage is on.
+        func makeModel(_ clock: ClockStyle) -> AppModel {
+            let model = AppModel(loader: { [] }, defaults: defaults, clock: clock)
+            model.loginItem = LoginItem(isEnabled: { true }, setEnabled: { _ in })
+            model.show(DemoJobs.all, at: now)
+            model.screen = .usage
+            return model
+        }
+        let model = makeModel(.twentyFourHour)
+        func shot(_ name: String, sizes: [(String, CGSize)] = partSizes, showsResets: Bool = false) throws {
+            for (suffix, size) in sizes {
+                model.popoverSize = size
+                for (tone, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
+                    try render(
+                        PopoverView(
+                            model: model, sceneMoment: SceneMoment(), showsSettingsEnd: true, showsResets: showsResets),
+                        to: directory.appending(path: "\(name)\(suffix)\(tone).png"), size: size,
+                        appearance: NSAppearance(named: appearance))
+                }
+            }
+        }
+        let initial = [("", PopoverSizing.initial)]
+        try shot("usage-off")
+        model.disk.setOn(true)
+        model.disk.show(.ready(DemoDisk.quiet.summary(at: now)), at: now)
+        model.usage.setOn(true)
+        try shot("usage-checking", sizes: initial)
+        model.usage.show(demo.cannotRead, at: now)
+        try shot("usage-cant-read")
+        model.usage.show(demo.outOfDate, at: now)
+        try shot("usage-out-of-date", sizes: initial)
+        model.usage.show(demo.expiringReset, at: now)
+        try shot("usage-reset-expiring", sizes: initial)
+        model.usage.show(demo.ready, at: now)
+        try shot("usage")
+        try shot("usage-resets-open", showsResets: true)
+        let twelveHour = makeModel(.twelveHour)
+        twelveHour.usage.show(demo.cannotRead, at: now)
+        try render(PopoverView(model: twelveHour), to: directory.appending(path: "usage-cant-read-12-hour.png"))
+        twelveHour.usage.show(demo.ready, at: now)
+        try render(
+            PopoverView(model: twelveHour, showsResets: true),
+            to: directory.appending(path: "usage-resets-open-12-hour.png"))
+        model.usage.showsNumbers = true
+        model.screen = .settings
+        try shot("settings-usage")
+        for vendor in UsageVendor.allCases { model.usage.set(vendor, isOn: false) }
+        model.screen = .usage
+        try shot("usage-no-vendor", sizes: initial)
+    }
+}
+
+/// Invented readings of the three vendors; the first two sets match the approved frames.
+struct DemoUsage {
+    let now: Date
+    let calendar: Calendar
+
+    private static let hour: TimeInterval = 3_600
+    private static let day: TimeInterval = 86_400
+
+    private func limit(
+        _ window: UsageLimit.Window, _ scope: String? = nil, used: Double, left: TimeInterval?
+    ) -> UsageLimit {
+        UsageLimit(
+            window: window, scope: scope, usedPercent: used,
+            windowDuration: window == .session ? 5 * Self.hour : 7 * Self.day, resetsAt: left.map { now + $0 })
+    }
+
+    private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        let parts = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)
+        return calendar.date(from: parts) ?? now
+    }
+
+    /// Claude, with two limit resets of which the first expires at a given time.
+    private func claude(firstExpires: Date) -> UsageReading {
+        let weekLeft = 4 * Self.day + 15 * Self.hour
+        return UsageReading(
+            vendor: .claude, state: .ready, readAt: now, plan: "Pro",
+            limits: [
+                limit(.session, used: 27, left: 2 * Self.hour + 51 * 60), limit(.weekly, used: 56, left: weekLeft),
+                limit(.weekly, "Fable", used: 45, left: weekLeft),
+            ],
+            resets: LimitResets(
+                availableCount: 2,
+                resets: [
+                    .init(
+                        title: "Full reset", status: nil, expiresAt: firstExpires,
+                        clears: ["session", "weekly_all", "fable"], usableNow: true, resetsLeft: 1),
+                    .init(
+                        title: "Fable reset", status: nil, expiresAt: date(2027, 3, 9, 23, 59), clears: ["fable"],
+                        usableNow: true, resetsLeft: 1),
+                ], readAt: date(2026, 12, 21, 22, 18)))
+    }
+
+    /// Antigravity, in its tool's order: the week first.
+    private var antigravity: UsageReading {
+        UsageReading(
+            vendor: .antigravity, state: .ready, readAt: now, plan: "Standard",
+            limits: [
+                limit(.weekly, "Gemini", used: 76, left: 3 * Self.day + 12 * Self.hour),
+                limit(.session, "Gemini", used: 2, left: 3 * Self.hour + 34 * 60),
+                limit(.weekly, "Other", used: 0, left: nil), limit(.session, "Other", used: 0, left: nil),
+            ])
+    }
+
+    private func chatGPT(readAt: Date, session: TimeInterval, weekly: Double) -> UsageReading {
+        UsageReading(
+            vendor: .chatGPT, state: .ready, readAt: readAt, plan: "Plus",
+            limits: [
+                limit(.session, used: 0, left: session),
+                limit(.weekly, used: weekly, left: 3 * Self.day + 20 * Self.hour),
+            ],
+            resets: LimitResets(availableCount: 0, resets: []),
+            tokens: TokenHistory(days: ["2026-12-21": 8_400_000, "2026-12-10": 204_200_000]))
+    }
+
+    /// Every vendor read, with ChatGPT's week nearly used up.
+    var ready: [UsageReading] {
+        [
+            claude(firstExpires: date(2026, 12, 25, 23, 59)), antigravity,
+            chatGPT(readAt: now, session: 4 * Self.hour + 56 * 60, weekly: 94),
+        ]
+    }
+
+    /// Claude Code signed out, Antigravity missing, and Codex silent since last night.
+    var cannotRead: [UsageReading] {
+        [
+            UsageReading(vendor: .claude, state: .signedOut, readAt: now),
+            UsageReading(vendor: .antigravity, state: .notInstalled, readAt: now),
+            chatGPT(readAt: date(2026, 12, 21, 21, 40), session: -Self.hour, weekly: 41),
+            UsageReading(vendor: .chatGPT, state: .notAnswering, readAt: now),
+        ]
+    }
+
+    /// One tool too old and one silent, neither read before, beside Antigravity without its plan.
+    var outOfDate: [UsageReading] {
+        var antigravity = antigravity
+        antigravity.plan = nil
+        return [
+            UsageReading(vendor: .claude, state: .outOfDate, readAt: now), antigravity,
+            UsageReading(vendor: .chatGPT, state: .notAnswering, readAt: now),
+        ]
+    }
+
+    /// Nothing nearly used up, but a limit reset that expires tomorrow.
+    var expiringReset: [UsageReading] {
+        [
+            claude(firstExpires: date(2026, 12, 23, 23, 59)), antigravity,
+            chatGPT(readAt: now, session: 4 * Self.hour + 56 * 60, weekly: 41),
+        ]
+    }
+}

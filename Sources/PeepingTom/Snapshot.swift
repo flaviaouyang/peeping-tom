@@ -33,6 +33,7 @@ enum Snapshot {
         model.readableLogs = DemoJobs.logs
         model.show(DemoJobs.all, at: now)
         try writeDisk(now: now, calendar: calendar, to: directory)
+        try writeUsage(calendar: calendar, to: directory)
         try render(PopoverView(model: model, sceneMoment: SceneMoment()), to: directory.appending(path: "schedule.png"))
         try render(
             PopoverView(model: model, sceneMoment: SceneMoment(isLit: true, isPeeking: true, cloudStep: 9)),
@@ -99,7 +100,7 @@ enum Snapshot {
     }
 
     /// Writes the Disk page in every state, light and dark, at the initial, smallest and an enlarged size, with the
-    /// end of Settings, where its switch is; then the Usage page's place and the Disk page on a 12-hour clock.
+    /// end of Settings, where its switch is; then the page on a 12-hour clock.
     private static func writeDisk(now: Date, calendar: Calendar, to directory: URL) throws {
         let suite = "io.github.flaviaouyang.peeping-tom.snapshot-disk"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
@@ -113,7 +114,7 @@ enum Snapshot {
             return model
         }
         let model = makeModel(.twentyFourHour)
-        func shot(_ name: String, sizes: [(String, CGSize)] = diskSizes) throws {
+        func shot(_ name: String, sizes: [(String, CGSize)] = partSizes) throws {
             for (suffix, size) in sizes {
                 model.popoverSize = size
                 for (tone, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
@@ -139,16 +140,14 @@ enum Snapshot {
         model.disk.show(.ready(DemoDisk.quiet.summary(at: now)), at: now)
         model.screen = .settings
         try shot("settings-disk")
-        model.screen = .usage
-        try shot("usage-off", sizes: [("", PopoverSizing.initial)])
         let twelveHour = makeModel(.twelveHour)
         twelveHour.disk.show(.ready(DemoDisk.spike.summary(at: now)), at: now)
         twelveHour.screen = .disk
         try render(PopoverView(model: twelveHour), to: directory.appending(path: "disk-spike-12-hour.png"))
     }
 
-    /// The sizes the Disk page is drawn at, with what each adds to a file's name.
-    private static let diskSizes = [
+    /// The sizes the Disk and Usage pages are drawn at, with what each adds to a file's name.
+    static let partSizes = [
         ("", PopoverSizing.initial), ("-small", PopoverSizing.minimum), ("-large", CGSize(width: 560, height: 720)),
     ]
 
@@ -514,7 +513,7 @@ enum Snapshot {
     ///   - size: The view's size in points.
     ///   - appearance: Light or dark; light unless given, whatever this Mac uses.
     ///   - change: Run once the view is on screen, for what only reacts to a change, such as scrolling.
-    private static func render(
+    static func render(
         _ view: some View, to url: URL, size: CGSize = CGSize(width: 360, height: 540),
         appearance: NSAppearance? = NSAppearance(named: .aqua), after change: (() -> Void)? = nil
     ) throws {
