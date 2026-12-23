@@ -183,6 +183,8 @@ private final class HeldCauses: DiskCauseFinding {
         defaults.set(true, forKey: "showsDisk")
         let disk = FakeDisk()
         let model = AppModel(loader: { [] }, defaults: defaults, diskRecorder: recorder(disk))
+        model.disk.startIfNeeded()
+        model.disk.startIfNeeded()
         try await wait { model.disk.checkedAt != nil }
         #expect(disk.count == 1)
         model.disk.setOn(false)
@@ -225,9 +227,34 @@ private final class HeldCauses: DiskCauseFinding {
         let notifier = FakeNotifier()
         let monitor = monitor(FakeDisk())
         monitor.notifier = notifier
+        monitor.startIfNeeded()
         try await wait { monitor.checkedAt != nil }
         #expect(notifier.requests == 0)
         monitor.setOn(false)
+    }
+
+    @Test func theFirstCheckAtLaunchWaitsForTheNotifier() async throws {
+        defer { removeFolder() }
+        // A reading from just before the launch, so the first check already finds a program over its limit.
+        let disk = FakeDisk(step: 6_000_000_000)
+        try await recorder(disk)().sample()
+        defaults.set(true, forKey: "showsDisk")
+        let monitor = monitor(disk)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!monitor.isSampling)
+        #expect(disk.count == 1)
+        let notifier = FakeNotifier()
+        monitor.notifier = notifier
+        monitor.startIfNeeded()
+        try await wait { monitor.checkedAt != nil }
+        #expect(notifier.posted.count == 1)
+        monitor.setOn(false)
+    }
+
+    @Test func nothingStartsAtLaunchWhileDiskIsOff() {
+        let monitor = monitor(FakeDisk())
+        monitor.startIfNeeded()
+        #expect(!monitor.isSampling)
     }
 
     @Test func aProgramOverItsLimitIsToldOnce() async throws {
