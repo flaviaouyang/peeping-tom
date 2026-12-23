@@ -25,6 +25,8 @@ public struct DiskChart: Equatable, Sendable {
     public var bars: [Bar]
     /// Height of the hourly limit as a fraction of the chart, or nil when no hour reached it.
     public var limitHeight: Double?
+    /// The runs of bars below the limit, by index, where its line is drawn; an hour that reached it interrupts the line.
+    public var limitSpans: [Range<Int>]
     /// Where the limit's label goes, or nil when tall bars leave no room or there is no limit line.
     public var labelSide: LabelSide?
     /// Four whole hours, six hours apart.
@@ -45,16 +47,19 @@ public struct DiskChart: Equatable, Sendable {
         let peak = Double(max(summary.hours.map(\.bytes).max() ?? 0, 1))
         let bars = summary.hours.map { Bar(height: Double($0.bytes) / peak, isOver: $0.bytes >= limit) }
         self.bars = bars
+        limitSpans = []
 
         if bars.contains(where: \.isOver) {
             let line = Double(limit) / peak
             limitHeight = line
+            limitSpans = bars.indices.split { bars[$0].isOver }.map { $0.startIndex..<$0.endIndex }
             // The label hangs just under the line, over the upper half of what is below it.
             let isClear = { (bars: ArraySlice<Bar>) in bars.allSatisfy { $0.height < line / 2 } }
-            // The last bar is left out: the line stops before it, and so does the label.
+            // A last bar over the limit is left out: the line stops before it, and so does the label.
+            let beforeLast = bars.dropLast(bars.last?.isOver == true ? 1 : 0)
             labelSide =
                 isClear(bars.prefix(Self.labelBars))
-                ? .leading : isClear(bars.dropLast().suffix(Self.labelBars)) ? .trailing : nil
+                ? .leading : isClear(beforeLast.suffix(Self.labelBars)) ? .trailing : nil
         }
 
         guard let start = summary.hours.first?.start else {

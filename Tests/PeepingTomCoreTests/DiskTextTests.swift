@@ -134,6 +134,16 @@ private func summary(_ hours: [UInt64]) -> DiskSummary {
         #expect(chart(low + [100]).labelSide == .leading)
         #expect(chart([60] + low).labelSide == .trailing)
         #expect(chart([60] + low.dropLast(3) + [60, 1, 1]).labelSide == nil)
+        // A last bar that stays under the line would still be behind the label.
+        #expect(chart([60] + low.dropLast() + [40]).labelSide == nil)
+    }
+
+    @Test func theLimitLineSkipsTheHoursThatReachedIt() {
+        let low: [UInt64] = Array(repeating: 1, count: 20)
+        #expect(chart([60, 1, 60, 60] + low).limitSpans == [1..<2, 4..<24])
+        #expect(chart(low + [1, 1, 1, 60]).limitSpans == [0..<23])
+        #expect(chart(Array(repeating: 60, count: 24)).limitSpans.isEmpty)
+        #expect(chart(low + [1, 1, 1, 1]).limitSpans.isEmpty)
     }
 
     @Test func ticksFallOnWholeHours() {

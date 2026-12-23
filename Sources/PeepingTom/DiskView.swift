@@ -289,15 +289,22 @@ private struct HourChart: View {
         VStack(spacing: 0) {
             Canvas { context, size in draw(in: context, width: size.width) }
                 .frame(height: Self.height + 5)
-                .overlay(alignment: chart.labelSide == .trailing ? .topTrailing : .topLeading) {
-                    if let limit = chart.limitHeight, chart.labelSide != nil {
-                        Text("alert at \(DiskText.limit(.diskHour)) an hour")
-                            .font(Theme.text(12))
-                            .foregroundStyle(Theme.inkMuted)
-                            .frame(height: 15)
-                            // Just under the line, and clear of the last bar.
-                            .padding(.trailing, chart.labelSide == .trailing ? 18 : 0)
-                            .offset(y: Self.height * (1 - limit) + 3)
+                .overlay {
+                    if let limit = chart.limitHeight, let side = chart.labelSide {
+                        GeometryReader { proxy in
+                            Text("alert at \(DiskText.limit(.diskHour)) an hour")
+                                .font(Theme.text(12))
+                                .foregroundStyle(Theme.inkMuted)
+                                .frame(height: 15)
+                                // Just under the line, and clear of a last bar that crosses it.
+                                .padding(
+                                    .trailing,
+                                    side == .trailing && chart.bars.last?.isOver == true
+                                        ? pitch(proxy.size.width) : 0
+                                )
+                                .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
+                                .offset(y: Self.height * (1 - limit) + 3)
+                        }
                     }
                 }
             Canvas { context, size in
@@ -317,16 +324,20 @@ private struct HourChart: View {
         }
     }
 
+    /// The width of one bar's column.
+    private func pitch(_ width: CGFloat) -> CGFloat { width / CGFloat(max(chart.bars.count, 1)) }
+
     private func draw(in context: GraphicsContext, width: CGFloat) {
-        let pitch = width / CGFloat(max(chart.bars.count, 1))
+        let pitch = pitch(width)
         let base = Self.height
         if let limit = chart.limitHeight {
             let y = base * (1 - limit)
-            // It stops short of a last bar that crosses it.
-            let end = chart.bars.last?.isOver == true ? width - pitch : width
-            context.stroke(
-                Path { $0.addLines([CGPoint(x: 0, y: y), CGPoint(x: end, y: y)]) }, with: .color(Theme.inkMuted),
-                style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            for span in chart.limitSpans {
+                let ends = [span.lowerBound, span.upperBound].map { CGPoint(x: CGFloat($0) * pitch, y: y) }
+                context.stroke(
+                    Path { $0.addLines(ends) }, with: .color(Theme.inkMuted),
+                    style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
         }
         for (index, bar) in chart.bars.enumerated() {
             let height = base * bar.height
