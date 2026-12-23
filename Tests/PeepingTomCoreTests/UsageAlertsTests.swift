@@ -59,6 +59,12 @@ private func counts(_ checks: [(VendorUsage, Date)]) -> [Int] {
         #expect(counts([(usage([limit(95)]), now), (next, now), (next, end + day)]) == [1, 1, 0])
     }
 
+    @Test func aMuchEarlierEndIsAnotherWindow() {
+        let full = usage([limit(95)])
+        let earlier = usage([limit(95, resetsAt: now + day)])
+        #expect(counts([(full, now), (earlier, now), (earlier, now), (full, now)]) == [1, 1, 0, 0])
+    }
+
     @Test func eachLimitAlertsOnItsOwn() {
         let limits = [limit(95), limit(95, window: .session), limit(95, scope: "Fable")]
         #expect(counts([(usage(limits), now), (usage(limits), now)]) == [3, 0])

@@ -71,11 +71,11 @@ public struct UsageAlerts: Codable, Equatable, Sendable {
 
     private mutating func isDue(_ limit: UsageLimit, of vendor: UsageVendor, at now: Date) -> Bool {
         let key = "limit:\(vendor.rawValue):\(limit.window.rawValue):\(limit.scope ?? "")"
-        // A later end than the recorded one is a new window. An unknown end on either side can't tell them apart.
+        // Another end than the recorded one is another window. An unknown end on either side can't tell them apart.
         let index = sent.firstIndex { record in
             guard record.key == key else { return false }
             guard let ends = record.ends, let resetsAt = limit.resetsAt else { return true }
-            return resetsAt.timeIntervalSince(ends) <= Self.jitter
+            return abs(resetsAt.timeIntervalSince(ends)) <= Self.jitter
         }
         guard limit.needsAttention(at: now) else {
             // Without an end, only the use going down shows that a new window has started.
