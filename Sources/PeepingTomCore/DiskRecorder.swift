@@ -37,6 +37,7 @@ public actor DiskRecorder {
     public private(set) var history: DiskHistory
     private let reader: any DiskReader
     private let store: DiskHistoryStore
+    private let causes: any DiskCauseFinding
     private let now: @Sendable () -> Date
 
     /// Creates a recorder that carries on from the saved history.
@@ -44,13 +45,15 @@ public actor DiskRecorder {
     /// - Parameters:
     ///   - reader: Reads the running totals.
     ///   - store: Where the history is saved.
+    ///   - causes: Looks for known causes of a program's writes.
     ///   - now: Gives the current time.
     public init(
         reader: any DiskReader = SystemDiskReader(), store: DiskHistoryStore = DiskHistoryStore(),
-        now: @escaping @Sendable () -> Date = { Date() }
+        causes: any DiskCauseFinding = DockerCauses(), now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.reader = reader
         self.store = store
+        self.causes = causes
         self.now = now
         history = store.load()
     }
@@ -64,5 +67,14 @@ public actor DiskRecorder {
         history.add(try reader.read(), at: now())
         try store.save(history)
         return history
+    }
+
+    /// Judges the history now and saves which alerts were given. May run `docker`, so it can take a while.
+    ///
+    /// - Returns: The report. It is returned even when saving fails; `sample()` reports that.
+    public func judge() -> DiskReport {
+        let report = history.judge(at: now(), causes: causes)
+        try? store.save(history)
+        return report
     }
 }

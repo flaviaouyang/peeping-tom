@@ -66,6 +66,8 @@ public struct DiskHistory: Codable, Equatable, Sendable {
     /// The samples of the last day, oldest first.
     public private(set) var samples: [DiskSample] = []
     private(set) var baseline: Baseline?
+    /// The alerts already given; optional so that a file saved without it still loads.
+    var ledger: DiskAlertLedger?
 
     /// Creates an empty history.
     public init() {}
