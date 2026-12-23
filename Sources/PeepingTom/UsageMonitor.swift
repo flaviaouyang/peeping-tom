@@ -35,6 +35,10 @@ final class UsageMonitor {
     @ObservationIgnored var notifier: (any Notifier)?
     /// The alerts already given; saved across launches.
     @ObservationIgnored private var alerts: UsageAlerts
+    /// The alerts handed to the notifier that it hasn't answered for yet.
+    @ObservationIgnored private var pending: [UsageAlert] = []
+    /// How many questions for permission the user hasn't answered; alerts wait for the answer.
+    @ObservationIgnored private var openQuestions = 0
     @ObservationIgnored private var schedule: Task<Void, Never>?
     /// The checks in progress.
     @ObservationIgnored private var checks: [UsageVendor: Task<Void, Never>] = [:]
@@ -100,7 +104,7 @@ final class UsageMonitor {
         self.isOn = isOn
         defaults.set(isOn, forKey: "showsUsage")
         if isOn {
-            notifier?.requestPermission()
+            askPermission()
             start()
         } else {
             stop()
@@ -211,19 +215,44 @@ final class UsageMonitor {
         }
     }
 
-    /// Posts the alerts a vendor's latest check makes due. Without a notifier none is recorded as given.
+    /// Asks to send notifications, then gives the alerts that came up while the user hadn't answered.
+    private func askPermission() {
+        guard let notifier else { return }
+        openQuestions += 1
+        notifier.requestPermission { [weak self] isAllowed in
+            guard let self else { return }
+            openQuestions -= 1
+            if isAllowed { for vendor in usage.keys { notify(vendor) } }
+        }
+    }
+
+    /// Posts the alerts a vendor's latest check makes due. One counts as given, and is saved as such, only once macOS
+    /// took it; any other stays due for the next check.
     private func notify(_ vendor: UsageVendor) {
-        guard let notifier, let known = usage[vendor] else { return }
+        guard let notifier, openQuestions == 0, let known = usage[vendor] else { return }
         let now = Date()
-        let before = alerts
-        let due = alerts.judge(known, at: now)
-        if alerts != before { defaults.set(try? JSONEncoder().encode(alerts), forKey: "usageAlerts") }
+        var due: [UsageAlert] = []
+        updateAlerts { due = $0.due(for: known, at: now, pending: pending) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
+        pending += due
         for alert in due {
-            notifier.post(
-                UsageNotificationText(alert, now: now, calendar: calendar, style: .current), opening: .usage)
+            let text = UsageNotificationText(alert, now: now, calendar: calendar, style: .current)
+            notifier.post(text, opening: .usage) { [weak self] isSent in
+                guard let self else { return }
+                if let index = pending.firstIndex(of: alert) { pending.remove(at: index) }
+                if isSent { updateAlerts { $0.record(alert, at: now) } }
+            }
         }
+    }
+
+    /// Changes the alerts already given, and saves them if they did change.
+    private func updateAlerts(_ change: (inout UsageAlerts) -> Void) {
+        var changed = alerts
+        change(&changed)
+        guard changed != alerts else { return }
+        alerts = changed
+        defaults.set(try? JSONEncoder().encode(alerts), forKey: "usageAlerts")
     }
 
     /// Runs a reader off the main thread.

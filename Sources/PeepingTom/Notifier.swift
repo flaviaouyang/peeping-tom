@@ -6,14 +6,18 @@ import UserNotifications
 @MainActor
 protocol Notifier: AnyObject {
     /// Asks the user to allow notifications; macOS shows its question only the first time.
-    func requestPermission()
+    ///
+    /// - Parameter completion: Gets whether they are allowed, once the user has answered.
+    func requestPermission(then completion: @escaping @MainActor (Bool) -> Void)
 
     /// Shows a notification now.
     ///
     /// - Parameters:
     ///   - text: What it says.
     ///   - part: The part a click opens.
-    func post(_ text: any NotificationText, opening part: PartTab)
+    ///   - completion: Gets whether macOS took it, which it doesn't without the user's permission.
+    func post(
+        _ text: any NotificationText, opening part: PartTab, then completion: @escaping @MainActor (Bool) -> Void)
 }
 
 /// The key of a notification's `userInfo` that names the part a click opens.
@@ -62,13 +66,16 @@ final class SystemNotifier: NSObject, Notifier, UNUserNotificationCenterDelegate
 
     // The system calls these closures and methods off the main thread.
 
-    func requestPermission() {
-        center.requestAuthorization(options: [.alert, .sound]) { @Sendable _, error in
+    func requestPermission(then completion: @escaping @MainActor (Bool) -> Void) {
+        center.requestAuthorization(options: [.alert, .sound]) { @Sendable isAllowed, error in
             if let error { NSLog("Peeping Tom couldn't ask to send notifications: %@", "\(error)") }
+            Task { @MainActor in completion(isAllowed) }
         }
     }
 
-    func post(_ text: any NotificationText, opening part: PartTab) {
+    func post(
+        _ text: any NotificationText, opening part: PartTab, then completion: @escaping @MainActor (Bool) -> Void
+    ) {
         let content = UNMutableNotificationContent()
         content.title = text.title
         content.body = text.body
@@ -76,6 +83,8 @@ final class SystemNotifier: NSObject, Notifier, UNUserNotificationCenterDelegate
         content.userInfo = part.userInfo
         center.add(UNNotificationRequest(identifier: text.id, content: content, trigger: nil)) { @Sendable error in
             if let error { NSLog("Peeping Tom couldn't send a notification: %@", "\(error)") }
+            let isSent = error == nil
+            Task { @MainActor in completion(isSent) }
         }
     }
 

@@ -28,6 +28,15 @@ private func usage(
             resets: LimitResets(availableCount: resets.count, resets: resets)))
 }
 
+extension UsageAlerts {
+    /// Gives every alert that is due.
+    mutating func judge(_ usage: VendorUsage, at now: Date) -> [UsageAlert] {
+        let alerts = due(for: usage, at: now)
+        for alert in alerts { record(alert, at: now) }
+        return alerts
+    }
+}
+
 /// The number of alerts each check in turn gives.
 private func counts(_ checks: [(VendorUsage, Date)]) -> [Int] {
     var alerts = UsageAlerts()
@@ -106,6 +115,19 @@ private func counts(_ checks: [(VendorUsage, Date)]) -> [Int] {
 
     @Test func aSignedOutToolStillAlertsForItsResets() {
         #expect(counts([(usage(resets: [reset(now + day)], state: .signedOut), now)]) == [1])
+    }
+
+    @Test func anAlertIsDueUntilItIsRecordedOrWhileItIsBeingSent() throws {
+        var alerts = UsageAlerts()
+        let full = usage([limit(95)], resets: [reset(now + day)])
+        let due = alerts.due(for: full, at: now)
+        #expect(due.count == 2)
+        #expect(alerts.due(for: full, at: now) == due)
+        #expect(alerts.due(for: full, at: now, pending: due).isEmpty)
+        #expect(alerts.due(for: full, at: now, pending: [due[1]]) == [due[0]])
+        let isNew = [alerts.record(due[0], at: now), alerts.record(due[0], at: now)]
+        #expect(isNew == [true, false])
+        #expect(alerts.due(for: full, at: now) == [due[1]])
     }
 
     @Test func oldRecordsAreForgotten() {
