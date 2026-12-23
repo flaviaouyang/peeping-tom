@@ -5,7 +5,6 @@ import Foundation
 ///
 /// The cache is private to Claude Desktop and may change: whatever can't be read is unknown, never 0.
 public struct ClaudeResetsReader: Sendable {
-    static let address = "/usage?cedar_ember=1"
     static let maxFileSize = 4 << 20
     static let maxBodySize = 2 << 20
 
@@ -24,10 +23,22 @@ public struct ClaudeResetsReader: Sendable {
     ///
     /// - Returns: The resets and their date, or nil when unknown.
     public func read() -> LimitResets? {
-        guard let (file, modified) = newestFile(), let data = Self.contents(of: file),
-            let entry = ChromiumCacheEntry(file: data), entry.status == 200,
+        newestFile().flatMap { file, modified in
+            Self.contents(of: file).flatMap { Self.resets(file: $0, modified: modified) }
+        }
+    }
+
+    /// Reads the resets from a cache file's contents. The file may have changed since it was chosen, so only the
+    /// contents themselves say whether they are the usage response.
+    ///
+    /// - Parameters:
+    ///   - file: The contents.
+    ///   - modified: When the file was last changed, for a response without a date.
+    /// - Returns: The resets, or nil when unknown.
+    static func resets(file: Data, modified: Date) -> LimitResets? {
+        guard let entry = ChromiumCacheEntry(file: file), isUsage(entry.url), entry.status == 200,
             entry.headers["content-encoding"]?.lowercased() == "zstd",
-            let body = ZstdDecoder.decompress(entry.body, limit: Self.maxBodySize),
+            let body = ZstdDecoder.decompress(entry.body, limit: maxBodySize),
             let usage = try? JSONDecoder().decode(Usage.self, from: body)
         else { return nil }
         let grants = usage.cedarEmber.grants
@@ -39,36 +50,51 @@ public struct ClaudeResetsReader: Sendable {
                     title: $0.label, status: nil, expiresAt: JSON.date($0.endsAt), clears: $0.clears,
                     usableNow: $0.usableNow, resetsLeft: $0.resetsLeft)
             },
-            readAt: entry.headers["date"].flatMap(Self.httpDate) ?? modified)
+            readAt: entry.headers["date"].flatMap(httpDate) ?? modified)
     }
 
-    /// Finds the newest usage response, since each account leaves its own.
-    private func newestFile() -> (URL, modified: Date)? {
+    /// Whether an address is that of the usage response: a path that ends in `/usage`, asked with only
+    /// `cedar_ember=1`.
+    static func isUsage(_ url: URL) -> Bool {
+        url.scheme == "https" && url.path(percentEncoded: true).hasSuffix("/usage")
+            && url.query(percentEncoded: true) == "cedar_ember=1" && url.fragment == nil
+    }
+
+    /// Finds the newest usage response, since each account leaves its own. The file stays open, so that what is read
+    /// next is the file that was chosen, even when Claude Desktop puts another in its place.
+    private func newestFile() -> (FileHandle, modified: Date)? {
         let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        return files?.lazy
-            .filter { $0.lastPathComponent.hasSuffix("_0") && Self.isUsage($0) }
-            .compactMap { file in
-                let values = try? file.resourceValues(forKeys: [.contentModificationDateKey])
-                return values?.contentModificationDate.map { (file, $0) }
-            }
-            .max { $0.1 < $1.1 }
+        var newest: (FileHandle, modified: Date)?
+        for file in files ?? [] where file.lastPathComponent.hasSuffix("_0") {
+            guard let handle = try? FileHandle(forReadingFrom: file), Self.holdsUsage(handle),
+                let modified = Self.modified(handle), modified > newest?.modified ?? .distantPast
+            else { continue }
+            newest = (handle, modified)
+        }
+        return newest
     }
 
     /// Whether a file holds the usage response, reading no further than its address.
-    private static func isUsage(_ file: URL) -> Bool {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
-        defer { try? handle.close() }
-        guard let header = try? handle.read(upToCount: ChromiumCacheEntry.headerSize),
+    private static func holdsUsage(_ file: FileHandle) -> Bool {
+        guard let header = try? file.read(upToCount: ChromiumCacheEntry.headerSize),
             let length = ChromiumCacheEntry.keyLength(header: header),
-            let key = try? handle.read(upToCount: length)
+            let key = try? file.read(upToCount: length), let url = ChromiumCacheEntry.url(key: key)
         else { return false }
-        return key.range(of: Data(address.utf8)) != nil
+        return isUsage(url)
     }
 
-    private static func contents(of file: URL) -> Data? {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
-        defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: maxFileSize + 1), data.count <= maxFileSize else { return nil }
+    private static func modified(_ file: FileHandle) -> Date? {
+        var info = stat()
+        guard fstat(file.fileDescriptor, &info) == 0 else { return nil }
+        let time = info.st_mtimespec
+        return Date(timeIntervalSince1970: Double(time.tv_sec) + Double(time.tv_nsec) / 1e9)
+    }
+
+    /// Reads a whole file, or nil when it is too large.
+    private static func contents(of file: FileHandle) -> Data? {
+        guard (try? file.seek(toOffset: 0)) != nil, let data = try? file.read(upToCount: maxFileSize + 1),
+            data.count <= maxFileSize
+        else { return nil }
         return data
     }
 
