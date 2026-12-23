@@ -14,8 +14,8 @@ public struct UsageMenuBar: Equatable, Sendable {
             self.percent = percent
         }
 
-        /// The number as shown: "27%", or a dash when unknown.
-        public var text: String { percent.map { "\($0)%" } ?? "\u{2014}" }
+        /// The number as shown: "27%", or an en dash when unknown.
+        public var text: String { percent.map { "\($0)%" } ?? "\u{2013}" }
 
         /// Whether it is nearly used up.
         public var needsAttention: Bool { (percent ?? 0) >= UsageLimit.attentionPercent }

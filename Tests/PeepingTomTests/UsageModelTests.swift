@@ -407,4 +407,30 @@ private final class FakeReader: UsageReader {
         #expect(all.size.width > one.size.width)
         #expect(!all.isTemplate)
     }
+
+    /// The width of the image for Claude with two shares used, or nil for unknown ones.
+    private func width(_ session: Double?, _ weekly: Double?) throws -> CGFloat {
+        let limits = [(UsageLimit.Window.session, session), (.weekly, weekly)].map {
+            UsageLimit(window: $0, usedPercent: $1, windowDuration: nil, resetsAt: nil)
+        }
+        let usage = VendorUsage(UsageReading(vendor: .claude, state: .ready, readAt: Date(), limits: limits))
+        let numbers = UsageMenuBar(
+            isOn: true, showsNumbers: true, vendors: [.claude], usage: [.claude: usage], now: Date())
+        return MenuBarUsage.image(try #require(numbers)).size.width
+    }
+
+    @Test func theWidthStaysUntilANumberNeedsItsPill() throws {
+        let usual = try width(27, 56)
+        #expect(try width(nil, nil) == usual)
+        #expect(try width(0, nil) == usual)
+        // The pill's room on both sides comes on top, so it takes none of the gaps.
+        #expect(try width(27, 92) == usual + 2 * MenuBarUsage.pillPadding)
+        #expect(try width(95, 92) == usual + 2 * MenuBarUsage.pillPadding)
+    }
+
+    @Test func twoPillsStayApart() {
+        let pills = [-1, 1].map { MenuBarUsage.pill(right: 40, line: $0, width: 20) }
+        #expect(pills[1].minY - pills[0].maxY >= 1)
+        #expect(pills[0].minY >= 1 && pills[1].maxY <= 21)
+    }
 }

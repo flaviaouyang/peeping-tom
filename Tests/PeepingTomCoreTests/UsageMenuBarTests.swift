@@ -51,7 +51,7 @@ import Testing
             limit(.weekly, "Fable", used: 4, left: 7_200), limit(.weekly, "Other", used: 1, left: nil),
         ]
         let numbers = try #require(menuBar([.claude: usage(.claude, limits)], vendors: [.claude]))
-        #expect(numbers.vendors.first?.session.text == "\u{2014}")
+        #expect(numbers.vendors.first?.session.text == "\u{2013}")
         #expect(numbers.vendors.first?.weekly.percent == 4)
         #expect(numbers.nextReset == now + 7_200)
     }
