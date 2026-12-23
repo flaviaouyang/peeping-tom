@@ -86,7 +86,7 @@ struct SettingsView: View {
         self.model = model
         self.sceneMoment = sceneMoment
         self.showsEnd = showsEnd
-        returnOffset = State(initialValue: model.settingsScrollOffset)
+        returnOffset = State(initialValue: showsEnd ? 0 : model.settingsScrollOffset)
     }
 
     var body: some View {
@@ -197,7 +197,10 @@ struct SettingsView: View {
                 model.settingsScrollOffset = offset
             }
             .onAppear {
-                if returnOffset.wrappedValue > 0 { position.wrappedValue.scrollTo(y: returnOffset.wrappedValue) }
+                guard returnOffset.wrappedValue > 0 else { return }
+                position.wrappedValue.scrollTo(y: returnOffset.wrappedValue)
+                // Once only: the page can appear again when the popover reopens.
+                returnOffset.wrappedValue = 0
             }
         }
         .font(Theme.mono(14))
