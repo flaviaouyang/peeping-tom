@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         ])
     private let updater = Updater()
     private var statusItem: NSStatusItem?
+    /// Redraws the status item when a limit it shows starts again.
+    private var nextReset: Task<Void, Never>?
+    /// Counts the status item's redraws, so only the latest one's observation acts.
+    private var statusItemDraws = 0
     private let popover = NSPopover()
     private var lastClosed = Date.distantPast
     private var keyMonitor: Any?
@@ -43,16 +47,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // A fixed name lets macOS remember where the icon was dragged, so menu bar managers such as Hidden Bar
         // don't keep putting it back in their hidden area.
         item.autosaveName = "io.github.flaviaouyang.peeping-tom.status-item"
-        item.button?.image = DialIcon.tom.templateImage(description: "Peeping Tom")
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         statusItem = item
+        updateStatusItem()
 
         // Last, since a click that launched the app is handed over at once and needs the status item.
         model.showPopover = { [weak self] in self?.showPopover() }
         model.disk.notifier = SystemNotifier { [weak self] in self?.model.open($0) }
         model.disk.startIfNeeded()
         model.usage.startIfNeeded()
+    }
+
+    /// Draws the status item, and again whenever what it shows changes.
+    private func updateStatusItem() {
+        guard let statusItem else { return }
+        statusItemDraws += 1
+        let draw = statusItemDraws
+        let usage = model.usage
+        let numbers = withObservationTracking {
+            UsageMenuBar(
+                isOn: usage.isOn, showsNumbers: usage.showsNumbers, vendors: usage.vendors, usage: usage.usage,
+                now: Date())
+        } onChange: { [weak self] in
+            // Called before the change is made, so the redraw waits for the next turn.
+            Task { @MainActor in
+                guard let self, self.statusItemDraws == draw else { return }
+                self.updateStatusItem()
+            }
+        }
+        MenuBarUsage.show(numbers, on: statusItem)
+        nextReset?.cancel()
+        nextReset = numbers?.nextReset.map { date in
+            Task { [weak self] in
+                guard (try? await Task.sleep(for: .seconds(date.timeIntervalSinceNow))) != nil else { return }
+                self?.updateStatusItem()
+            }
+        }
     }
 
     /// A main menu with only an Edit menu, so the search field gets ⌘X, ⌘C, ⌘V, ⌘A, ⌘Z and ⇧⌘Z. An accessory app
