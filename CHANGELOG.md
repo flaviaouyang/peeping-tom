@@ -2,6 +2,13 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- You can set how much has to be written before Disk alerts you: by one program in an hour, by the whole disk in an hour, and by the whole disk in 24 hours. The amounts are in Settings, under Disk.
+- A cup appears beside Tom in the menu bar while Peeping Tom keeps your Mac awake, and Settings says whether Keep awake is active.
+- Keep awake has a switch, Let the display sleep. It is on unless you turn it off, so the display still sleeps as before.
+- The footer shows the Refresh shortcut, ⌘R unless you changed it, next to the time of the last update. Clicking it refreshes too.
+
 ## 1.5.0 (2026-12-23)
 
 Three new parts, all optional and off until you turn them on. Each works only while Peeping Tom is open.
