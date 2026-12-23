@@ -168,6 +168,18 @@ private final class FakeReader: UsageReader {
         #expect(monitor.usage.isEmpty)
     }
 
+    @Test func turningOffAsAnIntervalEndsStartsNoCheck() async throws {
+        let monitor = monitor(interval: .milliseconds(20))
+        try await turnOn(monitor)
+        let before = counts
+        // Holds the main actor past the interval, so the schedule's wait is over but it has not resumed yet.
+        usleep(60_000)
+        monitor.setOn(false)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(counts == before)
+        #expect(monitor.usage.isEmpty)
+    }
+
     @Test func turningOffEndsTheToolsAndShowsNothing() async throws {
         for fake in fakes.values { fake.hold(true) }
         let monitor = monitor()
