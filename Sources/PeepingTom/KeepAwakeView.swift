@@ -62,15 +62,10 @@ struct KeepAwakeSettings: View {
                 }
             }
             HStack(spacing: 20) {
-                TimeField(title: "From", value: monitor.rules.schedule.from, model: model) {
-                    monitor.rules.schedule.from = $0
-                }
-                TimeField(
-                    title: "To", value: monitor.rules.schedule.to, model: model,
-                    hint: monitor.rules.schedule.endsNextDay ? "Ends the next day" : ""
-                ) {
-                    monitor.rules.schedule.to = $0
-                }
+                timeField("From", $monitor.rules.schedule.from)
+                timeField(
+                    "To", $monitor.rules.schedule.to,
+                    hint: monitor.rules.schedule.endsNextDay ? "Ends the next day" : "")
             }
             note("At other times, your Mac\u{2019}s settings apply.")
         }
@@ -78,6 +73,19 @@ struct KeepAwakeSettings: View {
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .settingsRule()
+    }
+
+    /// A time to type, with its word before it; anything that isn't a time puts the last one back.
+    private func timeField(_ title: String, _ value: Binding<TimeOfDay>, hint: String = "") -> some View {
+        HStack(spacing: 8) {
+            Text(title).accessibilityHidden(true)
+            EntryField(title: title, text: model.clock.time(value.wrappedValue), model: model, hint: hint) { typed in
+                let current = value.wrappedValue
+                let time = TimeOfDay(typed, style: model.clock, replacing: current) ?? current
+                if time != current { value.wrappedValue = time }
+                return model.clock.time(time)
+            }
+        }
     }
 
     /// Small muted words, in lines 16 points tall as the design sets them.
@@ -155,77 +163,6 @@ private struct DayToggle: View {
         .accessibilityRepresentation {
             Toggle(day.name, isOn: Binding(get: { isOn }, set: { _ in toggle() }))
         }
-    }
-}
-
-/// A time to type, with its word before it. What is typed counts on Return, on leaving the field and on leaving
-/// the page; anything that isn't a time puts the last one back.
-private struct TimeField: View {
-    let title: String
-    let value: TimeOfDay
-    let model: AppModel
-    let hint: String
-    let set: (TimeOfDay) -> Void
-    private let draft: State<String>
-    @FocusState private var isFocused: Bool
-
-    init(
-        title: String, value: TimeOfDay, model: AppModel, hint: String = "", set: @escaping (TimeOfDay) -> Void
-    ) {
-        self.title = title
-        self.value = value
-        self.model = model
-        self.hint = hint
-        self.set = set
-        draft = State(initialValue: model.clock.time(value))
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(title).accessibilityHidden(true)
-            TextField(title, text: draft.projectedValue)
-                .labelsHidden()
-                .textFieldStyle(.plain)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Theme.ink)
-                .focused($isFocused)
-                .padding(.horizontal, 4)
-                .frame(width: 82, height: 24)
-                .background(Theme.panel, in: .rect(cornerRadius: Theme.controlRadius))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.controlRadius)
-                        .strokeBorder(Theme.ink, lineWidth: isFocused ? 2 : 1)
-                )
-                .help(hint)
-                .accessibilityHint(hint)
-        }
-        .onSubmit(commit)
-        .onChange(of: isFocused) { _, focused in
-            if focused {
-                model.editedTimeField = title
-            } else {
-                commit()
-                stopEditing()
-            }
-        }
-        .onChange(of: value) { _, value in draft.wrappedValue = model.clock.time(value) }
-        .onChange(of: model.clock) { _, clock in draft.wrappedValue = clock.time(value) }
-        .onChange(of: model.isOpen) { _, isOpen in if !isOpen { commit() } }
-        .onDisappear {
-            commit()
-            stopEditing()
-        }
-    }
-
-    private func commit() {
-        let time = TimeOfDay(draft.wrappedValue, style: model.clock, replacing: value) ?? value
-        if time != value { set(time) }
-        draft.wrappedValue = model.clock.time(time)
-    }
-
-    /// Gives Return back to the shortcuts, unless the other field has already taken over.
-    private func stopEditing() {
-        if model.editedTimeField == title { model.editedTimeField = nil }
     }
 }
 

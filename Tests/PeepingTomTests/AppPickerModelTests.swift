@@ -97,7 +97,7 @@ private final class OpenApps: SystemEvents {
     @Test func returnReachesATimeBeingTyped() {
         model.screen = .settings
         #expect(model.handle(KeyCombo(.returnKey)))
-        model.editedTimeField = "From"
+        model.editedField = "From"
         #expect(!model.handle(KeyCombo(.returnKey)))
         #expect(model.handle(KeyCombo(.escape)))
     }
