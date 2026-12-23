@@ -16,11 +16,28 @@ public protocol PowerAssertion: AnyObject {
 
 /// macOS's `PreventUserIdleSystemSleep` assertion, at most one at a time. macOS drops it if the process ends.
 public final class SystemPowerAssertion: PowerAssertion {
+    typealias Create = (CFString, IOPMAssertionLevel, CFString, UnsafeMutablePointer<IOPMAssertionID>) -> IOReturn
+    typealias Release = (IOPMAssertionID) -> IOReturn
+
+    /// Errors that mean there is no such assertion left to release.
+    private static let gone: Set<IOReturn> = [kIOReturnNotFound, kIOReturnBadArgument, kIOReturnInvalid]
+
+    private let create: Create
+    private let releaseID: Release
     private var id: IOPMAssertionID?
     private var reason = ""
 
     /// Creates one that holds nothing yet.
-    public init() {}
+    public convenience init() {
+        self.init(
+            create: { IOPMAssertionCreateWithName($0, $1, $2, $3) }, release: { IOPMAssertionRelease($0) })
+    }
+
+    /// Stands in for macOS's calls in tests.
+    init(create: @escaping Create, release: @escaping Release) {
+        self.create = create
+        releaseID = release
+    }
 
     deinit { release() }
 
@@ -37,7 +54,7 @@ public final class SystemPowerAssertion: PowerAssertion {
             return true
         }
         var created = IOPMAssertionID(kIOPMNullAssertionID)
-        let status = IOPMAssertionCreateWithName(
+        let status = create(
             kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
             reason as CFString, &created)
         guard status == kIOReturnSuccess else {
@@ -51,8 +68,12 @@ public final class SystemPowerAssertion: PowerAssertion {
 
     public func release() {
         guard let id else { return }
-        let status = IOPMAssertionRelease(id)
-        if status != kIOReturnSuccess { NSLog("Peeping Tom couldn't let the Mac sleep: error %d", status) }
+        let status = releaseID(id)
+        if status != kIOReturnSuccess {
+            NSLog("Peeping Tom couldn't let the Mac sleep: error %d", status)
+            // Kept, so that a later call can try again.
+            guard Self.gone.contains(status) else { return }
+        }
         self.id = nil
     }
 }
