@@ -24,6 +24,7 @@ import Testing
             pairs.append(("\(role) on ground", text, palette.ground))
             pairs.append(("\(role) on panel", text, palette.panel))
         }
+        pairs.append(("logo on ground", palette.logo, palette.ground))
         pairs.append(("selectedInk on selected", palette.selectedInk, palette.selected))
         pairs.append(("accentInk on accent", palette.accentInk, palette.accent))
         for (name, text, background) in pairs {

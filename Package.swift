@@ -20,7 +20,7 @@ let package = Package(
         .executableTarget(
             name: "PeepingTom",
             dependencies: ["PeepingTomCore", .product(name: "Sparkle", package: "Sparkle")],
-            resources: [.copy("Fonts"), .copy("SceneArt")],
+            resources: [.copy("Fonts"), .copy("Logos"), .copy("SceneArt")],
             // The app bundle keeps Sparkle in Contents/Frameworks, where scripts/bundle.sh copies it.
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
         .executableTarget(name: "ptom", dependencies: ["PeepingTomCore"]),

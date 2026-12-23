@@ -85,6 +85,8 @@ public struct Palette: Hashable, Sendable {
     public let readerPaper: UInt32
     /// The sky in the scene's window; the haze by day.
     public let sky: UInt32
+    /// A vendor's one-colour logo, whose owner allows only black or white: black by day, white by night.
+    public let logo: UInt32
 
     /// Colours in the order of the approved table: ground, panel, ink, muted ink, line, accent, accent text,
     /// selected, selected text, running, failed, glow, haze, then for night reader ink, reader paper and sky.
@@ -96,6 +98,7 @@ public struct Palette: Hashable, Sendable {
         readerInk = isNight ? hex[13] : ink
         readerPaper = isNight ? hex[14] : ground
         sky = isNight ? hex[15] : haze
+        logo = isNight ? 0xFFFFFF : 0x000000
     }
 
     // The approved study values (design handoff, 13 December 2026).
