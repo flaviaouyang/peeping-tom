@@ -645,7 +645,7 @@ struct DemoDisk {
     private static let quietWriters = [
         Writer(name: "Web browser", earlier: 10.3, lastHour: 0.9),
         Writer(name: "Virtual machine", earlier: 7.8, lastHour: 1.1),
-        Writer(name: "Nightly backup", earlier: 7.6, lastHour: 0, hours: 8..<23),
+        Writer(name: "Nightly backup", earlier: 7.6, lastHour: 0, hours: 8..<22),
         Writer(name: "Mail fetcher", earlier: 1.9, lastHour: 0.2),
     ]
 
