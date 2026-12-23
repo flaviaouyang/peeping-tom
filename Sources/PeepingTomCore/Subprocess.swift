@@ -50,6 +50,8 @@ final class Subprocess: @unchecked Sendable {
     private var group: ProcessGroup?
     /// Tells when the command exits.
     private var exitSource: (any DispatchSourceProcess)?
+    /// Read the pipes, on the queue.
+    private var readSources: [any DispatchSourceRead] = []
     private let outputPipe = Pipe()
     private let errorPipe: Pipe?
     private let inputPipe: Pipe?
@@ -138,19 +140,34 @@ final class Subprocess: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + timeout) { [weak self] in self?.stop(.timedOut) }
     }
 
+    /// Reads a pipe on the queue, one chunk at a time: what hasn't been read yet waits in the pipe, and once that is
+    /// full the command waits too.
     private func read(_ pipe: Pipe, _ receive: @escaping (Data) -> Void) {
+        let descriptor = pipe.fileHandleForReading.fileDescriptor
+        _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
+        let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
         // Runs only on the queue, like everything else here.
         nonisolated(unsafe) let receive = receive
-        pipe.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty { handle.readabilityHandler = nil }
-            self.queue.async {
-                receive(chunk)
-                guard chunk.isEmpty else { return }
-                self.openPipes -= 1
-                self.finishIfDone()
-            }
+        source.setEventHandler { [unowned source] in
+            // A chunk handled before this one may have ended the reading.
+            guard !source.isCancelled else { return }
+            var buffer = [UInt8](repeating: 0, count: 64 << 10)
+            let count = Darwin.read(descriptor, &buffer, buffer.count)
+            if count > 0 { return receive(Data(buffer[..<count])) }
+            if count < 0, errno == EAGAIN || errno == EINTR { return }
+            source.cancel()
+            self.openPipes -= 1
+            self.finishIfDone()
         }
+        // The descriptor stays open until the source has let go of it.
+        source.setCancelHandler { _ = pipe }
+        readSources.append(source)
+        source.activate()
+    }
+
+    private func stopReading() {
+        readSources.forEach { $0.cancel() }
+        readSources = []
     }
 
     /// Whether there is room for more output; without it the command is stopped.
@@ -204,6 +221,7 @@ final class Subprocess: @unchecked Sendable {
         guard stopped == nil else { return }
         stopped = reason
         guard continuation != nil else { return }
+        if reason == .tooLong { stopReading() }
         if reason == .answered, !hasExited {
             // A server exits by itself when its input ends.
             try? inputPipe?.fileHandleForWriting.close()
@@ -253,8 +271,7 @@ final class Subprocess: @unchecked Sendable {
     }
 
     private func finish(_ resume: (CheckedContinuation<Output, any Error>) -> Void) {
-        outputPipe.fileHandleForReading.readabilityHandler = nil
-        errorPipe?.fileHandleForReading.readabilityHandler = nil
+        stopReading()
         if let continuation { resume(continuation) }
         continuation = nil
     }
