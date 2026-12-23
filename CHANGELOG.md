@@ -2,7 +2,7 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.5.0 (2026-12-23)
 
 Three new parts, all optional and off until you turn them on. Each works only while Peeping Tom is open.
 
