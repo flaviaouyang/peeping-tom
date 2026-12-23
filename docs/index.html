@@ -114,7 +114,7 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
       <img class="logo" src="icon.svg" width="88" height="88" alt="">
       <h1>Peeping Tom</h1>
       <p>A watchdog for your Mac in the age of AI.</p>
-      <a class="download" href="https://github.com/flaviaouyang/peeping-tom/releases/download/v1.5.0/PeepingTom-1.5.0.dmg">
+      <a class="download" href="https://github.com/flaviaouyang/peeping-tom/releases/download/v1.6.0/PeepingTom-1.6.0.dmg">
         <svg width="21" height="21" viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M10.5 2v12m-5-5 5 5 5-5M3 15v4h15v-4"/></svg>Download for Mac</a>
       <small>macOS 15 or later · Menu bar app</small>
       <a href="https://github.com/flaviaouyang/peeping-tom">Open source · MIT licence</a>
@@ -139,7 +139,7 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
       <div class="copy">
         <h2>SSD writes</h2>
         <p>Watch what is written to your startup SSD over the last 24 hours, hour by hour, alongside the programs that wrote the most, checked every 5 minutes.</p>
-        <p>Get a notification, at most once a day each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours. On Docker spikes, it checks for a waiting Docker Desktop update or new images and build cache.</p>
+        <p>Get a notification, at most once a day each, when one program writes 5 GB in an hour, or the disk takes 50 GB in an hour or 200 GB in 24 hours. You can change all three amounts. On Docker spikes, it checks for a waiting Docker Desktop update or new images and build cache.</p>
       </div>
       <div class="detail"><img src="screenshots/disk-indigo-light.png" width="720" height="1080" loading="lazy" alt="The Disk page showing a 64.2 GB hourly write spike, its likely cause, an hour-by-hour chart and top writers."></div>
     </article>
@@ -155,7 +155,7 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
       <div class="copy">
         <h2>Keep your Mac awake</h2>
         <p>Stop your Mac from sleeping on its own until you turn it off, while apps you choose are open, or on a weekly schedule. You can combine all three; outside your schedule, your Mac’s own sleep settings apply.</p>
-        <p>The footer of every tab shows why your Mac is awake, with a link that turns off whatever is holding it; your chosen apps, days and times stay saved. The display can still sleep. Peeping Tom can’t wake a Mac that is already asleep.</p>
+        <p>A cup appears beside Tom in the menu bar while your Mac is kept awake. The footer of every tab shows why, with a link that turns off whatever is holding it; your chosen apps, days and times stay saved. The display can still sleep, or you can keep it on too. Peeping Tom can’t wake a Mac that is already asleep.</p>
       </div>
       <div class="detail"><img src="screenshots/keep-awake-indigo-light.png" width="720" height="1080" loading="lazy" alt="Keep awake in Settings with Until I turn it off, While chosen apps are open, and a Monday to Friday schedule."></div>
     </article>
@@ -164,7 +164,7 @@ footer{display:flex;align-items:center;justify-content:space-between;padding:24p
     <h2>How Peeping Tom gets this information</h2>
     <div>
       <p><strong>Jobs.</strong> Reads launch agent and daemon plists (including Apple’s under /System/Library if turned on), your crontab and live state from <code>launchctl</code>. Refreshes when you open the popover and once a minute while it stays open. It doesn’t read Login Items &amp; Extensions in System Settings.</p>
-      <p><strong>Disk.</strong> Reads your startup disk’s write total from its NVMe SMART log (or the macOS storage driver) and bytes written by each program your account can inspect; other users’ processes count only in the disk total. On Docker spikes of 5 GB or more in an hour, it reads Docker Desktop’s log or asks <code>docker</code> for images and build cache.</p>
+      <p><strong>Disk.</strong> Reads your startup disk’s write total from its NVMe SMART log (or the macOS storage driver) and bytes written by each program your account can inspect; other users’ processes count only in the disk total. When a Docker process reaches the one-program alert, it reads Docker Desktop’s log or asks <code>docker</code> for images and build cache.</p>
       <p><strong>Usage.</strong> Runs each vendor’s installed command-line tool (Claude Code, <code>agy</code>, Codex), which must be signed in. Claude’s limit resets come from Claude Desktop’s local cache, refreshed only while Claude Desktop’s usage page is open, so they show with their date.</p>
       <p><strong>Keep awake.</strong> Checks which apps are open, and lists apps in your Applications folders when you pick one.</p>
       <p>Jobs is on from the start. Disk, Usage and Keep awake are off until you turn them on, and work only while Peeping Tom is open; turn on Open at login in Settings if you want them running all the time. Light and dark appearance come with three palettes each (Indigo, Press and Pine), a pixel-art reading room and editable keyboard shortcuts.</p>

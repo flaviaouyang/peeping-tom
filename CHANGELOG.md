@@ -2,7 +2,7 @@
 
 Notable changes to Peeping Tom are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.6.0 (2026-12-23)
 
 - You can set how much has to be written before Disk alerts you: by one program in an hour, by the whole disk in an hour, and by the whole disk in 24 hours. The amounts are in Settings, under Disk.
 - A cup appears beside Tom in the menu bar while Peeping Tom keeps your Mac awake, and Settings says whether Keep awake is active.
