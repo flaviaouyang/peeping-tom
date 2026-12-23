@@ -70,7 +70,8 @@ extension Snapshot {
     }
 
     /// Writes the menu bar numbers on a light and a dark strip: as approved, then with vendors that can't be read
-    /// and with several numbers nearly used up.
+    /// and with several numbers nearly used up; then the cup of a Mac kept awake, with the numbers and without, and
+    /// Tom alone beside it to compare.
     private static func writeMenuBarUsage(demo: DemoUsage, to directory: URL) throws {
         for (name, readings) in [
             ("menubar-usage", demo.menuBar), ("menubar-usage-unknown", demo.cannotRead),
@@ -84,14 +85,22 @@ extension Snapshot {
                 let numbers = UsageMenuBar(
                     isOn: true, showsNumbers: true, vendors: Set(UsageVendor.allCases), usage: usage, now: demo.now)
             else { continue }
-            let image = MenuBarUsage.image(numbers)
-            for (tone, appearance, ground) in [
-                ("light", NSAppearance.Name.aqua, 0xDFE3EE), ("dark", .darkAqua, 0x18171C),
-            ] {
-                try writeStrip(
-                    image, appearance: appearance, ground: ground,
-                    to: directory.appending(path: "\(name)-\(tone).png"))
+            try writeStrips(MenuBarUsage.image(numbers), name: name, to: directory)
+            if name == "menubar-usage" {
+                try writeStrips(MenuBarUsage.image(numbers, isAwake: true), name: "menubar-usage-awake", to: directory)
             }
+        }
+        try writeStrips(MenuBarUsage.image(nil), name: "menubar-resting", to: directory)
+        try writeStrips(MenuBarUsage.image(nil, isAwake: true), name: "menubar-awake", to: directory)
+    }
+
+    /// Writes an image on a light and a dark strip.
+    private static func writeStrips(_ image: NSImage, name: String, to directory: URL) throws {
+        for (tone, appearance, ground) in [
+            ("light", NSAppearance.Name.aqua, 0xDFE3EE), ("dark", .darkAqua, 0x18171C),
+        ] {
+            try writeStrip(
+                image, appearance: appearance, ground: ground, to: directory.appending(path: "\(name)-\(tone).png"))
         }
     }
 

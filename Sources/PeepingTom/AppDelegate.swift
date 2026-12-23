@@ -75,10 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItemDraws += 1
         let draw = statusItemDraws
         let usage = model.usage
-        let numbers = withObservationTracking {
-            UsageMenuBar(
-                isOn: usage.isOn, showsNumbers: usage.showsNumbers, vendors: usage.vendors, usage: usage.usage,
-                now: Date())
+        let (numbers, isAwake) = withObservationTracking {
+            (
+                UsageMenuBar(
+                    isOn: usage.isOn, showsNumbers: usage.showsNumbers, vendors: usage.vendors, usage: usage.usage,
+                    now: Date()), model.keepAwake.isAwake
+            )
         } onChange: { [weak self] in
             // Called before the change is made, so the redraw waits for the next turn.
             Task { @MainActor in
@@ -86,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 self.updateStatusItem()
             }
         }
-        MenuBarUsage.show(numbers, on: statusItem)
+        MenuBarUsage.show(numbers, isAwake: isAwake, on: statusItem)
         nextReset?.cancel()
         nextReset = numbers?.nextReset.map { date in
             Task { [weak self] in
