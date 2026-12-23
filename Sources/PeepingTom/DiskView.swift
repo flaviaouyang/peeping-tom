@@ -369,7 +369,9 @@ private struct WriterRow: View {
                 .frame(width: JobRow.timeWidth, alignment: .leading)
             VStack(spacing: 2) {
                 HStack(spacing: 8) {
+                    // As in the head, the whole name shows as a tip.
                     Text(name).font(Theme.text(13, .medium)).frame(maxWidth: .infinity, alignment: .leading)
+                        .help(name)
                     if let share { Text(DiskText.percent(share)).font(Theme.text(13)).fixedSize() }
                 }
                 HStack(spacing: 8) {
