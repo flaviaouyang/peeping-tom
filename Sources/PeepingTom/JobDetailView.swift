@@ -67,7 +67,7 @@ struct JobDetailView: View {
             PopoverFooter(
                 isLoading: model.isLoading,
                 trailing: (model.justRefreshed ? "refreshed " : "") + clock(model.now),
-                emphasizesTrailing: model.justRefreshed)
+                emphasizesTrailing: model.justRefreshed, refresh: model.footerRefresh)
         }
     }
 

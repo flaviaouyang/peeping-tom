@@ -640,6 +640,11 @@ enum PartTab: String, CaseIterable {
 }
 
 extension AppModel {
+    /// The Refresh shortcut and what it does, for the footer.
+    var footerRefresh: (keys: String, action: () -> Void) {
+        (shortcuts.combo(for: .refresh).display, { self.perform(.refresh) })
+    }
+
     /// Why the Mac is being kept awake and how to stop, for the footer; nil when it may sleep.
     var awakeFooter: (reason: String, turnOff: () -> Void)? {
         keepAwake.footerReason(clock: clock).map { ($0, { self.keepAwake.turnOffActive() }) }
