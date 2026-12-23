@@ -187,6 +187,8 @@ public struct KeepAwakeRules: Equatable, Codable, Sendable {
     public var isScheduleOn: Bool
     /// The days and times of the schedule.
     public var schedule: KeepAwakeSchedule
+    /// Whether the display may still sleep while the Mac is kept awake.
+    public var letsDisplaySleep: Bool
 
     private static let key = "keepAwake"
 
@@ -198,18 +200,21 @@ public struct KeepAwakeRules: Equatable, Codable, Sendable {
     ///   - apps: The chosen apps; only the first of each bundle identifier is kept.
     ///   - isScheduleOn: Whether to stay awake on the schedule.
     ///   - schedule: The days and times.
+    ///   - letsDisplaySleep: Whether the display may still sleep meanwhile.
     public init(
         isManualOn: Bool = false,
         isAppsOn: Bool = false,
         apps: [KeepAwakeApp] = [],
         isScheduleOn: Bool = false,
-        schedule: KeepAwakeSchedule = KeepAwakeSchedule()
+        schedule: KeepAwakeSchedule = KeepAwakeSchedule(),
+        letsDisplaySleep: Bool = true
     ) {
         self.isManualOn = isManualOn
         self.isAppsOn = isAppsOn
         self.apps = Self.unique(apps)
         self.isScheduleOn = isScheduleOn
         self.schedule = schedule
+        self.letsDisplaySleep = letsDisplaySleep
     }
 
     /// Reads the saved rules; everything is off if there are none or they can't be read.
@@ -272,7 +277,8 @@ public struct KeepAwakeRules: Equatable, Codable, Sendable {
         return apps.filter { seen.insert($0.bundleIdentifier).inserted }
     }
 
-    /// Decodes through the memberwise initializer, so saved apps are deduplicated too.
+    /// Decodes through the memberwise initializer, so saved apps are deduplicated too. Rules saved before the display
+    /// had a choice let it sleep.
     ///
     /// - Parameter decoder: Where to decode from.
     public init(from decoder: any Decoder) throws {
@@ -282,6 +288,7 @@ public struct KeepAwakeRules: Equatable, Codable, Sendable {
             isAppsOn: try values.decode(Bool.self, forKey: .isAppsOn),
             apps: try values.decode([KeepAwakeApp].self, forKey: .apps),
             isScheduleOn: try values.decode(Bool.self, forKey: .isScheduleOn),
-            schedule: try values.decode(KeepAwakeSchedule.self, forKey: .schedule))
+            schedule: try values.decode(KeepAwakeSchedule.self, forKey: .schedule),
+            letsDisplaySleep: try values.decodeIfPresent(Bool.self, forKey: .letsDisplaySleep) ?? true)
     }
 }

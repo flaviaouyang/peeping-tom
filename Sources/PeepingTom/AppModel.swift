@@ -207,6 +207,7 @@ final class AppModel {
     ///     and snapshots never run a tool.
     ///   - powerAssertion: What keeps the Mac awake; only the app itself passes one, so tests and snapshots never
     ///     do.
+    ///   - displayAssertion: What keeps the display on too, passed likewise.
     ///   - systemEvents: Reports open apps and clock changes; only the app itself passes this Mac's.
     ///   - appDirectory: Finds the installed apps and their icons; only the app itself passes this Mac's, so tests
     ///     and snapshots never read them.
@@ -215,8 +216,9 @@ final class AppModel {
         loader: @escaping @Sendable () -> [Job] = { JobCatalog().load() }, defaults: UserDefaults = .standard,
         now: Date = Date(), clock: ClockStyle = .current, diskRecorder: (@Sendable () -> DiskRecorder)? = nil,
         usageReaders: [UsageVendor: any UsageReader] = [:],
-        powerAssertion: (any PowerAssertion)? = nil, systemEvents: (any SystemEvents)? = nil,
-        appDirectory: (any AppDirectory)? = nil, keepAwakeNow: @escaping () -> Date = Date.init
+        powerAssertion: (any PowerAssertion)? = nil, displayAssertion: (any PowerAssertion)? = nil,
+        systemEvents: (any SystemEvents)? = nil, appDirectory: (any AppDirectory)? = nil,
+        keepAwakeNow: @escaping () -> Date = Date.init
     ) {
         self.loader = loader
         self.defaults = defaults
@@ -225,8 +227,8 @@ final class AppModel {
         disk = DiskMonitor(defaults: defaults, makeRecorder: diskRecorder)
         usage = UsageMonitor(defaults: defaults, readers: usageReaders)
         keepAwake = KeepAwakeMonitor(
-            defaults: defaults, assertion: powerAssertion, events: systemEvents, calendar: calendar,
-            now: keepAwakeNow)
+            defaults: defaults, assertion: powerAssertion, displayAssertion: displayAssertion, events: systemEvents,
+            calendar: calendar, now: keepAwakeNow)
         appLibrary = AppLibrary(directory: appDirectory)
         showsAppleJobs = defaults.bool(forKey: "showsAppleJobs")
         let typable = KeyCombo.unmodifiedCharacters()

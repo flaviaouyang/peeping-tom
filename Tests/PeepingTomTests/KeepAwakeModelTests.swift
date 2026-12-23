@@ -47,6 +47,7 @@ private final class Clock {
 @Suite struct KeepAwakeModelTests {
     private let defaults: UserDefaults
     private let assertion = FakeAssertion()
+    private let displayAssertion = FakeAssertion()
     private let events = FakeEvents()
     private let exporter = KeepAwakeApp(bundleIdentifier: "com.example.exporter", name: "Video Exporter")
     private var calendar = Calendar(identifier: .gregorian)
@@ -64,8 +65,8 @@ private final class Clock {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) -> KeepAwakeMonitor {
         KeepAwakeMonitor(
-            defaults: defaults, assertion: assertion, events: events, calendar: calendar,
-            now: { [clock] in clock.now }, sleep: sleep)
+            defaults: defaults, assertion: assertion, displayAssertion: displayAssertion, events: events,
+            calendar: calendar, now: { [clock] in clock.now }, sleep: sleep)
     }
 
     @Test func holdsOnlyBetweenStartAndStop() {
@@ -117,6 +118,30 @@ private final class Clock {
         #expect(assertion.reason == nil)
         #expect(assertion.releases == 1)
         #expect(monitor.footerReason(clock: .twentyFourHour) == nil)
+    }
+
+    @Test func theDisplayStaysOnOnlyWhenAskedAndOnlyWhileAwake() {
+        let monitor = monitor()
+        monitor.rules.isManualOn = true
+        monitor.start()
+        #expect(assertion.reason != nil)
+        #expect(displayAssertion.reason == nil)
+
+        monitor.rules.letsDisplaySleep = false
+        #expect(displayAssertion.reason == "Peeping Tom awake: until turned off")
+
+        monitor.rules.letsDisplaySleep = true
+        #expect(displayAssertion.reason == nil)
+        #expect(assertion.releases == 0)
+
+        monitor.rules.letsDisplaySleep = false
+        monitor.turnOffActive()
+        #expect(displayAssertion.reason == nil)
+        #expect(!monitor.rules.letsDisplaySleep)
+
+        monitor.rules.isManualOn = true
+        monitor.stop()
+        #expect(displayAssertion.reason == nil)
     }
 
     @Test func turningOffSwitchesOffOnlyWhatHolds() {

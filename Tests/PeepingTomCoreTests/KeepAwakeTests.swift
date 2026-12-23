@@ -221,4 +221,16 @@ import Testing
 
         #expect(KeepAwakeRules(defaults: defaults) == KeepAwakeRules())
     }
+
+    /// As 1.5.0 saved them.
+    @Test func rulesSavedWithoutADisplayChoiceLetItSleep() throws {
+        var saved = try #require(
+            JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(KeepAwakeRules(isManualOn: true, letsDisplaySleep: false)))
+                as? [String: Any])
+        saved["letsDisplaySleep"] = nil
+        let rules = try JSONDecoder().decode(
+            KeepAwakeRules.self, from: JSONSerialization.data(withJSONObject: saved))
+        #expect(rules == KeepAwakeRules(isManualOn: true))
+    }
 }

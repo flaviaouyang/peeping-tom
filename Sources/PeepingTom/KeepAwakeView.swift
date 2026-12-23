@@ -19,6 +19,8 @@ struct KeepAwakeSettings: View {
             Toggle("On a schedule", isOn: $monitor.rules.isScheduleOn)
                 .toggleStyle(InkSwitchStyle()).settingsLine()
             if monitor.rules.isScheduleOn { schedule.padding(.leading, 16) }
+            Toggle("Let the display sleep", isOn: $monitor.rules.letsDisplaySleep)
+                .toggleStyle(InkSwitchStyle()).settingsLine()
             note("Works only while Peeping Tom is open. It can\u{2019}t wake a sleeping Mac.")
                 .padding(.top, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
