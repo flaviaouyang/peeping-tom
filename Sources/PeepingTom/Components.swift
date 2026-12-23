@@ -341,7 +341,7 @@ struct PopoverFooter: View {
     var body: some View {
         HStack(spacing: 0) {
             if undo == nil, let awake {
-                HStack(spacing: 9) {
+                HStack(spacing: 8) {
                     // Cut in the middle, so "+1" stays in view after a long name.
                     Text(awake.reason).font(Theme.mono(10, .medium)).lineLimit(1).truncationMode(.middle)
                         .help(awake.reason)
@@ -359,7 +359,8 @@ struct PopoverFooter: View {
             } else {
                 Text(undo?.text ?? "never touches your jobs").lineLimit(1).truncationMode(.tail)
             }
-            Spacer(minLength: 6)
+            // Wider than the gap inside the awake group, so "turn off" reads with the reason it ends.
+            Spacer(minLength: 12)
             HStack(spacing: 6) {
                 if let undo {
                     Button("Undo", action: undo.action)
