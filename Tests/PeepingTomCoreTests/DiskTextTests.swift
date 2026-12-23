@@ -155,6 +155,7 @@ private func summary(_ hours: [UInt64]) -> DiskSummary {
     }
 
     @Test func theDayMeterMatchesTheApprovedFrames() {
+        for count in [0, -1] { #expect(DiskChart.filledBlocks(60_000_000_000, limit: .diskHour, count: count) == 0) }
         #expect(DiskChart.filledBlocks(50_400_000_000, limit: .diskDay, count: 24) == 6)
         #expect(DiskChart.filledBlocks(111_400_000_000, limit: .diskDay, count: 24) == 14)
     }

@@ -81,6 +81,7 @@ public struct DiskChart: Equatable, Sendable {
     ///   - count: How many blocks the meter has, each twice as wide as the space after it.
     /// - Returns: The number of filled blocks.
     public static func filledBlocks(_ bytes: UInt64, limit: DiskLimit, count: Int) -> Int {
+        guard count > 0 else { return 0 }
         guard bytes < limit.bytes else { return count }
         // The meter ends with a block, not a space, so it is a third of a block's pitch short of `count` of them.
         let filled = Double(bytes) / Double(limit.bytes) * (Double(count) - 1 / 3)
